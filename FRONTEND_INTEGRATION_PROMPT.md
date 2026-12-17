@@ -842,6 +842,8 @@ cookie (`/cms/api/` uses the admin session), add the origin to
 `CSRF_TRUSTED_ORIGINS`, and run `createcachetable`. Do not run a second Django
 for the CMS.
 
+**F11 — No manual keys for the owner.** Tracking credentials are encrypted with `TRACKING_SECRET_KEY`; when it is unset the backend derives one from the Django secret key, so "Connect" works with zero setup. Never tell the owner to set an environment variable for something the dashboard can do; if a feature needs a secret, generate or derive it.
+
 **F10 — Verify on a production build.** `next build` + the gates, not `next dev`:
 dev hides prerender failures, and a blocked font host makes dev serve broken pages.
 A build that "passes" must be grepped for `Error occurred prerendering`.

@@ -365,7 +365,16 @@ FORM_NOTIFICATION_EMAIL = os.getenv('FORM_NOTIFICATION_EMAIL', '')
 # See TRACKING_IMPLEMENTATION_PLAN.md and LAUNCH_GUIDE.md.
 # Encrypts stored tool credentials (Meta token, Google service account…).
 # Generate with: ./venv/bin/python -c "from api.crypto import generate_key; print(generate_key())"
-TRACKING_SECRET_KEY = os.getenv('TRACKING_SECRET_KEY', '')
+# Stored tool credentials (Site tools -> Tracking) are encrypted. Set TRACKING_SECRET_KEY to use your own key;
+# when it is not set, a key is derived from the Django secret key, so connections work with no extra setup.
+# (Changing the Django secret key later would make saved connections unreadable: reconnect them, or set
+# TRACKING_SECRET_KEY explicitly before changing it.)
+def _derived_tracking_key(secret):
+    import base64, hashlib
+    return base64.urlsafe_b64encode(hashlib.sha256(f"dynamic-cms:tracking-credentials:{secret}".encode()).digest()).decode()
+
+
+TRACKING_SECRET_KEY = os.getenv('TRACKING_SECRET_KEY', '') or (_derived_tracking_key(SECRET_KEY) if SECRET_KEY else '')
 TRACKING_SECRET_KEY_OLD = os.getenv('TRACKING_SECRET_KEY_OLD', '')
 # Where tracking alerts go (backend SMTP) and/or a JSON webhook (Slack, Teams…).
 TRACKING_ALERT_EMAIL = os.getenv('TRACKING_ALERT_EMAIL', '')

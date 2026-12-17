@@ -307,7 +307,7 @@ def tracking_items(site, add):
     conns = list(TrackingConnection.objects.all())
     if conns and not has_key():
         add("tracking-key", "blocker", "Tool credentials can't be decrypted",
-            "Tools are connected but TRACKING_SECRET_KEY is not set in the backend environment.",
+            "Tools are connected but no encryption key is available (set DJANGO_SECRET_KEY, or TRACKING_SECRET_KEY).",
             "Set TRACKING_SECRET_KEY (see .env.example) and reconnect the tools.")
     for c in conns:
         if c.status == "needs_reauth":
