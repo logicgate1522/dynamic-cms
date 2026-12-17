@@ -844,6 +844,8 @@ for the CMS.
 
 **F11 — No manual keys for the owner.** Tracking credentials are encrypted with `TRACKING_SECRET_KEY`; when it is unset the backend derives one from the Django secret key, so "Connect" works with zero setup. Never tell the owner to set an environment variable for something the dashboard can do; if a feature needs a secret, generate or derive it.
 
+**F12 — Paste the code, not each ID.** Site tools → Tracking and Settings → Tracking both start with *Paste your tracking code* (`components/admin/tracking/PasteCode.jsx`, `lib/trackingSnippet.js`): the owner pastes the head/body snippets the tools give them; GTM, GA4, Google Ads, Meta, TikTok, LinkedIn, Clarity, Hotjar IDs and search-console meta tags are read out, saved at once and shown as connected. The site loads the tags itself, so pasted code is never injected twice. Extend the parser when a new tool is added.
+
 **F10 — Verify on a production build.** `next build` + the gates, not `next dev`:
 dev hides prerender failures, and a blocked font host makes dev serve broken pages.
 A build that "passes" must be grepped for `Error occurred prerendering`.

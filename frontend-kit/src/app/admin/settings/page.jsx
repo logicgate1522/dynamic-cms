@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Card, Notice, PageTitle } from "@/components/admin/AdminShell";
+import PasteCode from "@/components/admin/tracking/PasteCode";
 import SetupCard from "@/components/admin/SetupCard";
 import GtmGuide from "@/components/admin/tracking/GtmGuide";
 import { useApi } from "@/components/admin/useApi";
@@ -207,6 +208,7 @@ export default function SettingsPage() {
                             <>
                                 <TrackingActions />
                                 <GtmGuide analytics={draft.analytics} />
+                                <PasteCode onApplied={({ analytics, verification }) => setDraft((d) => ({ ...d, analytics: { ...d.analytics, ...analytics }, verification: { ...d.verification, ...verification } }))} />
                                 <TrackingCard value={draft.analytics} onChange={(analytics) => setDraft({ ...draft, analytics })} />
                             </>
                         ) : null}

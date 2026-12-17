@@ -1,5 +1,6 @@
 "use client";
 
+import PasteCode from "@/components/admin/tracking/PasteCode";
 import { useState } from "react";
 
 import { useApi } from "@/components/admin/useApi";
@@ -61,6 +62,8 @@ export default function ToolsTab({ explain, settings, onChanged }) {
         <div>
             {message.error ? <p className="mb-3 rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-[#B42318]">{message.error}</p> : null}
             {message.success ? <p className="mb-3 rounded-lg bg-[#ECFDF3] px-3 py-2 text-[13px] text-[#067647]">{message.success}</p> : null}
+
+            <div className="mb-4"><PasteCode onApplied={() => { conns.reload(); onChanged?.(); }} /></div>
 
             <GtmGuide analytics={analytics} />
 
