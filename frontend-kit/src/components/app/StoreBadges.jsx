@@ -106,8 +106,8 @@ export function StoreBadge({ platform, href, compact = false }) {
 
   const baseClass =
     compact
-      ? "inline-flex h-12 w-[170px] items-center justify-center gap-2.5 rounded-xl border border-gold bg-[#020911]/90 px-3"
-      : "inline-flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-gold bg-[#020911]/90 px-4 sm:w-[200px]";
+      ? "inline-flex h-12 min-w-[170px] shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-gold bg-[#020911]/90 px-4"
+      : "inline-flex h-14 w-full shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-xl border border-gold bg-[#020911]/90 px-5 sm:w-auto sm:min-w-[200px]";
 
   if (href) {
     return (

@@ -846,6 +846,8 @@ for the CMS.
 
 **F12 — Paste the code, not each ID.** Site tools → Tracking and Settings → Tracking both start with *Paste your tracking code* (`components/admin/tracking/PasteCode.jsx`, `lib/trackingSnippet.js`): the owner pastes the head/body snippets the tools give them; GTM, GA4, Google Ads, Meta, TikTok, LinkedIn, Clarity, Hotjar IDs and search-console meta tags are read out, saved at once and shown as connected. The site loads the tags itself, so pasted code is never injected twice. Extend the parser when a new tool is added.
 
+**F13 — A page's SEO key comes from the page, not the URL.** Several URLs can share one SEO record (e.g. `/en-my/app` canonicalises to `/en-sg/app`). Coverage, page AI assist and the section prompt use `useAdmin().seoPath` (set by that page's `<PageSeo>`), falling back to the URL only when none is set; otherwise switching country on a market-neutral page shows 0%. Market-neutral pages must keep one record; per-market records exist only for pages whose content differs by market.
+
 **F10 — Verify on a production build.** `next build` + the gates, not `next dev`:
 dev hides prerender failures, and a blocked font host makes dev serve broken pages.
 A build that "passes" must be grepped for `Error occurred prerendering`.

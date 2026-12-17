@@ -81,8 +81,9 @@ export default function PageAssist() {
 
 function PageAssistDrawer({ onClose }) {
     const pathname = usePathname();
-    const path = currentSeoPath(pathname);
     const { editables, openPanel, seoPath } = useAdmin();
+    // The page's own SEO key wins over the URL: /en-my/app and /en-sg/app share one record (en-sg/app).
+    const path = seoPath || currentSeoPath(pathname);
     const coverage = useKeywordCoverage(path);
     const [prompt, setPrompt] = useState("");
     const [busy, setBusy] = useState(false);

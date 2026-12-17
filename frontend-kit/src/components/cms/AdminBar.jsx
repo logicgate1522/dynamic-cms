@@ -65,7 +65,7 @@ function Bar({ admin, pathname }) {
             // ignore
         }
     };
-    const coverage = useKeywordCoverage(currentSeoPath(pathname));
+    const coverage = useKeywordCoverage(admin.seoPath || currentSeoPath(pathname));
     const [menu, setMenu] = useState(null); // "publish" | "more" | "user"
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");

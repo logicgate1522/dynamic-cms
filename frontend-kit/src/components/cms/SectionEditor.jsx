@@ -20,7 +20,7 @@ function formatDate(value) {
 // Panel for one registered block: every field, AI for just this block,
 // raw JSON, and revision history. All changes land in the block's DRAFT.
 export default function SectionEditor() {
-    const { panel, editables, closePanel } = useAdmin();
+    const { panel, editables, closePanel, seoPath } = useAdmin();
     const entry = panel?.type === "section" ? editables[panel.name] : null;
     if (!entry) return null;
     return <SectionEditorDrawer key={entry.name} entry={entry} initialTab={panel.tab} onClose={closePanel} />;
@@ -132,7 +132,7 @@ function SectionAi({ entry }) {
                 body: {
                     content: entry.data,
                     label: entry.label,
-                    path: currentSeoPath(pathname),
+                    path: seoPath || currentSeoPath(pathname),
                     keyword: keyword.trim() || undefined,
                     strategy,
                     instruction: instruction.trim(),
