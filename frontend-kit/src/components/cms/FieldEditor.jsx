@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import NumberInput from "./NumberInput";
 
 import { mediaUrl, uploadImage } from "@/lib/api";
 
@@ -247,7 +248,7 @@ function FieldInput({ fieldKey, value, onChange, path, hints, template, bare = f
         );
     } else if (type === "number") {
         control = (
-            <input type="number" className={inputClass} value={value ?? 0} onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))} />
+            <NumberInput className={inputClass} value={value ?? 0} onChange={onChange} />
         );
     } else if (type === "datetime") {
         control = <input type="datetime-local" className={inputClass} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />;

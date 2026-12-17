@@ -149,6 +149,8 @@ function PageAssistDrawer({ onClose }) {
                     (data.unmatched.length ? `\nIgnored unknown ids: ${data.unmatched.join(", ")}.` : "")
             );
             setWarnings(data.warnings.join("\n"));
+            // The panel dims and locks the page, so the drafts can't be seen behind it: close it once applied.
+            if (!data.warnings.length) setTimeout(onClose, 2200);
             return true;
         } catch (err) {
             setError(err.message);
@@ -171,6 +173,7 @@ function PageAssistDrawer({ onClose }) {
 
                 <Notice tone="error">{error}</Notice>
                 <Notice tone="success">{result}</Notice>
+                {result.startsWith("Applied") ? <button type="button" className={buttonStyles.primary} onClick={onClose}>Close and review on the page</button> : null}
                 <Notice tone="warning">{warnings ? `⚠ Blocked likely data loss:\n${warnings}` : ""}</Notice>
 
                 {busy && !prompt ? <p className="text-[12px] text-[#64748B]">Building the prompt…</p> : null}

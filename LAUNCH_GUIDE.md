@@ -41,6 +41,13 @@ dealt with every warning.
 4. Submit the site's own form once and check that the email arrives. The
    enquiry is also kept in the **Form inbox**.
 
+### App store links (if you have a mobile app)
+
+Site tools → Site settings → Your business → **App download links**. Paste the App Store and
+Google Play links and tick each store that is live. They then appear on every app page, every
+"Download the app" button, and in the footer with a scan-to-download QR code. Untick a store to hide
+it everywhere. Save settings, and the site updates within a minute.
+
 ## 3. Google Search Console
 
 Search Console shows whether Google has indexed your pages, which searches

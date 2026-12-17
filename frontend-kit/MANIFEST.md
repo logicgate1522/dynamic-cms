@@ -35,6 +35,9 @@ The Next.js (App Router) half of dynamic-cms. Copy `src/**` into the app's
 | SEO checks | `lib/seoChecks.js` | The 18 SEO rules (id, tab, field, fix), mirroring `api/prompts.py#seo_rule_checks`. Used by the SEO panel and the whole-page assist. |
 | Admin state | `components/cms/AdminProvider.jsx` | Session, edit mode, editables registry, drafts, publish/discard (flushes pending saves first), panels. |
 | Inline editing | `components/cms/useCms.jsx`, `components/cms/inline.jsx` | `useCms(name, defaults, options)` → `{data, hidden, setHidden, E, editButton}` (every caller does `if (hidden) return null`, R23), with draft autosave; `E.Text/Image/Item/Add/Link`. |
+| Admin gates | `components/cms/AdminGates.jsx` | `<AdminBarGate />` and `<SeoPanelGate path>`: the admin bar and SEO panel are loaded lazily, only for signed-in staff, so no editing code ships to visitors (F4). |
+| Number input | `components/cms/NumberInput.jsx` | Number field that keeps what is typed (`0.`, `0.7`) and clamps on blur (F2). Used by the block editor and the SEO panel's sitemap priority. |
+| App links | `lib/appLinks.js`, `components/app/StoreBadges.jsx` | Settings → App download links (`appLinks`): `appLinksFrom`, `AppLinksProvider`, `useAppLinks`, `StoreBadges`, `StoreOr`, `withStoreLinks`, `StoreQrCodes` (footer QR). Needs `qrcode-generator` (F7). |
 | Admin bar | `components/cms/AdminBar.jsx`, `SiteTools.jsx`, `Drawer.jsx` | Floating dock plus Site tools (it embeds the `/admin/*` pages). |
 | Floating tools | `components/cms/floating.jsx` | The admin layer (end of `<body>`, immune to site zoom) and `useFloating` / `FloatingTools` / `usePopoverPosition`. Every edit tool, the admin bar, its menus and panels render here, so editing never moves, covers or crowds the page (R30). |
 | Block editor | `components/cms/SectionEditor.jsx`, `FieldEditor.jsx` | All fields, AI assist, JSON, History. |

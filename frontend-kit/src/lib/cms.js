@@ -25,6 +25,8 @@ async function cmsFetch(path, { revalidate = REVALIDATE.content, tags = [], fall
     try {
         const res = await fetch(`${API}/${path}`, {
             headers: SERVER_HEADERS,
+            // A stalled CMS must never stall a page or a build: fall back to the built-in content.
+            signal: AbortSignal.timeout(4000),
             next: { revalidate, tags: ["cms", ...tags] },
         });
         if (!res.ok) return fallback;

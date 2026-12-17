@@ -82,6 +82,7 @@ const VERIFICATION_FIELDS = [
 // Owners paste the whole <meta> tag; keep only its content="…" code.
 const verificationCode = (text) => (String(text).match(/content\s*=\s*["']([^"']+)["']/i)?.[1] ?? text).trim();
 
+const APP_LINKS_DEFAULTS = { ios: { enabled: true, url: "" }, android: { enabled: true, url: "" } };
 const FORMS_DEFAULTS = { notifyEmail: "", subjectPrefix: "New website enquiry" };
 const ANALYTICS_DEFAULTS = {
     gtmId: "", ga4Id: "", googleAdsId: "", googleAdsLeadLabel: "", metaPixelId: "", tiktokPixelId: "",
@@ -151,6 +152,7 @@ export default function SettingsPage() {
             setDraft({
                 ...mergeDefaults(TEMPLATE, data),
                 forms: { ...FORMS_DEFAULTS, ...(data.forms || {}) },
+                appLinks: { ios: { ...APP_LINKS_DEFAULTS.ios, ...(data.appLinks?.ios || {}) }, android: { ...APP_LINKS_DEFAULTS.android, ...(data.appLinks?.android || {}) } },
                 verification: { ...VERIFICATION_DEFAULTS, ...(data.verification || {}) },
                 analytics: { ...ANALYTICS_DEFAULTS, ...(data.analytics || {}), events: { ...ANALYTICS_DEFAULTS.events, ...(data.analytics?.events || {}) } },
             });
@@ -199,6 +201,7 @@ export default function SettingsPage() {
                         ))}
                     </div>
                     <div className="mb-6 space-y-6">
+                        {tab === "business" ? <AppLinksCard value={draft.appLinks} onChange={(appLinks) => setDraft({ ...draft, appLinks })} /> : null}
                         {tab === "leads" ? <FormNotificationsCard value={draft.forms} onChange={(forms) => setDraft({ ...draft, forms })} /> : null}
                         {tab === "tracking" ? (
                             <>
@@ -255,6 +258,39 @@ function Label({ children, help }) {
             {children}
             {help ? <span className="mt-0.5 block text-[11px] font-normal text-[#64748B]">{help}</span> : null}
         </span>
+    );
+}
+
+// App download links. Switch a store off when the app is not out there yet: it disappears everywhere at once.
+function AppLinksCard({ value, onChange }) {
+    const stores = [["ios", "App Store (iPhone / iPad)", "https://apps.apple.com/…"], ["android", "Google Play (Android)", "https://play.google.com/store/apps/details?id=…"]];
+    return (
+        <Card data-cms-settings="app-links">
+            <h2 className="text-[15px] font-bold">App download links</h2>
+            <p className="mt-1 text-[13px] text-[#475569]">
+                Add your store links once. They appear on every app page, every download button and in the footer (with a scan-to-download QR code).
+                Untick a store to hide it everywhere, for example while only one app is live.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {stores.map(([key, label, placeholder]) => {
+                    const entry = value[key];
+                    const url = entry.url.trim();
+                    const valid = !url || /^https?:\/\/\S+$/.test(url);
+                    return (
+                        <div key={key} className="rounded-xl border border-[#E2E8F0] p-3">
+                            <label className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
+                                <input type="checkbox" checked={entry.enabled} onChange={(e) => onChange({ ...value, [key]: { ...entry, enabled: e.target.checked } })} data-cms-field={`appLinks.${key}.enabled`} />
+                                {label}
+                            </label>
+                            <input className={`${inputClass} mt-2`} value={entry.url} disabled={!entry.enabled} placeholder={placeholder} onChange={(e) => onChange({ ...value, [key]: { ...entry, url: e.target.value } })} data-cms-field={`appLinks.${key}.url`} />
+                            {!valid ? <span className="mt-1 block text-[12px] text-[#B42318]">Enter the full link, starting with https://</span> : null}
+                            {entry.enabled && !url ? <span className="mt-1 block text-[12px] text-[#64748B]">Not shown until you add a link.</span> : null}
+                        </div>
+                    );
+                })}
+            </div>
+            <p className="mt-3 text-[12px] text-[#64748B]">Save settings after changing a link. The site updates within a minute.</p>
+        </Card>
     );
 }
 

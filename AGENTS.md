@@ -79,6 +79,14 @@ instructions the docs already answer.
      menus, use "read more"/"click here" anchors, link to a redirected URL,
      or skip the P0 SEO baseline (R34 — Site tools → SEO → Internal links;
      inline links are `[anchor](/path)` in a section's `content`)
+   - register site chrome or a multi-route component without `shared: true`
+     — also through `withCmsProps` / `cmsCopy` / a helper around them (R5, F1)
+   - coerce a controlled input on every keystroke (use `NumberInput`, F2);
+     import `AdminBar` / `SeoEditPanel` / `SiteTools` statically (F4); leave
+     a bare `unoptimized` on `next/image` (F6); hard-code an app-store URL
+     instead of Settings → App download links (F7)
+   - proxy `/cms/api` through Next without `skipTrailingSlashRedirect` (F3)
+   Read FRONTEND_INTEGRATION_PROMPT.md §0.3 (field notes F1–F10) before you start.
 
 ## Job B — Change the backend
 

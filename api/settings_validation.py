@@ -114,6 +114,25 @@ def validate_site_settings(payload):
             ):
                 errors["sitemap.overrides"] = 'Must be an object of {"path": {"include", "priority", "changefreq"}}.'
 
+    # App download links shown across the site: each store is {enabled, url}, url an http(s) link.
+    app_links = payload.get("appLinks")
+    if app_links is not None:
+        if not isinstance(app_links, dict):
+            errors["appLinks"] = "Must be an object."
+        else:
+            for store in ("ios", "android"):
+                entry = app_links.get(store)
+                if entry is None:
+                    continue
+                if not isinstance(entry, dict):
+                    errors[f"appLinks.{store}"] = "Must be an object."
+                    continue
+                if "enabled" in entry and not isinstance(entry["enabled"], bool):
+                    errors[f"appLinks.{store}.enabled"] = "Must be true or false."
+                url = entry.get("url", "")
+                if not isinstance(url, str) or (url.strip() and not re.match(r"^https?://\S+$", url.strip())) or len(url) > 500:
+                    errors[f"appLinks.{store}.url"] = "Must be a full link starting with https://."
+
     # Form notifications (FormSubmit.co): an email, or the FormSubmit alias
     # it issues after activation.
     forms = payload.get("forms")

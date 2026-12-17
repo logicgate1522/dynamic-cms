@@ -230,11 +230,21 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   the AI, never rewritten, and never counted in the page's keyword
   percentage (that percentage is only the page's own blocks). Every block
   named in a layout's `<CmsSection names>` must be shared.
+  **This includes blocks created through a wrapper**: `withCmsProps(Navbar,
+  { label, props, shared: true })`, `cmsCopy(Footer, …, { shared: true })`, and
+  both blocks of a component that is registered twice (the header's menus
+  block AND its copy block). A local helper such as
+  `const page = (C, label, props) => withCmsProps(C, { label, props })`
+  cannot pass `shared`, so never route site chrome or a multi-route component
+  through one — call `withCmsProps` directly. Two routes that render the
+  same component (a clock page for each model, localized copies of a page)
+  share its blocks.
 - **Never:** prompt wording in the frontend; a prompt without a FINAL CHECK;
   a site-wide block that lets page-level AI rewrite or score it; AI copy
   longer than the field it replaces.
 - **Proven by:** `check:inline` (prompt wording in the frontend; a layout /
-  multi-route block without `shared: true`); acceptance "prompt restates its
+  multi-route block without `shared: true`, including through
+  `withCmsProps` / `cmsCopy` and helpers that wrap them); acceptance "prompt restates its
   rules at the end (FINAL CHECK)", "AI assist: shared blocks (navbar, footer)
   are not sent to the AI and not counted", "AI assist: prompt carries LENGTH
   guidance and per-field LIMITS".
@@ -755,6 +765,87 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   `internal-links`; report gate (`### SEO audit` with the baseline's and
   pass 2's failure counts and an `internal links:` line); backend tests
   (`api/tests_links.py`).
+---
+
+## §0.3 — Field notes (lessons from production integrations)
+
+Each note below cost a real project hours. They are mandatory in the same way
+the rules are; `check:inline` proves F1, the rest are listed in the
+final checklist.
+
+**F1 — Shared means shared, through every wrapper.** See R5. A navbar that is
+registered as `withCmsProps(Navbar, …)` *and* `cmsCopy(Navbar, "header-copy", …)`
+has two blocks; both need `shared: true`, otherwise the header's words are
+counted in (and rewritten by) every page's AI assist. Verify in the AI assist
+panel: the "Site-wide, not counted" line must list the header, footer, cookie
+banner and every block shared between routes.
+
+**F2 — Number inputs never coerce on keystroke.** Typing `0.5` passes through
+`"0."`; `Number("0.")` is `0`, so a controlled `value={String(Number(v)||0)}`
+eats the dot and only `0` or `1` can ever be typed. Use
+`components/cms/NumberInput.jsx` (keeps the typed text, accepts `,` or `.`, clamps
+to min/max only on blur). Never write `onChange={(e)=>set(Number(e.target.value))}`
+on a controlled input; the same applies to slugs, phone numbers and any field
+that is reformatted while typing — normalise on blur or on save.
+
+**F3 — Proxying `/cms/api` through Next.** The kit's default is a separate API
+origin. If the site proxies the CMS through Next `rewrites()` (one origin, no CORS)
+then: set `skipTrailingSlashRedirect: true` (Next otherwise strips the slash the
+kit sends, Django redirects back, and every panel stalls until a timeout);
+redirect trailing slashes for *pages* yourself in `middleware`/`proxy`; exclude
+`cms/` from the middleware matcher (`middleware.js` already does); and in
+production route `/cms/api/` straight to the backend in the web server. Proof:
+open the SEO panel and Page AI assist — each must load in well under a second
+(`curl -w '%{time_total}' …/cms/api/settings/site/` is the quick check).
+
+**F4 — Admin code never reaches visitors.** `AdminBar`, `SeoEditPanel` and
+everything they import (Site tools embeds every `/admin/*` page) must be loaded
+lazily after the session says the visitor is an admin:
+`components/cms/AdminGates.jsx` (`<AdminBarGate />` in the layout,
+`<SeoPanelGate path>` inside `<PageSeo>`). Never import `AdminBar`,
+`SeoEditPanel` or `SiteTools` statically from a layout or a page.
+
+**F5 — After "Apply", the admin must see the result.** Drawers dim and lock the
+page, so drafts applied behind one are invisible. Page AI assist closes itself
+shortly after a clean apply and offers "Close and review on the page". Any new
+apply flow does the same.
+
+**F6 — Images.** Never write a bare `unoptimized` on `next/image`; it ships the
+original file (often 1–2 MB PNGs) — thumbnails included. Only uploaded media
+served through a rewrite may be `unoptimized={isUploadedMedia(src)}`. Source
+images over ~300 KB need `sizes`; hero/LCP images get `priority`.
+
+**F7 — App store links are settings, not code.** If the site promotes a mobile
+app: Settings → Your business → *App download links* (`appLinks`, validated by
+the backend) is the only place the iOS and Android links live. The layout reads
+them with `getSiteSettings()` and provides them through `AppLinksProvider`
+(`appLinksFrom` in `lib/appLinks.js` is server-safe; `components/app/StoreBadges.jsx`
+is the client half). Every "Download the app" button renders
+`<StoreOr>` / `withStoreLinks(...)` (store badges when links exist, otherwise the
+fallback link), the footer renders `<StoreQrCodes />` (scan-to-download QR plus
+a link per store), and a store ticked off or without a link is hidden
+everywhere at once so a one-platform launch works. Never hard-code a store URL,
+and never show a store the owner has not confirmed (R26). Needs the
+`qrcode-generator` dependency.
+
+**F8 — Builds must not depend on the CMS being up.** Every server read has a
+timeout (`lib/cms.js` aborts after 4 s) and falls back to built-in content. A
+page built while the CMS was unreachable carries the fallback until its ISR
+window ends or the revalidation webhook fires (R7), so after a first deploy
+save Settings once (or hit the webhook) and re-check the footer and app
+buttons. Check CI builds with the CMS offline.
+
+**F9 — One backend when the host project already has one.** Mount the `api`
+app inside the host Django project (`path("cms/api/", include("api.urls"))`),
+point its models at `settings.AUTH_USER_MODEL`, keep staff sessions in their own
+cookie (`/cms/api/` uses the admin session), add the origin to
+`CSRF_TRUSTED_ORIGINS`, and run `createcachetable`. Do not run a second Django
+for the CMS.
+
+**F10 — Verify on a production build.** `next build` + the gates, not `next dev`:
+dev hides prerender failures, and a blocked font host makes dev serve broken pages.
+A build that "passes" must be grepped for `Error occurred prerendering`.
+
 ---
 
 ## §1 — Modes
@@ -1454,6 +1545,10 @@ Blog posts mirror all of these under `blog/<slug>/…`.
   // R24 — Settings → Form notifications (first card). FormSubmit.co recipient:
   // a plain email, or the FormSubmit alias (16–64 letters/digits) after activation.
   "forms": { "notifyEmail": "", "subjectPrefix": "New website enquiry" },
+  // F7 — Settings → Your business → App download links. One place for the store links of a
+  // mobile app; shown everywhere the app is offered, and in the footer with QR codes.
+  // A store shows only when enabled !== false AND url is an http(s) link.
+  "appLinks": { "ios": { "enabled": true, "url": "" }, "android": { "enabled": true, "url": "" } },
   // R25 — Settings → Tracking & analytics. Every ID is format-validated.
   "analytics": {
     "gtmId": "GTM-XXXXXXX", "ga4Id": "G-XXXXXXXXXX",
@@ -1847,6 +1942,19 @@ unclosed/invalid JSON-LD, marking up invisible content.
 
 ## §11 — Anti-patterns (each one fails review)
 
+- **Site chrome behind a wrapper without `shared: true`** (`withCmsProps`,
+  `cmsCopy`, a `page()` helper) → its text counts toward every page's keyword
+  percentage and page AI assist rewrites it (R5, F1).
+- **A number/slug field that rewrites its value on every keystroke** → decimals
+  cannot be typed (F2).
+- **`/cms/api` proxied through Next without `skipTrailingSlashRedirect`** →
+  every admin panel hangs on "Loading…" (F3).
+- **Admin bar / SEO panel imported statically** → editing code in every
+  visitor's JavaScript (F4).
+- **A bare `unoptimized` on `next/image`** → full-size originals for thumbnails (F6).
+- **An app-store URL typed into a component** → store links must come from
+  Settings → App download links and appear everywhere at once (F7).
+
 One line per rule: the mistake that breaks it. If you catch yourself doing
 any of these, stop and undo it.
 
@@ -1977,6 +2085,8 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [x] **R1** <the rule> — evidence: kit-verbatim green (74 files); check-sections green
 - [x] **R2** … — evidence: <gate line(s) from .gates/pass-2-rules.md>
 … one line for EVERY rule R1–R34 …
+
+§0.3 field notes: F1–F10 each ticked with evidence (e.g. F1: AI assist's "Site-wide, not counted" line lists header, footer, cookie banner; F3: panel load times; F7: app links set → footer QR + buttons)
 
 §11: none found — searched for <how you searched for each anti-pattern>
 

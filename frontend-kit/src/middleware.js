@@ -83,5 +83,5 @@ export async function middleware(request) {
 
 export const config = {
     // Pages only: skip Next internals, API routes, the admin and static files.
-    matcher: ["/((?!_next/|api/|admin|images/|favicon|robots\\.txt|sitemap\\.xml|.*\\.[\\w]+$).*)"],
+    matcher: ["/((?!_next/|api/|cms/|admin|images/|favicon|robots\\.txt|sitemap\\.xml|.*\\.[\\w]+$).*)"],
 };

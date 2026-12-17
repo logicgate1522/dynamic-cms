@@ -76,6 +76,42 @@ for (const file of files) {
 }
 const CHROME_NAME = /^(navbar|nav|header|footer|menu|sticky[\w-]*|announcement[\w-]*|banner|cookie[\w-]*|consent[\w-]*|site-[\w-]+)$/i;
 
+// Wrapper helpers hide the options object: withCmsProps(Navbar, { label, props, shared }) is the same block
+// as useCms("header", …, { shared }). A wrapped site-chrome component (or one imported by several routes)
+// must pass shared: true too, or its words count toward every page's keyword percentage.
+const CHROME_COMPONENT = /^(navbar|nav|header|site-?header|footer|menu|sticky\w*|announcement\w*|banner|cookie\w*|consent\w*)$/i;
+const CHROME_LABEL = /(site header|navbar|navigation|footer|cookie|consent|announcement|site-wide)/i;
+
+function wrapperSharedRule(ast, report) {
+    // Local helpers such as  const page = (Component, label, props) => withCmsProps(Component, { label, props })
+    // swallow the options, so a call through one can never say shared: true.
+    const helpers = new Set();
+    visit(ast.program, (node) => {
+        if (node.type === "VariableDeclarator" && node.id?.type === "Identifier" && /Arrow|FunctionExpression/.test(node.init?.type || "")
+            && node.init.body?.type === "CallExpression" && node.init.body.callee?.name === "withCmsProps") helpers.add(node.id.name);
+    });
+    visit(ast.program, (node) => {
+        if (node.type !== "CallExpression" || !helpers.has(node.callee?.name)) return;
+        const component = node.arguments[0]?.type === "Identifier" ? node.arguments[0].name : "";
+        const label = node.arguments[1]?.type === "StringLiteral" ? node.arguments[1].value : "";
+        if (CHROME_COMPONENT.test(component) || CHROME_LABEL.test(label) || (pageImports.get(component)?.size || 0) > 1) {
+            report(node.loc.start.line, `${node.callee.name}(${component}, “${label}”) wraps site chrome or a component used on many pages through a helper that cannot pass  shared: true . Call withCmsProps(${component}, { label, props, shared: true }) directly.`);
+        }
+    });
+    visit(ast.program, (node) => {
+        if (node.type !== "CallExpression" || !["withCmsProps", "cmsCopy"].includes(node.callee?.name)) return;
+        const component = node.arguments[0]?.type === "Identifier" ? node.arguments[0].name : "";
+        const isCopy = node.callee.name === "cmsCopy";
+        const cmsName = isCopy && node.arguments[1]?.type === "StringLiteral" ? node.arguments[1].value : "";
+        const options = node.arguments[isCopy ? 6 : 1];
+        const label = (isCopy ? node.arguments[3] : options?.properties?.find((p) => p.key?.name === "label")?.value)?.value || "";
+        const onManyPages = (pageImports.get(component)?.size || 0) > 1;
+        if (!(CHROME_COMPONENT.test(component) || CHROME_LABEL.test(String(label)) || CHROME_NAME.test(cmsName) || layoutNames.has(cmsName) || onManyPages)) return;
+        const flagged = options?.type === "ObjectExpression" && options.properties.some((p) => ["shared", "excludeFromKeywordAudit"].includes(p.key?.name) && p.value?.value === true);
+        if (!flagged) report(node.loc.start.line, `${node.callee.name}(${component || "…"}) wraps site chrome or a component used on many pages: pass  shared: true  in its options so whole-page AI assist never rewrites it and its text never counts toward a page's keyword percentage.`);
+    });
+}
+
 function sharedRule(ast, report, componentBase = "") {
     visit(ast.program, (node) => {
         if (node.type !== "CallExpression" || node.callee?.name !== "useCms") return;
@@ -336,8 +372,18 @@ for (const file of files) {
     }
     if (!/\.(jsx|tsx)$/.test(file)) continue;
     const usesCms = /import\s*\{[^}]*\buseCms\b[^}]*\}\s*from/.test(source);
+    const usesWrapper = /import\s*\{[^}]*\b(withCmsProps|cmsCopy)\b[^}]*\}\s*from/.test(source);
     const usesSectionEdit = /from\s+["']@\/components\/dynamic\/edit-context["']/.test(source);
-    if (!usesCms && !usesSectionEdit) continue;
+    if (!usesCms && !usesSectionEdit) {
+        if (usesWrapper) {
+            const wrapperAst = parser.parse(source, { sourceType: "module", plugins: ["jsx", ...(file.endsWith(".tsx") ? ["typescript"] : [])] });
+            wrapperSharedRule(wrapperAst, (line, message) => {
+                problems++;
+                console.log(`${relative(process.cwd(), file)}:${line}  ${message}`);
+            });
+        }
+        continue;
+    }
     scanned++;
     const lines = source.split("\n");
     const ast = parser.parse(source, {
@@ -348,6 +394,10 @@ for (const file of files) {
         problems++;
         console.log(`${relative(process.cwd(), file)}:${line}  ${message}`);
     }, basename(file).replace(/\.\w+$/, ""));
+    wrapperSharedRule(ast, (line, message) => {
+        problems++;
+        console.log(`${relative(process.cwd(), file)}:${line}  ${message}`);
+    });
     listRules(ast, source, (line, message) => {
         problems++;
         console.log(`${relative(process.cwd(), file)}:${line}  ${message}`);

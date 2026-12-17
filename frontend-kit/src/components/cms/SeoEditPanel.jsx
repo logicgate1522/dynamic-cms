@@ -1,5 +1,6 @@
 "use client";
 
+import NumberInput from "./NumberInput";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAdmin } from "@/components/cms/AdminProvider";
@@ -261,7 +262,7 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
                             <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#475569]">Sitemap</legend>
                             <Toggle label="Include in sitemap" checked={form.sitemap.include} onChange={(v) => set({ sitemap: { include: v } })} {...fieldProps("sitemap.include")} />
                             <SelectField label="Change frequency" value={form.sitemap.changefreq} options={CHANGEFREQ.map((c) => [c, c])} onChange={(v) => set({ sitemap: { changefreq: v } })} field="sitemap.changefreq" />
-                            <TextField label="Priority (0.0–1.0)" value={String(form.sitemap.priority)} onChange={(v) => set({ sitemap: { priority: Math.max(0, Math.min(1, Number(v) || 0)) } })} field="sitemap.priority" />
+                            <Wrap label="Priority (0.0–1.0)" field="sitemap.priority"><NumberInput className={inputClass} min={0} max={1} value={form.sitemap.priority} onChange={(v) => set({ sitemap: { priority: v } })} /></Wrap>
                         </fieldset>
                     </>
                 ) : null}
