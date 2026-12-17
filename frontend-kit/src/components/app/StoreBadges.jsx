@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { appLinksFrom } from "@/lib/appLinks";
+import { apiRequest } from "@/lib/api";
 import qrcode from "qrcode-generator";
 
 /* App download links, set once in Site tools -> Site settings -> "App download links" and shown everywhere
@@ -9,8 +11,34 @@ import qrcode from "qrcode-generator";
 
 const AppLinksContext = createContext({ ios: "", android: "" });
 
+const CACHE_KEY = "cms-app-links";
+const CACHE_MS = 2 * 60 * 1000;
+
+/* The server passes the links it knew when the page was built or last refreshed. Pages are cached, so a link
+   saved a moment ago can be missing from them: the browser asks for the current links (cached for two minutes)
+   and swaps them in, so a saved link shows up without waiting for the page cache. */
 export function AppLinksProvider({ value, children }) {
-  return <AppLinksContext.Provider value={value}>{children}</AppLinksContext.Provider>;
+  const [links, setLinks] = useState(value);
+  useEffect(() => {
+    let live = true;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+      if (cached && Date.now() - cached.at < CACHE_MS) {
+        setLinks(cached.links);
+        return undefined;
+      }
+    } catch { /* storage blocked: just ask */ }
+    apiRequest("settings/site/")
+      .then((settings) => {
+        const fresh = appLinksFrom(settings);
+        if (!live) return;
+        setLinks(fresh);
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), links: fresh })); } catch { /* ignore */ }
+      })
+      .catch(() => {}); // keep what the server rendered
+    return () => { live = false; };
+  }, []);
+  return <AppLinksContext.Provider value={links}>{children}</AppLinksContext.Provider>;
 }
 
 export function useAppLinks() {

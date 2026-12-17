@@ -825,7 +825,7 @@ is the client half). Every "Download the app" button renders
 fallback link), the footer renders `<StoreQrCodes />` (scan-to-download QR plus
 a link per store), and a store ticked off or without a link is hidden
 everywhere at once so a one-platform launch works. Never hard-code a store URL,
-and never show a store the owner has not confirmed (R26). Needs the
+and never show a store the owner has not confirmed (R26). Pages are cached, so `AppLinksProvider` also re-reads `settings/site/` in the browser (2-minute session cache): a link saved in Settings shows up without waiting for the page cache or the webhook. Needs the
 `qrcode-generator` dependency.
 
 **F8 — Builds must not depend on the CMS being up.** Every server read has a
