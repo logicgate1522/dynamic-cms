@@ -197,6 +197,10 @@ const layout = readFileSync(layoutFile, "utf8");
 writeFileSync(layoutFile, layout.replace(/<HeadTags[^>]*\/>/, ""));
 check("check-inline refuses a layout without <HeadTags>", /without <HeadTags/.test(run("node scripts/check-inline.mjs src").out));
 writeFileSync(layoutFile, layout);
+const imageFile = join(app, "src/components/BareImage.jsx");
+writeFileSync(imageFile, 'import Image from "next/image";\nexport default function BareImage({ src }) {\n    return <Image data-cms-static src={src} alt="" fill unoptimized sizes="64px" />;\n}\n');
+check("check-inline refuses an image sent at full size", /bare unoptimized/.test(run("node scripts/check-inline.mjs src").out));
+rmSync(imageFile);
 
 // Consent before any choice (R32): region, Settings → Consent default, the visitor's time zone → tracked?, banner?
 const probe = join(app, "consent-probe.mjs");

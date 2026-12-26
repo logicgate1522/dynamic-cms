@@ -211,6 +211,10 @@ const SERVER_SECRET_FILES = /lib\/cms\.(js|ts)$|middleware\.(js|ts)$|app\/api\/r
 function contractRules(file, source, lines, report) {
     const isClient = /^\s*["']use client["']/.test(source);
     lines.forEach((line, i) => {
+        // F6, also on images marked data-cms-static: a bare `unoptimized` prop sends every visitor the original file.
+        if (/<\w*(Image|Img)\b/.test(source) && /\sunoptimized(?=[\s/>]|$)(?!\s*=)/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line)) {
+            report(i + 1, "bare unoptimized on an image — only unoptimized={isUploadedMedia(src)}; visitors otherwise download the original (F6)");
+        }
         if (/cms-static/.test(line)) return;
         if (/dangerouslySetInnerHTML/.test(line) && !SAFE_HTML.test(file)) {
             report(i + 1, "dangerouslySetInnerHTML — CMS and AI text renders as plain text (R10); JSON-LD goes through <JsonLd>");
