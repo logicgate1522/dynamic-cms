@@ -1,3 +1,13 @@
+# Upgrade Notes — Published text from the server, hidden text out of the page source
+
+- **Action needed, every page with blocks:** name them, so the server sends the published words:
+  `export default withBlocks(Page, ["pricing", "faq"]);` (from `components/cms/CmsSection.jsx`), and the shared ones (header, footer,
+  cookie banner) in the root layout's `<CmsSection names>`. `site-audit` now fails a page whose browser fetches a block after loading,
+  and names the block.
+- **Take the new `CmsSection.jsx` and `lib/visibility.js`:** until now the words of a hidden block or list item, although not shown,
+  were in the page source of pages using `<CmsSection>`.
+- **Builds without a reachable CMS:** a block the server can't read is left to the browser, instead of showing the built-in words.
+
 # Upgrade Notes — Kit alignment: section colours, tags in <head>, pasted tracking code
 
 - **Action needed, root layout:** Google tags and consent defaults moved from `<Analytics>` to `<HeadTags>`. Add

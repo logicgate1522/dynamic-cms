@@ -53,6 +53,8 @@ function fields(form) {
     for (const el of form.querySelectorAll("input, select, textarea")) {
         const name = el.name;
         if (!name || el.type === "hidden" || el.type === "submit") continue;
+        // A field hidden from people is a bot trap: it is not part of the form (and a check that fills it is dropped as a bot).
+        if (el.getAttribute("tabindex") === "-1" && el.closest("[aria-hidden='true']")) continue;
         const type = el.dataset.cmsField === "consent_marketing" ? "consent_marketing" : el.tagName === "SELECT" ? "select" : el.tagName === "TEXTAREA" ? "textarea" : el.type || "text";
         const entry = out.get(name) || { name, type: type === "checkbox" && out.has(name) ? "checkboxes" : type, options: [] };
         if (el.tagName === "SELECT") {

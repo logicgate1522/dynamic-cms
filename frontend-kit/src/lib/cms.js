@@ -67,9 +67,11 @@ export function getContent(name) {
 }
 
 // { name: data } for several editable sections at once (fetched in parallel).
+// A block that could not be read (CMS down during a build) is left out: useCms then reads it in the browser,
+// so visitors never get the built-in words in place of published ones.
 export async function getContents(names) {
-    const entries = await Promise.all(names.map(async (name) => [name, await getContent(name)]));
-    return Object.fromEntries(entries);
+    const entries = await Promise.all(names.map(async (name) => [name, await cmsFetch(`home/${name}/`, { tags: [contentTag(name)], fallback: null })]));
+    return Object.fromEntries(entries.filter(([, data]) => data !== null));
 }
 
 // Tracking plan as the kit needs it (R31): conversions, page → intent,

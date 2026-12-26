@@ -10,6 +10,8 @@
 
    Fails on:
    - any sitemap URL that isn't 200, or is noindex
+   - a CMS block whose published text the browser fetches after the page has
+     loaded, instead of the server sending it (missing from <CmsSection names>)
    - missing/duplicate titles and descriptions; titles > 65 or < 25 chars;
      descriptions outside 110–165 chars
    - canonical missing or pointing elsewhere; og:title/description/image or
@@ -109,6 +111,11 @@ async function pool(items, viewport, fn) {
     await Promise.all(Array.from({ length: Math.min(AUDIT_WORKERS, items.length) }, async () => {
         const ctx = await browser.newContext({ viewport });
         const worker = await ctx.newPage();
+        // A visitor's browser that asks for a block means the server did not send its published words (R8, R34).
+        worker.on("request", (request) => {
+            const block = request.url().match(/\/api\/home\/([^/?]+)\/$/)?.[1];
+            if (block) (worker.lateBlocks ||= new Set()).add(block);
+        });
         for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item, worker);
         await ctx.close();
     }));
@@ -226,6 +233,9 @@ await pool(urls, { width: 1440, height: 900 }, async (url, page) => {
             })(),
         };
     });
+    await page.waitForTimeout(300);
+    if (page.lateBlocks?.size) fail(path, `published text arrives late, from the browser: name ${[...page.lateBlocks].sort().join(", ")} in this page's <CmsSection names> (the layout's for header, footer and other shared blocks)`);
+    page.lateBlocks = new Set();
     if (!m.title) fail(path, "no <title>");
     else {
         (titles[m.title] ||= []).push(path);

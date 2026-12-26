@@ -19,6 +19,11 @@ export function isHidden(value) {
     return Boolean(value && typeof value === "object" && !Array.isArray(value) && value[HIDDEN_KEY]);
 }
 
+// A block's published data as a visitor's browser may receive it: a hidden block is only its flag.
+export function forVisitors(value) {
+    return isHidden(value) ? { [HIDDEN_KEY]: true } : stripHidden(value);
+}
+
 // Remove hidden items from every array, at any depth (objects are copied,
 // never mutated). The `_hidden` flag itself is dropped from what remains.
 export function stripHidden(value) {

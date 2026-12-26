@@ -26,3 +26,6 @@ venvs/
 # acceptance test dependencies (npm run setup)
 frontend-kit/acceptance/node_modules/
 frontend-kit/acceptance/package-lock.json
+
+# Screenshots of failed gate runs
+frontend-kit/acceptance/*-failure.png

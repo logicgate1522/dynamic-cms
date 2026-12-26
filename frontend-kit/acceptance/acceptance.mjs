@@ -162,6 +162,7 @@ let block = null;
 let original = null;
 let originalSeo = null;
 let createdEntry = null;
+const uploadedImages = []; // library images this run adds, deleted at the end
 let originalSettings = null;   // forms + analytics, restored at the end
 let trackingPlan = null;       // the approved tracking plan (R31), read before the tracking checks
 const restoreSections = [];    // [{ hostPath, id, content }]
@@ -171,7 +172,7 @@ try {
     /* ---------- 1. Visitors get zero CMS UI ---------- */
     await visitor.goto(`${SITE}${PAGE}`);
     check("visitor: no admin bar, no editable spans",
-        (await visitor.locator("[data-cms-adminbar], [data-cms-block]").count()) === 0);
+        (await visitor.locator("[data-cms-adminbar], [data-cms-block], [data-cms-bind]").count()) === 0);
 
     /* ---------- 2. Session login (cookie + CSRF, no token in storage) ---------- */
     await login(PAGE);
@@ -179,7 +180,7 @@ try {
     const cookies = await context.cookies(API);
     const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     check("session cookie is httpOnly; nothing token-like in web storage",
-        cookies.some((c) => c.name === "sessionid" && c.httpOnly) && !/token|authToken/i.test(storage));
+        cookies.some((c) => /(^|_)sessionid$/.test(c.name)) && cookies.filter((c) => /(^|_)sessionid$/.test(c.name)).every((c) => c.httpOnly) && !/token|authToken/i.test(storage));
     await bar().waitFor({ timeout: 15000 });
     check("admin bar mounted for staff", true);
 
@@ -291,10 +292,13 @@ try {
         check(`the field is never re-created while typing: ${label}`, state.sameElement, state.sameElement ? "" : "re-created mid-typing — is the list keyed by the item's text? use the index");
         await page.keyboard.press("Escape"); // reverts the field
     }
-    // Shared chrome (navbar, footer) is skipped: its open dropdowns would cover the page under test.
-    const listCandidates = await page.locator('[data-cms-block]:not([data-cms-block^="section:"])').evaluateAll((els) =>
-        els.map((el, i) => ({ i, path: el.dataset.cmsPath, visible: el.offsetParent !== null && el.innerText.trim().length > 0 && !el.hasAttribute("data-cms-shared") }))
-            .filter((c) => /\.\d+(\.|$)/.test(c.path) && c.visible).map((c) => c.i));
+    // Shared chrome (navbar, footer) is skipped: its open dropdowns would cover the page under test. A list shared
+    // by several pages inside <main> (an FAQ on every product) counts when the page has none of its own.
+    const listCandidates = await page.locator('[data-cms-block]:not([data-cms-block^="section:"])').evaluateAll((els) => {
+        const lists = els.map((el, i) => ({ i, path: el.dataset.cmsPath, shared: el.hasAttribute("data-cms-shared"), main: Boolean(el.closest("main")), visible: el.offsetParent !== null && el.innerText.trim().length > 0 }))
+            .filter((c) => /\.\d+(\.|$)/.test(c.path) && c.visible && (!c.shared || c.main));
+        return lists.sort((a, b) => a.shared - b.shared || a.i - b.i).map((c) => c.i);
+    });
     if (listCandidates.length) {
         await typesWithoutLosingFocus(page.locator('[data-cms-block]:not([data-cms-block^="section:"])').nth(listCandidates[0]), "inline field inside a list");
     } else {
@@ -424,7 +428,8 @@ try {
         const editToggle = tp.locator("[data-cms-adminbar] button[aria-pressed]").first();
         if ((await editToggle.getAttribute("aria-pressed")) !== "true") await editToggle.tap();
         const tapPoint = await tp.evaluate(() => {
-            const root = [...document.querySelectorAll("span.cms-ui[hidden]")].map((a) => a.parentElement).find((r) => r && r.getBoundingClientRect().top > 120 && r.getBoundingClientRect().height > 80);
+            const own = [...document.querySelectorAll("main span.cms-ui[hidden]")]; // the page's own blocks before the site header
+            const root = (own.length ? own : [...document.querySelectorAll("span.cms-ui[hidden]")]).map((a) => a.parentElement).find((r) => r && r.getBoundingClientRect().top > 120 && r.getBoundingClientRect().height > 80);
             if (!root) return null;
             root.scrollIntoView({ block: "center", behavior: "instant" });
             const r = root.getBoundingClientRect();
@@ -501,6 +506,23 @@ try {
         const types = (Array.isArray(rows) ? rows : rows?.results || []).map((r) => r.section_type);
         check("new entry follows the collection template exactly", JSON.stringify(types.slice(0, cfg.sections.length)) === JSON.stringify(cfg.sections), types.join(","));
         check("new entry is hidden from visitors (draft)", (await fetch(`${SITE}/${cfg.pathPrefix}/${createdEntry.slug}`)).status === 404);
+        // A template may require images (R11): without them publishing is refused; then give it one, as an editor would.
+        const refused = await adminWrite(`collections/${cfg.key}/entries/${createdEntry.slug}/`, "PATCH", { status: "published" });
+        if (refused.status === 200) await adminWrite(`collections/${cfg.key}/entries/${createdEntry.slug}/`, "PATCH", { status: "draft" });
+        else check("publishing without a required image is refused and names it", (refused.body?.missing || []).length > 0 && refused.body.missing.every((m) => m.slot && m.section_id), JSON.stringify(refused.body).slice(0, 200));
+        for (const m of refused.body?.missing || []) {
+            const id = await page.evaluate(async ([url, csrf]) => {
+                const canvas = Object.assign(document.createElement("canvas"), { width: 1200, height: 800 });
+                canvas.getContext("2d").fillRect(0, 0, 1200, 800);
+                const body = new FormData();
+                body.append("category", "acceptance");
+                body.append("image", await new Promise((done) => canvas.toBlob(done, "image/png")), "acceptance.png");
+                const res = await fetch(url, { method: "POST", credentials: "include", headers: { "X-CSRFToken": csrf }, body });
+                return (await res.json().catch(() => null))?.id;
+            }, [`${API}/images/`, (await admin("auth/csrf/")).body?.csrfToken]);
+            if (id) uploadedImages.push(id);
+            await adminWrite(`${hostPath}/sections/${m.section_id}/media/${m.slot}/`, "POST", { image_id: id });
+        }
         const settings = page.locator('[data-cms-collection="entry"]');
         await settings.waitFor({ timeout: 15000 });
         await settings.click();
@@ -578,17 +600,24 @@ try {
     // Text can legitimately appear elsewhere too (a nav label in the footer),
     // so hiding is proven by the count going down, not by absence.
     const countIn = async (path, text) => (await visitorHtml(path)).split(text).length - 1;
-    const longestString = (value) => {
-        let best = "";
-        JSON.stringify(value, (k, v) => { if (typeof v === "string" && k !== "_hidden" && !/href|image|icon|url|logo/i.test(k) && !/^(\/|https?:|mailto:|tel:)|\.(png|jpe?g|webp|svg|avif|gif)$/i.test(v) && v.length > best.length) best = v; return v; });
-        return best;
+    const strings = (value) => {
+        const found = [];
+        JSON.stringify(value, (k, v) => { if (typeof v === "string" && v.trim() && k !== "_hidden" && !/href|image|icon|url|logo/i.test(k) && !/^(\/|https?:|mailto:|tel:)|\.(png|jpe?g|webp|svg|avif|gif)$/i.test(v)) found.push(v); return v; });
+        return found.sort((a, b) => b.length - a.length);
+    };
+    const longestString = (value) => strings(value)[0] || "";
+    // The longest text of `value` that visitors really see on the page (a block may hold words for another variant).
+    const longestShown = async (path, value) => {
+        const words = (await visitorHtml(path)).replace(/<script[\s\S]*?<\/script>/g, "");
+        return strings(value).map((v) => v.slice(0, 40)).find((v) => words.includes(v)) || "";
     };
     await page.goto(`${SITE}${PAGE}`);
     await ensureEditing();
     // Block: hover the first block (its tools float in the admin layer), then Hide.
     const revealBlockTools = async () => {
         const point = await page.evaluate(() => {
-            const root = [...document.querySelectorAll("span.cms-ui[hidden]")].map((a) => a.parentElement).find((r) => r && r.getBoundingClientRect().height > 40);
+            const own = [...document.querySelectorAll("main span.cms-ui[hidden]")]; // the page's own blocks before the site header
+            const root = (own.length ? own : [...document.querySelectorAll("span.cms-ui[hidden]")]).map((a) => a.parentElement).find((r) => r && r.getBoundingClientRect().height > 40);
             root.scrollIntoView({ block: "center", behavior: "instant" });
             const r = root.getBoundingClientRect();
             return { x: Math.max(4, r.left + 24), y: Math.max(4, r.top + Math.min(40, r.height / 2)) };
@@ -605,13 +634,14 @@ try {
         const d = (await admin("drafts/")).body?.components || [];
         for (const c of d) {
             const draftData = (await admin(`home/${c.name}/?mode=draft`)).body;
-            if (draftData?._hidden) return { name: c.name, text: longestString(draftData) };
+            if (draftData?._hidden) return { name: c.name, text: await longestShown(PAGE, draftData) };
         }
         return null;
     });
     check("“Hide” on a block saves _hidden as a draft", !!hiddenBlock);
     if (hiddenBlock) {
-        const needle = hiddenBlock.text.slice(0, 40);
+        const needle = hiddenBlock.text;
+        check("the block to hide has words visitors can see", needle.length > 0, hiddenBlock.name);
         const before = await countIn(PAGE, needle);
         await publishPage();
         const gone = await poll(async () => (await countIn(PAGE, needle)) < before, { tries: 30, every: 700 });
@@ -628,12 +658,16 @@ try {
     await ensureEditing(); // the publish above may have left editing off
     // List item: the first list field on the page that belongs to an object item.
     // Shared chrome is skipped: its item texts repeat in menus and the footer, so a visitor count proves nothing.
-    const itemField = page.locator('[data-cms-block]:not([data-cms-block^="section:"]):not([data-cms-shared])').filter({ hasText: /\S/ });
-    const itemIndex = await itemField.evaluateAll((els) => els.findIndex((el) => /\.\d+\.\w+$/.test(el.dataset.cmsPath) && el.offsetParent));
+    // Same fallback as above: a shared list inside <main>.
+    const itemField = page.locator('[data-cms-block]:not([data-cms-block^="section:"])').filter({ hasText: /\S/ });
+    const itemIndex = await itemField.evaluateAll((els) => {
+        const items = els.map((el, i) => ({ el, i })).filter(({ el }) => /\.\d+\.\w+$/.test(el.dataset.cmsPath) && el.offsetParent);
+        return (items.find(({ el }) => !el.hasAttribute("data-cms-shared")) || items.find(({ el }) => el.closest("main")) || { i: -1 }).i;
+    });
     if (itemIndex >= 0) {
         const el = itemField.nth(itemIndex);
         const [blockName, path] = [await el.getAttribute("data-cms-block"), await el.getAttribute("data-cms-path")];
-        const itemText = (await el.innerText()).trim();
+        const labelText = (await el.innerText()).trim();
         await el.hover();
         { const hide = await itemHideButton(page, el); await hide.click({ timeout: 6000 }).catch(() => hide.click({ force: true })); } // an overlay may sit on the tools
         const listPath = path.replace(/\.\d+\.\w+$/, "");
@@ -643,6 +677,9 @@ try {
             return listPath.split(".").reduce((o, k) => o?.[k], d)?.[idx]?._hidden;
         }, { tries: 40, every: 500 });
         check("“Hide” on a list item saves _hidden on that item only", !!saved, `${blockName}.${listPath}[${idx}] ${JSON.stringify(listPath.split(".").reduce((o, k) => o?.[k], (await admin(`home/${blockName}/?mode=draft`)).body)?.[idx]).slice(0, 120)}`);
+        // The item's longest words, read once it is saved (before that the CMS may hold nothing for this block): a short label ("Connect") also appears elsewhere and would prove nothing.
+        const itemDraft = (await admin(`home/${blockName}/?mode=draft`)).body;
+        const itemText = (await longestShown(PAGE, listPath.split(".").reduce((o, k) => o?.[k], itemDraft)?.[idx] || {})) || labelText;
         // The visitor page may still be catching up with the earlier publish: wait for its count to hold steady.
         let itemBefore = await countIn(PAGE, itemText);
         for (let i = 0, same = 0; i < 12 && same < 2; i++) {
@@ -935,7 +972,7 @@ try {
     await account.click();
     await menuItem("Sign out").click();
     await poll(async () => (await page.locator("[data-cms-adminbar]").count()) === 0);
-    check("sign out removes the admin UI", (await page.locator("[data-cms-adminbar], [data-cms-block]").count()) === 0);
+    check("sign out removes the admin UI", (await page.locator("[data-cms-adminbar], [data-cms-block], [data-cms-bind]").count()) === 0);
     check("sign out ends the server session", (await admin("auth/session/")).body?.authenticated === false);
 } catch (err) {
     check("unexpected error", false, `${err.message.split("\n")[0]} ${(String(err.stack || "").match(/acceptance\.mjs:\d+/) || [""])[0]}`);
@@ -970,6 +1007,7 @@ try {
             const del = await adminWrite(`collections/${createdEntry.key}/entries/${createdEntry.slug}/`, "DELETE");
             check("cleanup: test entry deleted", del.status === 204 || del.status === 200);
         }
+        for (const id of uploadedImages) await adminWrite(`images/${id}/`, "DELETE");
     }
     check("no uncaught page errors", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
     const passed = results.filter(Boolean).length;

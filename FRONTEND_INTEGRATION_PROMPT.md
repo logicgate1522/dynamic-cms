@@ -1280,8 +1280,9 @@ step is mandatory):
    `relative`.
 7. **Subcomponents:** pass `data={{ ...data, E }}` and use `data.E.Text` inside.
    Never use a bare `E` in a function that didn't receive it.
-8. Wrap server pages in `<CmsSection names={["pricing", …]}>`
-   (`components/cms/CmsSection.jsx`), so visitors get server-rendered published
+8. Wrap server pages in `<CmsSection names={["pricing", …]}>`, or in one line
+   `export default withBlocks(Page, ["pricing", …])`
+   (`components/cms/CmsSection.jsx`; site-audit names any block you miss), so visitors get server-rendered published
    content with no client fetch (R8).
 9. Hard-coded arrays (icons and similar) stay in code. Only the copy moves into
    `defaults`. Pick an icon by index or with a `fields` select hint

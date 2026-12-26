@@ -45,7 +45,7 @@ The Next.js (App Router) half of dynamic-cms. Copy `src/**` into the app's
 | Articles | `components/cms/BlogPostEditor.jsx` | Create/edit a blog post. Its category list is the blog collection's `fields.category.options` from Settings (R28), never code; its primary keyword (needed to publish) is saved to `seo/blog/<slug>/` (R34). |
 | Collections | `components/cms/CollectionPanel.jsx` | "＋ New <item>" on a collection's index page, entry settings / AI rewrite on its entries. Driven by `SiteSettings.collections`. |
 | One-off pages | `components/cms/CreatePage.jsx` | Brief → prompt → paste form, used only by Dashboard → Pages. |
-| SSR data | `components/cms/CmsSection.jsx`, `CmsDataProvider.jsx` | Server-fetches published blocks so visitors need no client fetch. |
+| SSR data | `components/cms/CmsSection.jsx`, `CmsDataProvider.jsx` | Server-fetches published blocks so visitors need no client fetch. `withBlocks(Page, names)` wraps a page. Hidden words are removed before the data reaches the page source. |
 | Dynamic pages | `components/dynamic/*` (except DynamicContentPage) | Renderer, registry, section adapters (`sections.jsx`, `interactive.jsx`), admin wrapper, per-section tools. |
 | Full admin | `app/admin/**`, `components/admin/*` | Dashboard, login, pages, blog, SEO, images, settings, sitemap, redirects, submissions, tracking, contacts. |
 

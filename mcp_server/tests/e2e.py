@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ap = argparse.ArgumentParser()
 ap.add_argument('--django-python', default=str(ROOT / 'venv/bin/python'))
 ap.add_argument('--manage', default=str(ROOT / 'manage.py'))
-ap.add_argument('--cms', default='/api', help='where the CMS API is mounted, e.g. /cms/api')
+ap.add_argument('--cms', default='', help='where the CMS API is mounted, e.g. /cms/api (default: read from the project)')
 ap.add_argument('--port', type=int, default=8471, help='this and the next port are used')
 opt = ap.parse_args()
 DJ, MC = f'http://localhost:{opt.port}', f'http://localhost:{opt.port + 1}'
@@ -45,6 +45,14 @@ def check(name, ok, detail=''):
     else:
         failed.append(name)
         print(f'FAIL  {name}  {str(detail)[:600]}')
+
+
+
+def mounted_at():
+    """Where this project serves the CMS API (/api, /cms/api, …), read from its own addresses."""
+    code = "from mcp_access.coverage import routes; print('MOUNT=/' + next(r for r, *_ in routes() if r.endswith('api/images/')).removesuffix('/images/'))"
+    out = subprocess.run([*dj, 'shell', '-c', code], capture_output=True, text=True, **run)
+    return re.search(r'MOUNT=(\S+)', out.stdout)[1]
 
 
 SEED = '''
@@ -134,7 +142,7 @@ async def scenarios():
     pages = await call(tok, 'list_pages', {'search': 'e2e'})
     check('list_pages', any(p['path'] == '/e2e-page' for p in pages['data']['pages']), pages)
 
-    public = DJ + opt.cms + '/home/e2e-hero/'
+    public = DJ + (opt.cms or mounted_at()) + '/home/e2e-hero/'
     draft = await call(tok, 'update_content_draft', {'name': 'e2e-hero', 'changes': {'heading': 'New heading'}})
     check('a draft is saved with before and after', draft['status'] == 'completed' and draft['changes'] == [{'field': 'heading', 'before': 'Old heading', 'after': 'New heading'}], draft)
     check('visitors still see the old text', httpx.get(public).json()['heading'] == 'Old heading')
