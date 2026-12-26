@@ -53,8 +53,10 @@ cpSync(join(KIT, "src"), join(app, "src"), { recursive: true });
 cpSync(join(KIT, "scripts"), join(app, "scripts"), { recursive: true });
 write("package.json", JSON.stringify({ name: "fresh-site", private: true }, null, 2));
 write("jsconfig.json", JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@/*": ["./src/*"] } } }, null, 2));
-write("postcss.config.mjs", 'export default { plugins: { "@tailwindcss/postcss": {} } };\n');
-write("next.config.mjs", `export default { turbopack: { root: ${JSON.stringify(resolve(NODE_MODULES, ".."))} } };\n`);
+// Tailwind through whichever of its two plugins the borrowed node_modules has.
+const loader = existsSync(join(resolve(NODE_MODULES), "@tailwindcss/turbopack"));
+if (!loader) write("postcss.config.mjs", 'export default { plugins: { "@tailwindcss/postcss": {} } };\n');
+write("next.config.mjs", `export default { turbopack: ${JSON.stringify({ root: resolve(NODE_MODULES, ".."), ...(loader ? { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } } : {}) })} };\n`);
 write(".env.local", "NEXT_PUBLIC_API_URL=http://127.0.0.1:9\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\nREVALIDATE_SECRET=fresh\nNEXT_PUBLIC_SITE_NAME=Acme Plumbing\n");
 
 // 2. MANIFEST ADAPT steps for a site with no built-in content.
@@ -96,14 +98,20 @@ write("src/app/layout.jsx", `import "./globals.css";
 import "./cms.css";
 import { AdminProvider } from "@/components/cms/AdminProvider";
 import AdminBar from "@/components/cms/AdminBar";
-import Analytics from "@/components/seo/Analytics";
+import Analytics, { GtmNoScript, HeadTags } from "@/components/seo/Analytics";
+import WebVitals from "@/components/seo/WebVitals";
 import { getSiteSettings } from "@/lib/cms";
 
 export default async function RootLayout({ children }) {
     const settings = await getSiteSettings();
     return (
         <html lang={(settings.seoDefaults?.locale || "en_US").split("_")[0]}>
+            <head>
+                <HeadTags analytics={settings.analytics} />
+            </head>
             <body>
+                <GtmNoScript analytics={settings.analytics} />
+                <WebVitals />
                 <AdminProvider>
                     {children}
                     <AdminBar />
@@ -184,6 +192,24 @@ const run = (cmd) => {
 };
 const inline = run("node scripts/check-inline.mjs src");
 check("check-inline passes on a fresh install", inline.ok, inline.ok ? "" : inline.out.split("\n").slice(0, 3).join(" | "));
+const layoutFile = join(app, "src/app/layout.jsx");
+const layout = readFileSync(layoutFile, "utf8");
+writeFileSync(layoutFile, layout.replace(/<HeadTags[^>]*\/>/, ""));
+check("check-inline refuses a layout without <HeadTags>", /without <HeadTags/.test(run("node scripts/check-inline.mjs src").out));
+writeFileSync(layoutFile, layout);
+
+// Consent before any choice (R32): region, Settings → Consent default, the visitor's time zone → tracked?, banner?
+const probe = join(app, "consent-probe.mjs");
+writeFileSync(join(app, "consentRegions.mjs"), readFileSync(join(app, "src/lib/consentRegions.js"), "utf8"));
+writeFileSync(join(app, "consent.mjs"), readFileSync(join(app, "src/lib/consent.js"), "utf8").replace("@/lib/consentRegions", "./consentRegions.mjs"));
+writeFileSync(probe, `import { configureConsent, needsBanner, getConsent } from "./consent.mjs";
+const [region, consentDefault] = process.argv.slice(2);
+configureConsent({ region, consentDefault, version: "1", hasTags: true });
+console.log(getConsent().analytics, needsBanner());`);
+const wrong = [["other", "", "Asia/Singapore", "false true"], ["other", "granted", "Asia/Singapore", "true false"], ["other", "granted", "Europe/Paris", "false true"],
+    ["other", "granted", "Asia/Nicosia", "false true"], ["us", "", "America/New_York", "true false"], ["us", "", "Europe/London", "false true"], ["uk_eu", "granted", "Asia/Singapore", "false true"],
+].filter(([region, fallback, zone, expected]) => run(`TZ=${zone} node consent-probe.mjs ${region} "${fallback}"`).out.trim() !== expected);
+check("consent before a choice follows region, setting and time zone", wrong.length === 0, JSON.stringify(wrong));
 const build = run(`node ${JSON.stringify(join(resolve(NODE_MODULES), "next/dist/bin/next"))} build`);
 check("next build passes on a fresh install (backend unreachable is fine)", build.ok, build.ok ? "" : build.out.split("\n").filter((l) => /error|Error|Module not found|Can't resolve/.test(l)).slice(0, 4).join(" | "));
 

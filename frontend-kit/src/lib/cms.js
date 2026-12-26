@@ -11,7 +11,8 @@ import { API } from "@/lib/api";
 
 export const REVALIDATE = {
     content: 60,
-    settings: 3600,
+    // Shorter when the site has no refresh webhook: `env: { CMS_SETTINGS_REVALIDATE: "60" }` in next.config.
+    settings: Number(process.env.CMS_SETTINGS_REVALIDATE) || 3600,
     seo: 300,
     blog: 300,
 };

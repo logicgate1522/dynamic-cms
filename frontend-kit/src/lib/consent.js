@@ -5,7 +5,9 @@
    Region modes (Site tools → Tracking → plan region):
      uk_eu  opt-in: analytics + marketing denied until the visitor chooses
      us     opt-out: granted unless refused or Global Privacy Control is on
-     other  follows Settings → Tracking → Consent default ("granted"/"denied")
+     other  denied until the visitor chooses, unless Settings → Tracking → Consent default is "granted"
+   Whatever the mode, a visitor in the EEA, UK or Switzerland (lib/consentRegions.js)
+   is opt-in: denied until they choose, and only they see the banner.
    The choice is a first-party cookie (cms_consent, necessary) with the banner
    version: changing the banner's categories asks again.
 
@@ -14,6 +16,8 @@
    onConsent(fn)           subscribe (returns unsubscribe)
    openConsentSettings()   re-opens the banner (footer "Cookie settings")
 ========================================= */
+
+import { visitorInDeniedRegion } from "@/lib/consentRegions";
 
 const COOKIE = "cms_consent";
 const MAX_AGE = 60 * 60 * 24 * 180;
@@ -46,10 +50,13 @@ function gpc() {
     return typeof navigator !== "undefined" && navigator.globalPrivacyControl === true;
 }
 
+// Opt-in for this visitor: denied until they choose, with a banner.
+function optIn() {
+    return cfg.region === "uk_eu" || (cfg.region === "other" && cfg.fallback !== "granted") || visitorInDeniedRegion();
+}
+
 function defaults() {
-    if (cfg.region === "us") return { analytics: true, marketing: !gpc() };
-    if (cfg.region === "other") return cfg.fallback === "granted" ? { analytics: true, marketing: !gpc() } : { analytics: false, marketing: false };
-    return { analytics: false, marketing: false };
+    return optIn() ? { analytics: false, marketing: false } : { analytics: true, marketing: !gpc() };
 }
 
 function compute() {
@@ -62,7 +69,7 @@ function compute() {
 }
 
 function finish(s) {
-    return { ...s, ad_user_data: s.marketing, ad_personalization: s.marketing, known: s.decided || cfg.region !== "uk_eu" };
+    return { ...s, ad_user_data: s.marketing, ad_personalization: s.marketing, known: s.decided || !optIn() };
 }
 
 export function configureConsent({ region, consentDefault, version, hasTags } = {}) {
@@ -98,11 +105,11 @@ export function getConsent() {
     return state;
 }
 
-// The banner is needed when tags are configured and the visitor hasn't
-// chosen (uk_eu/other), or always reachable via "Cookie settings".
+// The banner is needed when tags are configured and an opt-in visitor hasn't
+// chosen; it is always reachable via "Cookie settings".
 export function needsBanner() {
     const s = getConsent();
-    return cfg.hasTags && !s.decided && cfg.region !== "us";
+    return cfg.hasTags && !s.decided && optIn();
 }
 
 export function setConsent({ analytics, marketing }) {

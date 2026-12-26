@@ -193,6 +193,7 @@ class LibraryTests(TrackingBase):
 
     def test_every_library_plan_validates_and_has_short_ids(self):
         from .site_facts import get_facts
+        from .site_facts import get_facts
         from .tracking_plan import validate
         plan = self.build()
         _, report = validate(plan, get_facts())
@@ -219,6 +220,7 @@ class PlanValidationTests(TrackingBase):
                                                 "trigger": {"event": "generate_lead", "where": where}}]}
 
     def test_dangling_references_are_reported(self):
+        from .site_facts import get_facts
         from .tracking_plan import validate
         f = self.facts()
         for where, needle in ((dict(form="nope"), "form"), (dict(form="quote", field="nope"), "field"),
@@ -227,6 +229,7 @@ class PlanValidationTests(TrackingBase):
             self.assertTrue(any(needle in m for m in r["dangling"]), (where, r))
 
     def test_malformed_items_are_errors(self):
+        from .site_facts import get_facts
         from .tracking_plan import validate
         f = self.facts()
         bad = {"conversions": [{"id": "Bad Id", "label": "x", "trigger": {"event": "generate_lead"}},
@@ -238,6 +241,7 @@ class PlanValidationTests(TrackingBase):
         self.assertTrue(any("duplicate" in e for e in r["errors"]))
 
     def test_caps_are_enforced(self):
+        from .site_facts import get_facts
         from .tracking_plan import validate
         many = {"conversions": [{"id": f"c_{i}", "label": "x", "tier": "primary", "trigger": {"event": "generate_lead", "where": {"form": "quote"}}}
                                 for i in range(30)]}
@@ -245,6 +249,7 @@ class PlanValidationTests(TrackingBase):
         self.assertTrue(any("too many primary" in e for e in r["errors"]))
 
     def test_meta_window_is_capped_with_a_warning(self):
+        from .site_facts import get_facts
         from .tracking_plan import validate
         plan = {"conversions": [{"id": "lead", "label": "Lead", "tier": "primary", "trigger": {"event": "generate_lead", "where": {"form": "quote"}}}],
                 "audiences": [{"id": "aud", "label": "A", "include": [{"conversion": "lead"}], "windowDays": 400, "tools": ["meta"]}]}
@@ -279,6 +284,49 @@ class PlanValidationTests(TrackingBase):
         self.admin_client.patch("/api/settings/site/", {"analytics": {"plan": {"conversions": []}, "gtmId": "GTM-ABC1234"}}, format="json")
         from .tracking_plan import get_plan
         self.assertEqual(len(get_plan()["conversions"]), len(plan["conversions"]))
+
+
+    def test_pasted_gtm_snippet_sets_the_container_id(self):
+        head = "<script>(function(w,d,s,l,i){j.src='https://www.googletagmanager.com/gtm.js?id='+i;})(window,document,'script','dataLayer','GTM-W8K2ZQ4P');</script>"
+        on_click = "<script>function gtag_report_conversion(url){gtag('event','conversion',{'send_to':'AW-123456789/abc'});}</script>"
+        r = self.admin_client.patch("/api/settings/site/", {"analytics": {"customHead": [head, on_click]}}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["analytics"]["gtmId"], "GTM-W8K2ZQ4P")
+        self.assertEqual(r.data["analytics"]["customHead"], [on_click])
+        r = self.admin_client.patch("/api/settings/site/", {"analytics": {"gtmId": head.replace("W8K2ZQ4P", "ABC1234")}}, format="json")
+        self.assertEqual(r.data["analytics"]["gtmId"], "GTM-ABC1234")
+
+    def test_pasted_verification_tag_and_ads_label_are_read(self):
+        meta = '<meta name="google-site-verification" content="abcDEF123_xyz" />'
+        r = self.admin_client.patch("/api/settings/site/", {"analytics": {"customHead": [meta], "googleAdsId": "AW-123456789",
+                                                                              "googleAdsLeadLabel": "AW-123456789/AbC-D_ef"}}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["verification"]["google"], "abcDEF123_xyz")
+        self.assertEqual(r.data["analytics"]["customHead"], [])
+        self.assertEqual(r.data["analytics"]["googleAdsLeadLabel"], "AbC-D_ef")
+
+    def test_page_load_ads_conversion_in_site_wide_code_becomes_the_lead_conversion(self):
+        conversion = "<script>gtag('event', 'conversion', {'send_to': 'AW-987654321/LeadLbl1'});</script>"
+        r = self.admin_client.patch("/api/settings/site/", {"analytics": {"customHead": [conversion]}}, format="json")
+        self.assertEqual(r.data["analytics"]["customHead"], [])
+        self.assertEqual(r.data["analytics"]["googleAdsId"], "AW-987654321")
+        self.assertEqual(r.data["analytics"]["googleAdsLeadLabel"], "LeadLbl1")
+
+    def test_ids_in_snippets_saved_before_this_existed_count_as_set(self):
+        from .models import SiteSettings
+        SiteSettings.objects.update_or_create(pk=1, defaults={"data": {"analytics": {"customHead": [
+            "<script src='https://www.googletagmanager.com/gtag/js?id=G-ABCDEF1234'></script>"]}}})
+        self.assertEqual(self.client.get("/api/settings/site/").data["analytics"]["ga4Id"], "G-ABCDEF1234")
+
+    def test_a_plan_without_a_region_follows_the_business_country(self):
+        from .site_facts import get_facts
+        from .tracking_plan import validate
+        for country, region in (("US", "us"), ("SG", "other"), ("DE", "uk_eu"), ("", "uk_eu")):
+            self.assertEqual(validate({}, {**get_facts(), "org": {"country": country}})[0]["region"], region, country)
+
+    def test_a_body_that_is_a_list_is_refused_not_a_crash(self):
+        for path in ("/api/forms/quote/submit/", "/api/forms/quote/followup/", "/api/tracking/verify/runs/1/results/"):
+            self.assertLess(self.client.post(path, [1], format="json").status_code, 500, path)
 
 
 # ------------------------------------------------------------------- runtime

@@ -57,7 +57,7 @@ export default function EditableParagraphs({ path = "content", text, className =
                         <ul key={j} className={`${j ? "mt-3" : ""} space-y-3`}>
                             {block.items.map((item, k) => (
                                 <li key={k} className={`${className} flex gap-3`}>
-                                    <span className="mt-[3px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#0F9E86]/10 text-[12px] font-bold text-[#0F9E86]" aria-hidden="true">✓</span>
+                                    <span className="mt-[3px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--site-accent)_10%,transparent)] text-[12px] font-bold text-[color:var(--site-accent)]" aria-hidden="true">✓</span>
                                     <span>{withLinks(item)}</span>
                                 </li>
                             ))}

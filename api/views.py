@@ -37,7 +37,7 @@ from . import schema_builders
 from .seo_resolve import resolve_seo
 from .form_validation import validate_submission
 from .schema_validation import validate_against_schema
-from .settings_validation import normalize_site_settings, validate_site_settings
+from .settings_validation import lift_site_settings, normalize_site_settings, validate_site_settings
 from .serializers import (
     BlogPostSerializer,
     ComponentRevisionSerializer,
@@ -401,6 +401,8 @@ class SiteSettingsView(APIView):
     def get(self, request, *args, **kwargs):
         settings_row = SiteSettings.objects.filter(pk=1).first()
         data = settings_row.data if settings_row else {}
+        # Snippets saved before IDs were read out of them still count as set.
+        data = lift_site_settings(data)
         if not (request.user and request.user.is_staff):
             data = {k: v for k, v in data.items() if k not in self.PRIVATE_KEYS}
             if isinstance(data.get("analytics"), dict):
@@ -781,7 +783,8 @@ class FormSubmitView(APIView):
 
         form_name = kwargs.get('name')
         # QueryDict (form-encoded / multipart) -> flat dict; JSON body is already a dict.
-        payload = request.data.dict() if hasattr(request.data, "dict") else dict(request.data)
+        data = request.data
+        payload = data.dict() if hasattr(data, "dict") else (dict(data) if isinstance(data, dict) else {})
 
         # The kit's tracking envelope (R31): profile, event id, consent, test
         # flag. Never part of the submission's own fields.
@@ -874,7 +877,8 @@ class FormFollowUpView(APIView):
 
     def post(self, request, *args, **kwargs):
         form_name = kwargs.get('name')
-        payload = request.data.dict() if hasattr(request.data, "dict") else dict(request.data)
+        data = request.data
+        payload = data.dict() if hasattr(data, "dict") else (dict(data) if isinstance(data, dict) else {})
         event_id = str(payload.pop("event_id", "") or "").strip()
         row = ComponentData.objects.filter(name=f"form-{form_name}").first()
         definition = (row.data or {}) if row is not None else {}

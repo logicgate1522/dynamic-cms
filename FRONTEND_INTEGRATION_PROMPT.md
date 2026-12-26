@@ -679,13 +679,15 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   (plan approved, complete, not stale, checks passing, worker running); backend `api/tests_tracking.py`; `tracking-edge.mjs` (edge cases).
 
 #### R32 — Consent first
-- **Must:** `<Analytics>` (inside `<AdminProvider>`) sets Google Consent Mode
+- **Must:** `<HeadTags>` (in `<head>`) sets Google Consent Mode
   v2 defaults from the plan's region (uk_eu → denied until the visitor
   chooses; us → granted, Global Privacy Control honoured; other → Settings
-  → Consent default) before any tag; Meta, TikTok and LinkedIn load only
+  → Consent default, and denied while that is empty) before any tag. Visitors in the
+  EEA, UK and Switzerland are opt-in whatever the region says
+  (`lib/consentRegions.js`). Meta, TikTok and LinkedIn load only
   with marketing consent, Clarity and Hotjar only with analytics consent
   (`components/seo/ConsentedTags.jsx`). When any tag is set, the kit's
-  `ConsentBanner` shows (editable text, Accept all and Reject all equally
+  `ConsentBanner` shows to every visitor who is opt-in (editable text, Accept all and Reject all equally
   prominent, Choose per category) and every page has a "Cookie settings"
   control (`data-cms-consent-open` / `<CookieSettingsLink>`). Without
   analytics consent nothing is written to the visitor's device except the
@@ -960,13 +962,20 @@ pages only reachable through menus, generic anchors.
    import "./cms.css";
    import { AdminProvider } from "@/components/cms/AdminProvider";
    import AdminBar from "@/components/cms/AdminBar";
-   import Analytics from "@/components/seo/Analytics";
+   import Analytics, { GtmNoScript, HeadTags } from "@/components/seo/Analytics";
+   import WebVitals from "@/components/seo/WebVitals";
    // …site imports…
    export default async function RootLayout({ children }) {
      const settings = await getSiteSettings();               // lib/cms.js
      return (
        <html lang={(settings.seoDefaults?.locale || "en_US").split("_")[0]}>
+         <head>
+           {/* Google tags and consent defaults, before anything else runs (R25, R32). */}
+           <HeadTags analytics={settings.analytics} />
+         </head>
          <body>
+           <GtmNoScript analytics={settings.analytics} />
+           <WebVitals />
            <AdminProvider>
              {children}
              <AdminBar />

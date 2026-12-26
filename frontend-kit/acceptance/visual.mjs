@@ -21,6 +21,10 @@
    when converting a component (the converters do), and review the site once
    by eye. <head> metadata (title, description) is R34's job, not this one's.
 
+   Take both runs the same way: the site stopped while it builds, and the CMS
+   reachable at NEXT_PUBLIC_API_URL during the build. Otherwise pages are
+   built without their CMS content and the comparison is not a fair one.
+
    Mark content that is meant to differ per visit with data-visual-ignore
    (left out of both runs). Env: SITE_URL, VISUAL_ONLY=/a/,/b/ (just these
    pages — for iterating, never a pass).

@@ -14,6 +14,8 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 
+from .settings_validation import lift_site_settings
+
 PLACEHOLDER = re.compile(
     r"\[(?:insert|registered|company|your|add|todo)[^\]]*\]"   # [Insert …], [Registered Office Address]
     r"|\b0{4}\s?0{6}\b|\(0\)\s?0{4}"                             # 0000 000000, (0) 0000
@@ -119,7 +121,7 @@ def run_launch_check():
         items.append({"id": item_id, "level": level, "label": label, "detail": detail, "fix": fix,
                       **({"where": where} if where else {})})
 
-    site = (SiteSettings.objects.filter(pk=1).first() or SiteSettings()).data or {}
+    site = lift_site_settings((SiteSettings.objects.filter(pk=1).first() or SiteSettings()).data or {})
     seo_defaults = site.get("seoDefaults") or {}
 
     # 1. The site's own address (canonicals, sitemap, social links).

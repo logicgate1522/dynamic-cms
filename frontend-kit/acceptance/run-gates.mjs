@@ -155,6 +155,7 @@ function kitVerbatim() {
     const ok = diffs.length === 0;
     console.log(`▶ kit-verbatim … ${ok ? "green" : "RED"} (${core.length} kit files, ${scripts.length} gate scripts)`);
     for (const d of diffs.slice(0, 10)) console.log(`    FAIL  ${d} — install the kit verbatim (R1); only ADAPT files may differ`);
+    if (diffs.length > 10) console.log(`    FAIL  … and ${diffs.length - 10} more`);
     return { name: "kit-verbatim", ok, checks: [{ ok, name: "kit files match frontend-kit/src" }] };
 }
 
@@ -163,7 +164,7 @@ async function buildGate() {
     const served = await servedBuildId();
     const ok = Boolean(local && served && local === served);
     console.log(`▶ production-build … ${ok ? "green" : "RED"} (build ${local || "none"}, served ${served || "unknown"})`);
-    if (!ok) console.log("    FAIL  the gates must run against THIS build: rm -rf .next && next build && next start (not next dev)");
+    if (!ok) console.log("    FAIL  the gates must run against THIS build: stop the running site first (it writes old pages into the new build), then rm -rf .next && next build && next start (not next dev)");
     return { name: "production-build", ok, buildId: local, checks: [{ ok, name: "the running server is this build" }] };
 }
 

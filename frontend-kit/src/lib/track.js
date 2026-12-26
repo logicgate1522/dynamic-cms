@@ -42,6 +42,13 @@ let verifyToken = "";
 let fireMode = false;
 let fireTools = new Set();
 const fireStats = { sent: {}, missing: {} };
+// GTM Preview / Tag Assistant opens the site with ?gtm_debug=…, usually in a tab where the owner is signed in
+// to the CMS: track them there anyway, or Preview shows no events. Remembered while the tab navigates in-site.
+let previewing = false;
+function tagPreview() {
+    previewing = previewing || /[?&]gtm_debug=/.test(window.location.search);
+    return previewing;
+}
 const firing = (tool) => !fireMode || fireTools.has(tool);
 const fired = (tool) => { if (fireMode) fireStats.sent[tool] = (fireStats.sent[tool] || 0) + 1; };
 const absent = (tool) => { if (fireMode && fireTools.has(tool)) fireStats.missing[tool] = true; };
@@ -146,12 +153,52 @@ export function matchConversions(name, params) {
 }
 
 /**
+ * Real-user Core Web Vitals for GTM/GA4, from next/web-vitals (see <WebVitals>):
+ *   { event: "web_vitals", metric_name: "LCP", metric_value: 2310, metric_id, metric_rating }
+ * CLS is sent as is (a unitless score); the others in milliseconds.
+ */
+export function reportWebVital(metric) {
+    if (typeof window === "undefined" || !metric?.name) return;
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({
+        event: "web_vitals", metric_name: metric.name,
+        metric_value: metric.name === "CLS" ? Math.round(metric.value * 1000) / 1000 : Math.round(metric.value),
+        metric_id: metric.id, metric_rating: metric.rating, non_interaction: true,
+    });
+}
+
+/**
+ * GA4 ecommerce events for GTM, pushed from the real action (not from button text):
+ * view_item, add_to_cart, begin_checkout, purchase. The ecommerce object is cleared
+ * first, as GA4 requires. value is a plain number (no currency symbol).
+ *   trackEcommerce("add_to_cart", { currency: "SGD", items: [{ item_id, item_name, price, quantity }] })
+ *   trackEcommerce("purchase", { currency, value, transaction_id, items })
+ */
+export function trackEcommerce(name, { currency = "", items = [], value, transaction_id: transactionId } = {}) {
+    if (typeof window === "undefined") return;
+    if (config.excludeAdmins && window.__cmsAdmin && !fireMode && !tagPreview()) return;
+    const list = items.map((item) => ({
+        item_id: String(item.item_id), item_name: String(item.item_name || item.item_id),
+        price: Number(item.price) || 0, quantity: Number(item.quantity) || 1, ...(currency ? { currency } : {}),
+    }));
+    const total = Number.isFinite(Number(value)) && value !== undefined && value !== null
+        ? Number(value) : Math.round(list.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100) / 100;
+    const ids = transactionId ? { transaction_id: String(transactionId) } : {};
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ ecommerce: null });
+    window.dataLayer.push({
+        event: name, ...(transactionId ? { order_id: String(transactionId) } : {}), value: total, ...(currency ? { currency } : {}),
+        ecommerce: { ...ids, value: total, ...(currency ? { currency } : {}), items: list },
+    });
+}
+
+/**
  * track(name, params, { initial }) — initial: the first page view, which the
  * tags record themselves (only matching, profile and beacon run).
  */
 export function track(name, params = {}, { initial = false } = {}) {
     if (typeof window === "undefined") return null;
-    if (config.excludeAdmins && window.__cmsAdmin && !verifyToken && !fireMode) return null;
+    if (config.excludeAdmins && window.__cmsAdmin && !verifyToken && !fireMode && !tagPreview()) return null;
     if (SWITCH[name] && config.events[SWITCH[name]] === false) return null;
     if (ENGAGEMENT.has(name) && config.events.engagement === false) return null;
 

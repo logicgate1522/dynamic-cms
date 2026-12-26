@@ -360,7 +360,8 @@ class VerifyResultsView(APIView):
 
     def post(self, request, pk):
         from .tracking_verify import record_results, run_detail, run_from_token
-        token = request.META.get("HTTP_X_CMS_VERIFY") or (request.data or {}).get("token")
+        body = request.data if isinstance(request.data, dict) else {}
+        token = request.META.get("HTTP_X_CMS_VERIFY") or body.get("token")
         run = run_from_token(token)
         if not run or run.pk != int(pk):
             return Response({"detail": "Invalid or expired run token."}, status=status.HTTP_403_FORBIDDEN)

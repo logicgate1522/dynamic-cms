@@ -1,3 +1,18 @@
+# Upgrade Notes — Kit alignment: section colours, tags in <head>, pasted tracking code
+
+- **Action needed, root layout:** Google tags and consent defaults moved from `<Analytics>` to `<HeadTags>`. Add
+  `<HeadTags analytics={settings.analytics} />` in `<head>` and `<GtmNoScript …/>` first in `<body>` (spec §2 P1), or Google tags
+  stop. `check:inline` fails until it is there.
+- **Action needed, admin styles:** `app/admin/layout.jsx` imports `app/admin.css`. Copy the empty file or keep your own.
+- **Section colours** are variables (`--site-*` in `app/cms.css`). The defaults look the same as before. If you restyled
+  `sections.jsx` or `interactive.jsx`, take the kit's files and set your colours in the theme block.
+- **Consent:** visitors in the EEA, UK and Switzerland are always opt-in. With region "other" and Consent default "granted",
+  visitors elsewhere no longer see the banner ("Cookie settings" still opens it). An empty Consent default still means denied.
+- **Pasted tracking code:** a snippet in an ID box or in custom code becomes its ID on save, and snippets saved earlier count.
+- **Tracking plan** without a region follows the business's country (none set: UK/EU rules).
+- **New:** `trackEcommerce()`, `<WebVitals>`, GTM Preview works while signed in, `CMS_SETTINGS_REVALIDATE`.
+- **AI access:** `mcp_project.json` has `partly` for routes the AI can only read; tests take `staff_cookies=`.
+
 # Upgrade Notes — AI access (MCP), original text kept, one request hook
 
 - **AI access (R35):** staff can run the site from Claude or ChatGPT. New app `mcp_access/`, new service `mcp_server/`, guide

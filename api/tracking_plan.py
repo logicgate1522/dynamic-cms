@@ -31,6 +31,12 @@ class PlanError(ValueError):
     pass
 
 
+def _region_for_country(facts):
+    from .tracking_library import EU_UK
+    country = ((facts or {}).get("org") or {}).get("country") or ""
+    return "us" if country == "US" else "uk_eu" if country in EU_UK or not country else "other"
+
+
 def empty_plan():
     return {"version": 0, "status": "draft", "region": "uk_eu", "currency": "GBP", "intents": [], "segments": [],
             "stages": [], "conversions": [], "audiences": [], "valueRules": [], "facts": {}}
@@ -141,7 +147,9 @@ def validate(plan, facts):
     out = empty_plan()
     out["version"] = int(plan.get("version") or 0)
     out["status"] = plan.get("status") if plan.get("status") in ("draft", "approved") else "draft"
-    out["region"] = plan.get("region") if plan.get("region") in REGIONS else "uk_eu"
+    # No region chosen: follow the business's own country (a Singapore store is "other"), as the live
+    # config does, instead of assuming the UK/EU opt-in mode for everyone.
+    out["region"] = plan.get("region") if plan.get("region") in REGIONS else _region_for_country(facts)
     cur = str(plan.get("currency") or "").upper()
     out["currency"] = cur if CURRENCY_RE.match(cur) else ((facts.get("org") or {}).get("currency") or "USD")
     out["pack"] = _str(plan.get("pack"), 40)

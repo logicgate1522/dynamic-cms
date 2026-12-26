@@ -15,9 +15,9 @@ export function Faq({ heading, eyebrow, items }) {
     return (
         <section className="bg-[#F4F7F8] py-16 sm:py-20 lg:py-24">
             <div className="mx-auto w-full max-w-[920px] px-5 sm:px-6 lg:px-8">
-                {eyebrow ? <p className="text-center text-[11px] font-semibold uppercase tracking-[0.32em] text-[#0F9E86] sm:text-xs"><T path="eyebrow" value={eyebrow} /></p> : null}
+                {eyebrow ? <p className="text-center text-[11px] font-semibold uppercase tracking-[0.32em] text-[color:var(--site-accent)] sm:text-xs"><T path="eyebrow" value={eyebrow} /></p> : null}
                 {heading ? (
-                    <h2 className="mb-10 mt-3 text-center font-serif text-[32px] font-bold leading-[1.1] text-[#123A5C] sm:text-[40px]"><T path="heading" value={heading} /></h2>
+                    <h2 className="mb-10 mt-3 text-center font-serif text-[32px] font-bold leading-[1.1] text-[color:var(--site-ink)] sm:text-[40px]"><T path="heading" value={heading} /></h2>
                 ) : null}
                 <div className="space-y-3">
                     {list.map((item, i) => {
@@ -32,10 +32,10 @@ export function Faq({ heading, eyebrow, items }) {
                                         aria-expanded={isOpen}
                                         aria-controls={panelId}
                                         onClick={() => setOpen(isOpen ? -1 : i)}
-                                        className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-[16px] font-semibold text-[#123A5C]"
+                                        className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-[16px] font-semibold text-[color:var(--site-ink)]"
                                     >
                                         <T path={`items.${i}.${keyOf(item, "question", "title", "q")}`} value={pick(item, "question", "title", "q")} />
-                                        <span className={`text-[20px] text-[#0F9E86] transition ${isOpen ? "rotate-45" : ""}`} aria-hidden="true">+</span>
+                                        <span className={`text-[20px] text-[color:var(--site-accent)] transition ${isOpen ? "rotate-45" : ""}`} aria-hidden="true">+</span>
                                     </button>
                                 </h3>
                                 <div id={panelId} hidden={!isOpen} className="px-6 pb-6 text-[15px] leading-7 text-[#475569]">
@@ -80,7 +80,7 @@ export function Newsletter({ heading, description, form_name }) {
     }
 
     return (
-        <section className="bg-[#06182F] py-16 text-white sm:py-20">
+        <section className="bg-[color:var(--site-dark)] py-16 text-white sm:py-20">
             <div className="mx-auto w-full max-w-[760px] px-5 text-center sm:px-6">
                 <h2 className="font-serif text-[30px] font-bold sm:text-[38px]"><T path="heading" value={heading} /></h2>
                 {description ? <p className="mt-3 text-[15px] leading-7 text-[#D7E2EE]"><T path="description" value={description} /></p> : null}
@@ -93,15 +93,15 @@ export function Newsletter({ heading, description, form_name }) {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="Email address"
-                        className="h-12 flex-1 rounded-xl border border-white/20 bg-white px-4 text-[14px] text-[#123A5C] outline-none focus:border-[#0F9E86]"
+                        className="h-12 flex-1 rounded-xl border border-white/20 bg-white px-4 text-[14px] text-[color:var(--site-ink)] outline-none focus:border-[color:var(--site-accent)]"
                     />
                     <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-                    <button type="submit" disabled={state.status === "sending"} className="h-12 rounded-xl bg-[#FF6B4A] px-6 text-[14px] font-semibold text-white hover:brightness-95 disabled:opacity-60">
+                    <button type="submit" disabled={state.status === "sending"} className="h-12 rounded-xl bg-[color:var(--site-button)] px-6 text-[14px] font-semibold text-[color:var(--site-button-text)] hover:brightness-95 disabled:opacity-60">
                         {state.status === "sending" ? "Subscribing…" : "Subscribe"}
                     </button>
                 </form>
                 {state.message ? (
-                    <p role="status" className={`mt-3 text-[13px] ${state.status === "error" ? "text-[#FCA5A5]" : "text-[#5EEAD4]"}`}>{state.message}</p>
+                    <p role="status" className={`mt-3 text-[13px] ${state.status === "error" ? "text-[#FCA5A5]" : "text-[color:var(--site-accent-on-dark)]"}`}>{state.message}</p>
                 ) : null}
             </div>
         </section>

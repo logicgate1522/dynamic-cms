@@ -76,6 +76,7 @@ CORE = [
     "components/seo/AnalyticsEvents.jsx",
     "components/seo/ConsentBanner.jsx",
     "components/seo/ConsentedTags.jsx",
+    "components/seo/WebVitals.jsx",
     "components/seo/VerifyHarness.jsx",
     "components/seo/JsonLd.jsx",
     "components/seo/PageSeo.jsx",
@@ -85,6 +86,7 @@ CORE = [
     "lib/bgImage.js",
     "lib/cms.js",
     "lib/consent.js",
+    "lib/consentRegions.js",
     "lib/forms.js",
     "lib/intentProfile.js",
     "lib/keywords.js",
@@ -106,8 +108,8 @@ ADAPT = [
     "components/dynamic/DynamicContentPage.jsx",
     "lib/blog.js",
 ]
-# The site's request hook holds its own rules too, so the kit keeps its plain version instead of copying it.
-KEPT = ["proxy.js"]
+# Files with the site's own rules or styles in them: the kit keeps its plain version instead of copying them.
+KEPT = ["proxy.js", "app/admin.css"]
 BRAND = '''// The site's display name — used in titles, the admin UI and defaults.
 // Set NEXT_PUBLIC_SITE_NAME, or replace the fallback below.
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "My Site";

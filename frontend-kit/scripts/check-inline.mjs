@@ -441,6 +441,13 @@ for (const file of files) {
     });
 }
 
+// The Google tags and their consent defaults are in <HeadTags>; without it in <head> they silently stop (R25, R32).
+const TAGS_IN = (name) => files.some((f) => !/components\/seo\//.test(f) && new RegExp(`<${name}\\b`).test(readFileSync(f, "utf8")));
+if (TAGS_IN("Analytics") && !TAGS_IN("HeadTags")) {
+    problems++;
+    console.log("root layout: <Analytics> without <HeadTags analytics={settings.analytics} /> in <head> — Google tags and consent defaults would not load (R25, R32)");
+}
+
 if (problems) {
     console.log(`\n${problems} problem(s) in ${scanned} CMS component file(s).`);
     console.log('Hard-coded text: wire it with <E.Text path="…" /> (original string -> defaults), or mark it {/* cms-static: reason */}.');

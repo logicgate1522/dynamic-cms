@@ -6,6 +6,7 @@ const FIND = [
     ["gtmId", "Google Tag Manager", /\bGTM-[A-Z0-9]{4,12}\b/],
     ["ga4Id", "Google Analytics 4", /\bG-[A-Z0-9]{6,16}\b/],
     ["googleAdsId", "Google Ads", /\bAW-\d{6,14}\b/],
+    ["googleAdsLeadLabel", "Google Ads conversion label", /\bAW-\d{6,14}\/([A-Za-z0-9_-]{4,40})/],
     ["metaPixelId", "Meta Pixel", /fbq\(\s*['"]init['"]\s*,\s*['"](\d{10,20})['"]/, /facebook\.com\/tr\?id=(\d{10,20})/],
     ["tiktokPixelId", "TikTok Pixel", /ttq\.load\(\s*['"]([A-Z0-9]{15,30})['"]/],
     ["linkedinPartnerId", "LinkedIn Insight", /_linkedin_partner_id\s*=\s*['"]?(\d{4,12})/, /px\.ads\.linkedin\.com\/collect\/?\?pid=(\d{4,12})/],

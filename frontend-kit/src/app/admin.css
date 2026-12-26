@@ -1,0 +1,2 @@
+/* ADAPT: styles only the admin screens need (/admin). Loaded by app/admin/layout.jsx, so visitors never
+   download them. Empty is fine: globals.css already covers the admin when Tailwind scans all of src/. */

@@ -36,8 +36,123 @@ def verification_code(value):
     return (match.group(1) if match else text).strip()
 
 
+# Where each tool's ID sits in the snippet the tool gives you (same table as
+# src/lib/trackingSnippet.js). Owners paste the whole snippet into the ID box
+# or into "Other tags (custom code)"; either way the site only loads a tool,
+# and the admin only shows it as connected, once its ID field is set.
+SNIPPET_IDS = (
+    ("gtmId", (r"\bGTM-[A-Z0-9]{4,12}\b",)),
+    ("ga4Id", (r"\bG-[A-Z0-9]{6,16}\b",)),
+    ("googleAdsId", (r"\bAW-\d{6,14}\b",)),
+    ("googleAdsLeadLabel", (r"\bAW-\d{6,14}/([A-Za-z0-9_-]{4,40})",)),
+    ("metaPixelId", (r"""fbq\(\s*['"]init['"]\s*,\s*['"](\d{10,20})['"]""", r"facebook\.com/tr\?id=(\d{10,20})")),
+    ("tiktokPixelId", (r"""ttq\.load\(\s*['"]([A-Z0-9]{15,30})['"]""",)),
+    ("linkedinPartnerId", (r"""_linkedin_partner_id\s*=\s*['"]?(\d{4,12})""", r"px\.ads\.linkedin\.com/collect/?\?pid=(\d{4,12})")),
+    ("clarityId", (r"""["']clarity["']\s*,\s*["']script["']\s*,\s*["']([a-z0-9]{8,16})["']""", r"clarity\.ms/tag/([a-z0-9]{8,16})")),
+    ("hotjarId", (r"hjid\s*:\s*(\d{5,12})", r"static\.hotjar\.com/c/hotjar-(\d{5,12})\.js")),
+)
+CUSTOM_CODE_KEYS = ("customHead", "customBodyStart", "customBodyEnd")
+ADS_CONVERSION_RE = re.compile(r"""gtag\(\s*['"]event['"]\s*,\s*['"]conversion['"][^)]*AW-\d{6,14}/""")
+GOOGLE_ID_KEYS = ("gtmId", "ga4Id", "googleAdsId")
+# Verification <meta> names, by field (same as VERIFICATION_FIELDS in the settings page).
+VERIFICATION_META = {"google": "google-site-verification", "bing": "msvalidate.01", "yandex": "yandex-verification",
+                     "pinterest": "p:domain_verify", "facebookDomain": "facebook-domain-verification"}
+_META_TAG_RE = re.compile(r"<meta\b[^>]*>", re.I)
+_META_NAME_RE = re.compile(r"""name\s*=\s*["']([^"']+)["']""", re.I)
+# A tool's own loader (not, say, a gtag('event') conversion snippet that only mentions an ID).
+LOADER_RE = re.compile(r"googletagmanager\.com|connect\.facebook\.net|facebook\.com/tr\?|analytics\.tiktok\.com"
+                       r"|snap\.licdn\.com|px\.ads\.linkedin\.com|clarity\.ms|static\.hotjar\.com", re.I)
+
+
+def snippet_ids(text):
+    """{field: id} for every tool recognised in a pasted snippet."""
+    found = {}
+    for key, patterns in SNIPPET_IDS:
+        for pattern in patterns:
+            match = re.search(pattern, str(text or ""))
+            if match:
+                found[key] = match.group(1) if match.groups() else match.group(0)
+                break
+    return found
+
+
+def lift_tracking_ids(analytics):
+    """Read tool IDs out of pasted snippets: an ID box holding the whole
+    snippet keeps only its ID, and a recognised tool's snippet in the custom
+    code boxes becomes its ID (filling an empty field) and leaves the box, so
+    the site loads it once, consent-aware. Unrecognised snippets stay."""
+    if not isinstance(analytics, dict):
+        return analytics
+    out = dict(analytics)
+    for key, _ in SNIPPET_IDS:
+        value = out.get(key)
+        if isinstance(value, str) and re.search(r"[<>(/]", value):
+            out[key] = snippet_ids(value).get(key, value)
+        elif key in GOOGLE_ID_KEYS and isinstance(value, str) and re.match(r"^\s*(GTM|G|AW)-", value, re.I):
+            out[key] = value.strip().upper()
+    for box in CUSTOM_CODE_KEYS:
+        snippets = out.get(box)
+        if not isinstance(snippets, list):
+            continue
+        kept = []
+        for snippet in snippets:
+            # A Google Ads conversion that fires as the snippet loads counts every page view in
+            # site-wide code: it becomes the lead conversion (sent when a form is submitted).
+            on_load = isinstance(snippet, str) and ADS_CONVERSION_RE.search(snippet) and not re.search(r"\bfunction\b", snippet)
+            found = snippet_ids(snippet) if isinstance(snippet, str) and (LOADER_RE.search(snippet) or on_load) else {}
+            for key, value in found.items():
+                if not str(out.get(key) or "").strip():
+                    out[key] = value
+            if not found:
+                kept.append(snippet)
+        out[box] = kept
+    return out
+
+
+def lift_verification(data):
+    """A search-engine verification <meta> pasted into the custom <head> code
+    is only added in the browser, so Google and Bing never see it: it becomes
+    the verification field instead (rendered in the page HTML)."""
+    analytics = data.get("analytics") if isinstance(data, dict) else None
+    if not isinstance(analytics, dict) or not isinstance(analytics.get("customHead"), list):
+        return data
+    verification = dict(data.get("verification") or {}) if isinstance(data.get("verification") or {}, dict) else {}
+    by_name = {name.lower(): key for key, name in VERIFICATION_META.items()}
+    kept, changed = [], False
+    for snippet in analytics["customHead"]:
+        tags = _META_TAG_RE.findall(snippet) if isinstance(snippet, str) else []
+        found = {}
+        for tag in tags:
+            name, content = _META_NAME_RE.search(tag), _META_CONTENT_RE.search(tag)
+            if name and content and name.group(1).lower() in by_name:
+                found[by_name[name.group(1).lower()]] = content.group(1).strip()
+        rest = re.sub(r"<!--.*?-->", "", _META_TAG_RE.sub("", snippet), flags=re.S).strip() if found else snippet
+        if found and not rest:
+            for key, code in found.items():
+                if not str(verification.get(key) or "").strip():
+                    verification[key] = code
+            changed = True
+        else:
+            kept.append(snippet)
+    if not changed:
+        return data
+    return {**data, "verification": verification, "analytics": {**analytics, "customHead": kept}}
+
+
+def lift_site_settings(data):
+    """IDs and verification codes read out of whatever the owner pasted (see
+    lift_tracking_ids, lift_verification). Used on save and on read, so code
+    saved before this existed counts too."""
+    if not isinstance(data, dict):
+        return data
+    if isinstance(data.get("analytics"), dict):
+        data = {**data, "analytics": lift_tracking_ids(data["analytics"])}
+    return lift_verification(data)
+
+
 def normalize_site_settings(payload):
     """Clean values owners commonly paste wrong, before validation."""
+    payload = lift_site_settings(payload)
     if isinstance(payload, dict) and isinstance(payload.get("verification"), dict):
         payload = {**payload, "verification": {
             k: verification_code(v) if k in VERIFICATION_KEYS else v for k, v in payload["verification"].items()}}

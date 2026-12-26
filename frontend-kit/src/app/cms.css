@@ -20,6 +20,20 @@
     --cms-first-section-tools-top: 88px;
 }
 
+/* Colours of the CMS-built sections visitors see (components/dynamic/). These are the defaults: to change one, set it
+   in the theme block above, not here. Keep 4.5:1 contrast for text (R17). */
+:where(:root) {
+    --site-accent: #0F9E86;              /* eyebrows, links, ticks */
+    --site-ink: #123A5C;                 /* headings, dark cards */
+    --site-dark: #06182F;                /* darkest bands */
+    --site-media-bg: #0B1A2E;            /* behind a video while it loads */
+    --site-accent-on-dark: #5EEAD4;      /* accent on dark backgrounds */
+    --site-button: #FF6B4A;              /* main button */
+    --site-button-text: #FFFFFF;         /* its label */
+    --site-button-hover: color-mix(in srgb, #FF6B4A 95%, black); /* the button under the pointer */
+    --site-star: #FF6B4A;                /* rating stars */
+}
+
 /* ===== Inline editing: click any outlined text and type ===== */
 .cms-editable {
     outline: 1px dashed color-mix(in srgb, var(--cms-accent) 55%, transparent);
