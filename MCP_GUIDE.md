@@ -37,6 +37,15 @@ Menus change. The sources: [Claude](https://support.claude.com/en/articles/11175
 **Try:** *"What can you do on my site?"* · *"Show me the home page hero and suggest a clearer heading. Save it as a draft."* ·
 *"Publish it."* · *"Which pages have the weakest SEO?"* · *"Forward /old-page to /new-page."* (gives you an approval link)
 
+**From the website:** *Ask ChatGPT / Claude* in the admin bar, in every block's panel and wherever the project places
+`<AskAssistantButton about={[{ type: "product", id: 12, label: "Desk lamp" }]} />` opens a new chat with a first message that says which
+page, block or item you are on. It appears for the app you have connected. The message travels in a web address, so it holds ids and
+what you typed, never content or personal data. It is copied too: if the chat opens empty, paste it. ChatGPT may send it at once;
+that is safe, because the message asks the assistant to look first and change nothing without a yes.
+
+**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* ChatGPT can hand a picture from the chat to
+`save_chat_image`. An app that cannot gives you an upload link (`create_image_upload_link`, up to 10 pictures, 30 minutes).
+
 **If it does not work**
 
 | You see | Do |
@@ -44,6 +53,7 @@ Menus change. The sources: [Claude](https://support.claude.com/en/articles/11175
 | "Staff only" | Sign in with an account that has staff rights. |
 | A tool is missing | You unticked its permission, or the operator switched it off. Reconnect and tick it. |
 | "The draft was changed by someone" | Ask the assistant to read it again. This protects a colleague's work. |
+| "Pictures are only taken from the chat app itself" | The app stores files somewhere new. The log names the host; add it to `MCP_FILE_HOSTS` only if it belongs to that app. |
 | "The approval expired" | Ask for the action again. Approvals last 30 minutes. |
 | It asks to sign in again | Normal after 30 days without use, or after *Disconnect all my assistants*. |
 
@@ -131,6 +141,10 @@ def update_price(ctx, args: NewPrice):
 | `WRITE` | Live changes that are easy to undo | Runs. Say how to undo it in `recovery` |
 | `SENSITIVE` | Money, prices, deletions, messages to people, anything without history | A person approves the exact action first; it runs once |
 
+- **Pictures:** return `Outcome(image=files.for_the_model(data))` to let the model see one. A tool that takes one from the chat uses a
+  `files.ChatFile` field and `file_input='<field>'`. Keep that a `WRITE` into the library and let the sensitive tool take library ids: a
+  chat file's address has expired by the time a person approves. In a preview, `Change(before={'pictures': [{'url', 'text'}]}, …)` shows
+  the pictures themselves on the approval page.
 - Must it not happen twice, and does it not need approval? Base the input on `OnceArgs`.
 - Does the result hold text from customers? `untrusted=True`.
 - **Find out what the view does with a field you leave out.** Many "save" views reset it. Then read the full row under a lock,
@@ -203,7 +217,7 @@ Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's o
 | The AI is tricked by text from a customer | Such results are marked untrusted; permissions, limits and approvals are enforced in Django, not by the AI |
 | The AI changes its mind after approval | The stored action runs, not a new one; once; and not if the data changed |
 | Repeated or lost requests | Each request is valid once; writes are never retried automatically |
-| Uploads | One-time links for a person or a coding client; the server never fetches an address from a chat |
+| Uploads | Limited links for a person or a coding client. A picture from a chat is fetched only from that app's own file host (`MCP_FILE_HOSTS`): https, no redirects, 10 MB, and it must open as a picture. No other address is ever fetched |
 
 What the assistant reads is sent to the AI provider the person uses. Give `forms:read` and other personal data only to staff who
 may share it there.

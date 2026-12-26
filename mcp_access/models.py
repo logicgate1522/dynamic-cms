@@ -85,11 +85,12 @@ class McpCall(models.Model):
 
 
 class McpUpload(models.Model):
-    """A short-lived, single-use link that lets a person (or a coding client) send one image."""
+    """A short-lived link that lets a person (or a coding client) send as many images as it was made for."""
     token_hash = models.CharField(max_length=64, unique=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
     alt_text = models.CharField(max_length=255, blank=True)
     category = models.CharField(max_length=60, default='general')
+    remaining = models.PositiveSmallIntegerField(default=1)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
     result = models.JSONField(null=True, blank=True)

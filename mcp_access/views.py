@@ -11,6 +11,7 @@ from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -239,7 +240,7 @@ def connections(request):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def upload(request, token):
-    """Send one image: from a browser, or `curl -F image=@photo.jpg <link>` from a coding client."""
+    """Send images: from a browser, or `curl -F image=@photo.jpg <link>` from a coding client."""
     from api.views import UploadedImageViewSet
     wants_json = request.method == 'POST' and 'text/html' not in request.META.get('HTTP_ACCEPT', '')
 
@@ -247,19 +248,29 @@ def upload(request, token):
         return JsonResponse(data, status=status) if wants_json else page(request, 'mcp_access/upload.html', data, status=status)
 
     row = McpUpload.objects.select_related('user').filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
-    if row is None or row.used_at or row.expires_at <= timezone.now() or not (row.user.is_active and row.user.is_staff) or not tokens.is_on():
+    if row is None or row.remaining < 1 or row.expires_at <= timezone.now() or not (row.user.is_active and row.user.is_staff) or not tokens.is_on():
         return answer(410, error='This upload link was used or has expired. Ask for a new one.')
+    again = {'ready': True, 'left': row.remaining, **({} if wants_json else {'row': row})}
     if request.method == 'GET':
-        return answer(200, ready=True, row=row)
-    image = request.FILES.get('image')
-    if image is None:
-        return answer(400, error='Choose an image.', ready=True, **({} if wants_json else {'row': row}))
-    if not McpUpload.objects.filter(pk=row.pk, used_at__isnull=True).update(used_at=timezone.now()):
-        return answer(410, error='This upload link was already used.')
-    try:
-        saved = Context(row.user).call(UploadedImageViewSet, method='POST', data={'category': row.category, 'alt_text': row.alt_text}, files={'image': image})
-    except ToolError as exc:
-        McpUpload.objects.filter(pk=row.pk).update(used_at=None)  # refused: let them pick another file
-        return answer(400, error=exc.message, details=exc.fields, ready=True, **({} if wants_json else {'row': row}))
-    McpUpload.objects.filter(pk=row.pk).update(result=saved)
-    return answer(201, done=True, image={'id': saved['id'], 'url': saved.get('image')})
+        return answer(200, **again)
+    images = request.FILES.getlist('image')
+    if not images:
+        return answer(400, error='Choose an image.', **again)
+    # Taken before saving, so two requests at once can never use the link more often than it allows.
+    if not McpUpload.objects.filter(pk=row.pk, remaining__gte=len(images)).update(remaining=F('remaining') - len(images), used_at=timezone.now()):
+        return answer(400, error=f'This link accepts {row.remaining} more image{"s" if row.remaining != 1 else ""}.', **again)
+    saved, refused = [], []
+    for image in images:
+        try:
+            one = Context(row.user).call(UploadedImageViewSet, method='POST', data={'category': row.category, 'alt_text': row.alt_text}, files={'image': image})
+            saved.append({'id': one['id'], 'url': one.get('image')})
+        except ToolError as exc:
+            refused.append({'file': image.name[:100], 'error': exc.message, 'details': exc.fields})
+    if refused:  # let them pick another file for these
+        McpUpload.objects.filter(pk=row.pk).update(remaining=F('remaining') + len(refused))
+    row.refresh_from_db()
+    McpUpload.objects.filter(pk=row.pk).update(result=[*(row.result or []), *saved])
+    again['left'] = row.remaining
+    if not saved:
+        return answer(400, error=refused[0]['error'], details=refused[0]['details'], **again)
+    return answer(201, done=True, images=saved, image=saved[0], refused=refused, **again)

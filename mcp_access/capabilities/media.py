@@ -80,18 +80,19 @@ def save_chat_image(ctx, args: ChatImage):
 
 
 class UploadLink(Args):
+    images: int = Field(1, ge=1, le=10, description='How many images the link accepts')
     alt_text: str = Field(min_length=3, max_length=255, description='What the image shows, for people who cannot see it and for search engines')
     category: str = Field('general', max_length=60, pattern=r'^[-\w ]+$')
 
 
 @capability('create_image_upload_link', scope='media:manage', title='Get an image upload link', risk=WRITE)
 def create_image_upload_link(ctx, args: UploadLink):
-    """A private link for uploading ONE image within 15 minutes. Give it to the user to open, or, in a coding client, run:
-    curl -F image=@file.jpg <link>. Then find the image with list_images."""
+    """A private link for uploading up to 10 images within 30 minutes. Give it to the user to open, or, in a coding client, run:
+    curl -F image=@file.jpg <link>, once per image. Then find them with list_images (newest first) and give each its own alt text."""
     raw = secrets.token_urlsafe(32)
-    row = McpUpload.objects.create(token_hash=hashlib.sha256(raw.encode()).hexdigest(), user=ctx.user, alt_text=args.alt_text, category=args.category,
-                                   expires_at=timezone.now() + timedelta(minutes=15))
-    return Outcome(data={'upload_url': settings.MCP_ISSUER_URL + reverse('mcp-upload', args=[raw]), 'expires_at': row.expires_at, 'uses': 1})
+    row = McpUpload.objects.create(token_hash=hashlib.sha256(raw.encode()).hexdigest(), user=ctx.user, alt_text=args.alt_text, category=args.category, remaining=args.images,
+                                   expires_at=timezone.now() + timedelta(minutes=30))
+    return Outcome(data={'upload_url': settings.MCP_ISSUER_URL + reverse('mcp-upload', args=[raw]), 'expires_at': row.expires_at, 'images': args.images})
 
 
 class ImageDetails(OneImage):

@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAdmin } from "@/components/cms/AdminProvider";
 import { Layer, usePopoverPosition } from "@/components/cms/floating";
 import { currentSeoPath } from "@/components/cms/ai";
+import AskAssistant from "@/components/cms/AskAssistant";
 import CollectionPanel from "@/components/cms/CollectionPanel";
 import PageAssist, { CoverageBadge, useKeywordCoverage } from "@/components/cms/PageAssist";
 import SectionEditor from "@/components/cms/SectionEditor";
@@ -43,6 +44,7 @@ export default function AdminBar() {
             <PageAssist />
             <CollectionPanel />
             <SiteTools />
+            <AskAssistant />
         </>
     );
 }
@@ -151,6 +153,7 @@ function Bar({ admin, pathname }) {
                   ),
               }
             : null,
+        { key: "chat", run: () => openPanel("assistant"), label: "Ask ChatGPT / Claude", title: "Open a chat that already knows this page" },
         { key: "tools", run: () => openPanel("tools"), label: "Site tools" },
         { key: "dashboard", href: "/admin", label: "Dashboard" },
         { key: "account", account: true, label: `${accountName} ▾` },

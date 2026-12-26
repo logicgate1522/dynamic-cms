@@ -28,5 +28,5 @@ server {
 #
 #    location = /.well-known/oauth-authorization-server { proxy_pass http://127.0.0.1:8000; include proxy_params; }
 #    location ^~ /oauth/     { proxy_pass http://127.0.0.1:8000; include proxy_params; }
-#    location ^~ /mcp-admin/ { proxy_pass http://127.0.0.1:8000; include proxy_params; client_max_body_size 12m; }
+#    location ^~ /mcp-admin/ { proxy_pass http://127.0.0.1:8000; include proxy_params; client_max_body_size 100m; }  # 10 pictures through one upload link
 #    location ^~ /api/mcp/   { return 404; }    # only for the container, over the private network

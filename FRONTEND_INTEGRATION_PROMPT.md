@@ -779,7 +779,8 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   `risk=SENSITIVE` with a `preview`; actions that must not happen twice take an
   `idempotency_key`; text from customers is `untrusted=True`.
 - **Never:** a tool that takes SQL, code, a shell command or a web address to
-  fetch; business logic or a database connection in `mcp_server`; a tool that
+  fetch (a picture handed over by the chat app, `mcp_access/files.py`, comes
+  only from that app's own file host); business logic or a database connection in `mcp_server`; a tool that
   writes live content when a draft exists; one shared token for everyone; an
   approval the AI can give itself; a real refund, payout or shipment as a test.
 - **Proven by:** `mcp-access` gate (`mcp_server/tests/e2e.py`: a real sign-in and
@@ -1535,6 +1536,7 @@ returns 403.
 | POST | `ai/seo-prompt/` | admin | Body `{path, page_text?}` → `{prompt, checks}` |
 | POST | `ai/keyword-prompt/` | admin | Body `{path, page_text?, <brief>}` → `{prompt}` |
 | POST | `ai/normalize/` | admin | Body `{kind: section\|page_assist\|seo\|keywords\|page, raw, current?, path?}` |
+| POST | `ai/assistants/` | admin | Body `{path?, about?: [{type, id, label?}], drafts?}` → `{enabled, project, connect_url, assistants: [{id, name, link, connected}], prompt, marker, no_request}`. Behind "Ask ChatGPT / Claude" (`AskAssistant.jsx`): the kit puts the admin's words in place of `marker` and opens `link` + the encoded prompt. Ids only, never content or personal data |
 | GET | `ai/copy-structure-prompt/` | admin | Copy-structure prompt |
 
 `<brief>` = `keyword, intent, location, audience, supporting, cta`.

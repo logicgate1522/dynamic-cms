@@ -1,3 +1,13 @@
+# Upgrade Notes — Pictures through AI access, "Ask ChatGPT / Claude"
+
+- **Action needed:** `migrate` (`mcp_access` 0002, one new column with a default).
+- **New tools:** `view_image` (the model sees the picture) and `save_chat_image` (a picture from the chat into the library).
+  `create_image_upload_link` takes up to 10 pictures. New setting `MCP_FILE_HOSTS` (default: ChatGPT's file host).
+- **Nginx:** allow larger bodies under `/mcp-admin/upload/` (10 pictures; `mcp_server/deploy/nginx.conf.template`).
+- **New button** in the admin bar and the block panel: *Ask ChatGPT / Claude* (`AskAssistant.jsx`, endpoint `ai/assistants/`). Copy the
+  kit's `AdminBar.jsx`, `SectionEditor.jsx` and `AskAssistant.jsx`. Without `mcp_access` it says that AI access is off.
+- **Approval page** shows pictures themselves, and `/mcp-admin/` explains how to connect.
+
 # Upgrade Notes — Published text from the server, hidden text out of the page source
 
 - **Action needed, every page with blocks:** name them, so the server sends the published words:

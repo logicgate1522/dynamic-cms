@@ -1,7 +1,7 @@
 {% extends "mcp_access/base.html" %}{% block title %}Approve an action{% endblock %}{% block content %}<div class="card"><h1>{{ title_text }}</h1>
 <p>{{ row.summary }}</p>{% for w in row.warnings %}<p class="warn">{{ w }}</p>{% endfor %}
 {% if row.changes %}<div class="scroll"><table><thead><tr><th>What</th><th>Now</th><th>After</th></tr></thead><tbody>
-{% for c in row.changes %}<tr><td>{{ c.field }}</td><td>{{ c.before|default_if_none:"–" }}</td><td><strong>{{ c.after|default_if_none:"–" }}</strong></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% for c in row.changes %}<tr><td>{{ c.field }}</td><td>{% include "mcp_access/value.html" with v=c.before %}</td><td><strong>{% include "mcp_access/value.html" with v=c.after %}</strong></td></tr>{% endfor %}</tbody></table></div>{% endif %}
 <p class="soft">Asked by {{ row.user }} through {{ row.client_name|default:"an AI assistant" }}, {{ row.created_at }}.</p>
 {% if state == "pending" and decide %}<form method="post">{% csrf_token %}<div class="row"><button class="go" name="decision" value="approve">Approve</button><button class="stop" name="decision" value="reject">Reject</button></div></form>
 <p class="soft">Expires {{ row.expires_at }}. Approving allows exactly this, once.</p>

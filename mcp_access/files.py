@@ -5,6 +5,7 @@ nowhere else, so an address in a tool call can never be used to reach something 
 """
 import base64
 import io
+import logging
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .results import ToolError
 
+log = logging.getLogger('mcp')
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 
@@ -31,6 +33,8 @@ class ChatFile(BaseModel):
     @classmethod
     def given_by_the_app(cls, value):
         if not isinstance(value, dict) or not value.get('download_url'):
+            # Which fields arrived, never their values: enough to see what an app really sends.
+            log.warning('mcp file not handed over: got %s', sorted(value)[:10] if isinstance(value, dict) else type(value).__name__)
             raise ValueError('this app did not hand over the file itself. Use create_image_upload_link and give the link to the user')
         return value
 
@@ -62,6 +66,7 @@ def from_chat(file):
         host, port, url = '', None, None
     ours = any(host == h or (h.startswith('.') and host.endswith(h)) for h in settings.MCP_FILE_HOSTS)
     if not ours or url.scheme != 'https' or port not in (None, 443) or url.username or url.password:
+        log.warning('mcp file host refused: %s', host[:120])  # add it to MCP_FILE_HOSTS only if it belongs to the chat app
         raise ToolError('permission_denied', 'Pictures are only taken from the chat app itself, never from another web address. Use create_image_upload_link instead.')
     return _get(file.download_url)
 

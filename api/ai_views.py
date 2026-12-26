@@ -8,6 +8,8 @@ Brief fields accepted everywhere a page prompt is built (query string for
 GET, body for POST): keyword, intent, location, audience, supporting, cta.
 """
 
+import re
+
 from rest_framework import status
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
@@ -230,3 +232,28 @@ class SettingsPromptView(APIView):
         d = request.data if isinstance(request.data, dict) else {}
         return Response({"prompt": settings_setup.prompt(data, str(d.get("notes") or "")),
                          "report": settings_setup.report(data, settings_setup.plan_is_approved(data))})
+
+
+class AssistantsView(APIView):
+    """POST ai/assistants/ {path?, about?: [{type, id, label?}], drafts?} -> the connected chat apps and a first message that
+    says where the admin is. Without mcp_access the answer is {enabled: false}."""
+    permission_classes = [IsAdminUser]
+    MAX_ABOUT = 5
+
+    def post(self, request):
+        from django.apps import apps
+        if not apps.is_installed("mcp_access"):
+            return Response({"enabled": False, "assistants": []})
+        from mcp_access import assistants
+        d = request.data if isinstance(request.data, dict) else {}
+        about = []
+        for item in (d.get("about") if isinstance(d.get("about"), list) else [])[:self.MAX_ABOUT]:
+            kind, ref = (str(item.get(k) or "") for k in ("type", "id")) if isinstance(item, dict) else ("", "")
+            if not re.fullmatch(r"[a-z][a-z ]{1,30}", kind) or not re.fullmatch(r"[\w./:#-]{1,120}", ref):
+                return Response({"about": "Each item needs a type in small letters and an id without spaces."}, status=status.HTTP_400_BAD_REQUEST)
+            about.append({"type": kind, "id": ref, "label": " ".join(str(item.get("label") or "").split())[:80]})
+        state = assistants.for_user(request.user)
+        path = "/" + str(d.get("path") or "").split("?")[0].split("#")[0].strip("/")[:200] if d.get("path") else ""
+        drafts = d.get("drafts") if isinstance(d.get("drafts"), int) and not isinstance(d.get("drafts"), bool) else 0
+        return Response({**state, "marker": prompts.REQUEST_MARKER, "no_request": prompts.NO_REQUEST,
+                         "prompt": prompts.assistant_prompt(project=state["project"], path=path, about=about, drafts=max(0, min(drafts, 999)))})

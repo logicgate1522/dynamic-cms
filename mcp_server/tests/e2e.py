@@ -13,10 +13,12 @@ import json
 import os
 import re
 import secrets
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -101,6 +103,12 @@ def connect(web, scopes, resource=RESOURCE, keep=None):
     return httpx.post(DJ + '/oauth/token/', data={'grant_type': 'authorization_code', 'code': code[0], 'redirect_uri': CALLBACK, 'client_id': 'e2e', 'code_verifier': verifier, **({'resource': resource} if resource else {})})
 
 
+def picture(shade):
+    line = b'\0' + bytes((20, shade, 80)) * 64
+    part = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))  # noqa: E731
+    return b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', 64, 64, 8, 2, 0, 0, 0)) + part(b'IDAT', zlib.compress(line * 64)) + part(b'IEND', b'')
+
+
 async def call(token, tool, args=None):
     async with Client(RESOURCE, auth=BearerAuth(token)) as c:
         r = await c.call_tool(tool, args or {}, raise_on_error=False)
@@ -168,6 +176,14 @@ async def scenarios():
     done, twice = await call(tok, 'apply_approved_action', {'approval_id': aid}), await call(tok, 'apply_approved_action', {'approval_id': aid})
     found = await call(tok, 'list_redirects', {'search': 'e2e-old'})
     check('after approval in the browser it runs, once', done['status'] == twice['status'] == 'completed' and len(found['data']['redirects']) == 1, (done, twice, found))
+
+    chat = listed.get('save_chat_image')
+    check('ChatGPT is told which field takes a picture', chat is not None and (chat.meta or {}).get('openai/fileParams') == ['image'] and chat.input_schema['properties']['image'].get('type') == 'object', chat)
+    up = await call(tok, 'create_image_upload_link', {'alt_text': 'A green square', 'images': 2})
+    sent = httpx.post(up['data']['upload_url'], files=[('image', (f'{n}.png', picture(n), 'image/png')) for n in (60, 200)])
+    async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
+        seen = await c.call_tool('view_image', {'image_id': sent.json()['images'][0]['id']}, raise_on_error=False)
+    check('pictures go in through one link and the model sees them', sent.status_code == 201 and [c.type for c in seen.content] == ['text', 'image'] and 'image' not in seen.structured_content, (sent.text, seen))
 
     few = connect(web, [], keep=['cms:read']).json()['access_token']
     names = await tools(few)

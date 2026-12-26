@@ -1,0 +1,1 @@
+{% if v.pictures is not None %}{% for p in v.pictures %}<figure><img src="{{ p.url }}" alt="{{ p.text }}" loading="lazy"><figcaption>{{ forloop.counter }}. {{ p.text }}</figcaption></figure>{% empty %}–{% endfor %}{% else %}{{ v|default_if_none:"–" }}{% endif %}

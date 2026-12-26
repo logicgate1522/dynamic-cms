@@ -1948,6 +1948,7 @@ class PromptRepetitionTests(AdminAuthMixin, APITestCase):
             prompts.seo_prompt(path="about", seo={}),
             prompts.keyword_prompt(path="about"),
             prompts.copy_structure_prompt(),
+            prompts.assistant_prompt(project="X", path="about", about=[{"type": "section", "id": "hero"}]),
         ]
         for prompt in checks:
             tail = prompt[-2500:]

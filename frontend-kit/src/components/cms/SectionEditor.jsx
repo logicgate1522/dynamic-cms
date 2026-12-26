@@ -20,13 +20,13 @@ function formatDate(value) {
 // Panel for one registered block: every field, AI for just this block,
 // raw JSON, and revision history. All changes land in the block's DRAFT.
 export default function SectionEditor() {
-    const { panel, editables, closePanel, seoPath } = useAdmin();
+    const { panel, editables, closePanel, openPanel } = useAdmin();
     const entry = panel?.type === "section" ? editables[panel.name] : null;
     if (!entry) return null;
-    return <SectionEditorDrawer key={entry.name} entry={entry} initialTab={panel.tab} onClose={closePanel} />;
+    return <SectionEditorDrawer key={entry.name} entry={entry} initialTab={panel.tab} onClose={closePanel} onAsk={() => openPanel("assistant", { about: [{ type: "section", id: entry.name, label: entry.label }] })} />;
 }
 
-function SectionEditorDrawer({ entry, initialTab = "fields", onClose }) {
+function SectionEditorDrawer({ entry, initialTab = "fields", onClose, onAsk }) {
     const [tab, setTab] = useState(initialTab);
     const [draft, setDraft] = useState(() => structuredClone(entry.data));
     const dirty = JSON.stringify(draft) !== JSON.stringify(entry.data);
@@ -93,6 +93,7 @@ function SectionEditorDrawer({ entry, initialTab = "fields", onClose }) {
                         {label}
                     </button>
                 ))}
+                {onAsk ? <button type="button" onClick={() => (!dirty || window.confirm("Discard the changes in this panel?")) && onAsk()} className="ml-auto rounded-md px-3 py-1.5 text-[12px] font-semibold text-[var(--cms-accent)] hover:bg-[#F1F5F9]">Ask ChatGPT / Claude</button> : null}
             </div>
 
             <Notice tone="error">{entry.saveError}</Notice>

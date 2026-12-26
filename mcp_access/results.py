@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, PrivateAttr
 
 
 class Change(BaseModel):
+    """`before` / `after` may be {'pictures': [{'url', 'text'}]}: the approval page then shows the pictures themselves."""
     field: str
     before: Any = None
     after: Any = None

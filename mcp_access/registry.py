@@ -61,8 +61,18 @@ class Capability:
         return {
             'name': self.name, 'title': self.title, 'description': self.full_description(), 'group': self.group,
             'scope': self.scope, 'risk': self.risk, 'approval': self.risk == SENSITIVE, 'idempotent': self.risk in (READ, DRAFT) or self.once,
-            'input_schema': self.args.model_json_schema(), 'file_input': self.file_input,
+            'input_schema': self.input_schema(), 'file_input': self.file_input,
         }
+
+    def input_schema(self):
+        schema = self.args.model_json_schema()
+        if self.file_input:  # chat apps recognise a file only when its fields stand in the property itself, not behind a $ref
+            shape = schema.get('$defs', {}).pop('ChatFile')
+            schema['properties'][self.file_input] = {'type': 'object', 'title': 'Picture', 'description': shape['description'],
+                                                     'properties': {k: {'type': 'string'} for k in shape['properties']}, 'required': ['download_url', 'file_id']}
+            if not schema['$defs']:
+                del schema['$defs']
+        return schema
 
     def full_description(self):
         text = self.description

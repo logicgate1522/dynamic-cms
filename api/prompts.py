@@ -831,3 +831,36 @@ One JSON object with exactly these keys: "intents", "segments", "stages", "conve
     "Every locked item is kept unchanged; every audience has a concrete purpose.",
     "At most 25 primary conversions, 80 conversions and 80 audiences.",
 )}"""
+
+
+# --------------------------------------------------- handing over to a connected assistant
+
+REQUEST_MARKER = "[[REQUEST]]"
+NO_REQUEST = "I have not said yet. Look at it first, tell me in a few lines what is there, then ask me what I want."
+
+
+def assistant_prompt(*, project, address="", path="", about=(), drafts=0):
+    """The first message of a chat with an assistant that is connected to this site (R35): where the admin is and what
+    they are looking at. It goes into a web address, so it is short and names things by id: never content or personal details."""
+    where = []
+    if path:
+        where.append(f"- Page: {_where(path)}")
+    for item in about:
+        where.append(f'- The {item["type"]} "{item["id"]}"' + (f' ({item["label"]})' if item.get("label") else ""))
+    if drafts:
+        where.append(f"- There are {drafts} unpublished changes on the site.")
+    return (
+        f"Use the connected {project} tools for this chat{f' ({address})' if address else ''}.\n\n"
+        "WHERE I AM:\n" + ("\n".join(where) or "- The dashboard") + "\n\n"
+        f"WHAT I WANT:\n{REQUEST_MARKER}\n\n"
+        "HOW TO WORK:\n"
+        "- Read the current state with the tools before you suggest or change anything.\n"
+        "- Text and page changes are saved as drafts. Show me what changes, and publish only after I say yes.\n"
+        "- Some actions give an approval link. Show me the link and wait. You cannot approve.\n"
+        "- Never invent facts, prices, reviews or claims."
+        + final_check(
+            "You read the current state with the tools, not from memory.",
+            "Nothing is published or changed live before I said yes to that exact change.",
+            "Nothing is invented.",
+        )
+    )
