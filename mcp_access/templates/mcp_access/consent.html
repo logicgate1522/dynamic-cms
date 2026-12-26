@@ -5,6 +5,6 @@
 {{ form.errors }}<form method="post">{% csrf_token %}
 {% for field in form %}{% if field.is_hidden and field.name != "scope" %}{{ field }}{% endif %}{% endfor %}
 <fieldset style="border:0;padding:0;margin:0"><legend><strong>Permissions</strong></legend>
-{% for c in choices %}<label><input type="checkbox" name="scope" value="{{ c.scope }}" checked> {{ c.text }}{% if c.risky %} <span class="soft">(can make changes)</span>{% endif %}</label>{% endfor %}</fieldset>
+{% for c in choices %}<label><input type="checkbox" name="scope" value="{{ c.scope }}" checked> {{ c.text }}{% if c.risky %} <span class="soft">(can make changes)</span>{% endif %}</label>{% endfor %}</fieldset>{% if stay_connected %}<input type="hidden" name="scope" value="offline_access">{% endif %}
 <p class="soft">Sensitive actions still ask for your approval each time. You can disconnect whenever you like.</p>
 <div class="row"><button class="go" name="allow" value="True">Connect</button><button>Cancel</button></div></form>{% endif %}</div>{% endblock %}

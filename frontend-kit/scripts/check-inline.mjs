@@ -219,7 +219,7 @@ function contractRules(file, source, lines, report) {
             report(i + 1, "secret exposed to the browser through a NEXT_PUBLIC_ variable (R19)");
         }
         if (/X-CMS-Frontend|REVALIDATE_SECRET/.test(line) && (isClient || !SERVER_SECRET_FILES.test(file))) {
-            report(i + 1, "X-CMS-Frontend / REVALIDATE_SECRET outside lib/cms.js, middleware.js and the revalidate route (R19)");
+            report(i + 1, "X-CMS-Frontend / REVALIDATE_SECRET outside lib/cms.js, lib/cms-middleware.js and the revalidate route (R19)");
         }
         if (/FINAL CHECK|Return ONLY|Respond (only )?with (valid )?JSON|You are an? (expert|senior|SEO|copywriter|content)/i.test(line)) {
             report(i + 1, "AI prompt wording in the frontend — prompts come from the backend ai/* endpoints (R5)");

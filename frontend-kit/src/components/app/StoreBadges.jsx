@@ -11,8 +11,9 @@ import qrcode from "qrcode-generator";
 
 const AppLinksContext = createContext({ ios: "", android: "" });
 
-const CACHE_KEY = "cms-app-links";
 const CACHE_MS = 2 * 60 * 1000;
+// Kept in memory only: nothing is stored on the visitor's device (R32).
+let cached = null;
 
 /* The server passes the links it knew when the page was built or last refreshed. Pages are cached, so a link
    saved a moment ago can be missing from them: the browser asks for the current links (cached for two minutes)
@@ -21,19 +22,16 @@ export function AppLinksProvider({ value, children }) {
   const [links, setLinks] = useState(value);
   useEffect(() => {
     let live = true;
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
-      if (cached && Date.now() - cached.at < CACHE_MS) {
-        setLinks(cached.links);
-        return undefined;
-      }
-    } catch { /* storage blocked: just ask */ }
+    if (cached && Date.now() - cached.at < CACHE_MS) {
+      setLinks(cached.links);
+      return undefined;
+    }
     apiRequest("settings/site/")
       .then((settings) => {
         const fresh = appLinksFrom(settings);
         if (!live) return;
         setLinks(fresh);
-        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), links: fresh })); } catch { /* ignore */ }
+        cached = { at: Date.now(), links: fresh };
       })
       .catch(() => {}); // keep what the server rendered
     return () => { live = false; };

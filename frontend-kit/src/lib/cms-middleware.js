@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
    The active redirect list is cached in memory
    for a minute and matched locally, so normal
    page views never wait on the backend.
+   Called from the site's proxy.js.
    A match pings redirects/resolve/ so the hit
    counter in the CMS stays accurate.
 ========================================= */
@@ -80,8 +81,3 @@ export async function middleware(request) {
 
     return NextResponse.redirect(destination, status);
 }
-
-export const config = {
-    // Pages only: skip Next internals, API routes, the admin and static files.
-    matcher: ["/((?!_next/|api/|cms/|admin|images/|favicon|robots\\.txt|sitemap\\.xml|.*\\.[\\w]+$).*)"],
-};

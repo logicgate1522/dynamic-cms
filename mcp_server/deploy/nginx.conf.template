@@ -1,0 +1,32 @@
+# 1. A server block for the MCP address. Certificate as for the other sites (certbot).
+limit_req_zone $binary_remote_addr zone=mcp:10m rate=20r/s;
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name mcp.example.com;
+    # ssl_certificate / ssl_certificate_key …
+
+    client_max_body_size 1m;
+    server_tokens off;
+
+    location ~ ^/(mcp|\.well-known/oauth-protected-resource(/mcp)?)$ {
+        limit_req zone=mcp burst=60 nodelay;
+        proxy_pass http://127.0.0.1:8100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;             # the service refuses any other name
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+    location / { return 404; }
+}
+
+# 2. In the EXISTING server block of the Django site (MCP_ISSUER_URL). Many configs block paths that start with a
+#    dot: the first location must win over that rule, which "=" does.
+#
+#    location = /.well-known/oauth-authorization-server { proxy_pass http://127.0.0.1:8000; include proxy_params; }
+#    location ^~ /oauth/     { proxy_pass http://127.0.0.1:8000; include proxy_params; }
+#    location ^~ /mcp-admin/ { proxy_pass http://127.0.0.1:8000; include proxy_params; client_max_body_size 12m; }
+#    location ^~ /api/mcp/   { return 404; }    # only for the container, over the private network

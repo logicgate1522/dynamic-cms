@@ -19,8 +19,7 @@
 ========================================================================= */
 
 import { execSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +30,8 @@ if (!NODE_MODULES || !existsSync(join(NODE_MODULES, "next"))) {
     process.exit(2);
 }
 
-const app = mkdtempSync(join(tmpdir(), "cms-fresh-"));
+// Next to node_modules, where Next finds it by itself: Turbopack refuses a link that leaves the project.
+const app = mkdtempSync(join(resolve(NODE_MODULES, ".."), ".cms-fresh-"));
 const results = [];
 const check = (name, ok, detail = "") => {
     results.push(ok);
@@ -51,11 +51,10 @@ const edit = (rel, from, to) => {
 // 1. Install the kit verbatim.
 cpSync(join(KIT, "src"), join(app, "src"), { recursive: true });
 cpSync(join(KIT, "scripts"), join(app, "scripts"), { recursive: true });
-symlinkSync(resolve(NODE_MODULES), join(app, "node_modules"));
 write("package.json", JSON.stringify({ name: "fresh-site", private: true }, null, 2));
 write("jsconfig.json", JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@/*": ["./src/*"] } } }, null, 2));
 write("postcss.config.mjs", 'export default { plugins: { "@tailwindcss/postcss": {} } };\n');
-write("next.config.mjs", "export default {};\n");
+write("next.config.mjs", `export default { turbopack: { root: ${JSON.stringify(resolve(NODE_MODULES, ".."))} } };\n`);
 write(".env.local", "NEXT_PUBLIC_API_URL=http://127.0.0.1:9\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\nREVALIDATE_SECRET=fresh\nNEXT_PUBLIC_SITE_NAME=Acme Plumbing\n");
 
 // 2. MANIFEST ADAPT steps for a site with no built-in content.
@@ -185,8 +184,10 @@ const run = (cmd) => {
 };
 const inline = run("node scripts/check-inline.mjs src");
 check("check-inline passes on a fresh install", inline.ok, inline.ok ? "" : inline.out.split("\n").slice(0, 3).join(" | "));
-const build = run("node node_modules/next/dist/bin/next build");
+const build = run(`node ${JSON.stringify(join(resolve(NODE_MODULES), "next/dist/bin/next"))} build`);
 check("next build passes on a fresh install (backend unreachable is fine)", build.ok, build.ok ? "" : build.out.split("\n").filter((l) => /error|Error|Module not found|Can't resolve/.test(l)).slice(0, 4).join(" | "));
+
+check("the build includes the request hook (CMS redirects)", build.ok && /Proxy|Middleware/.test(build.out));
 
 const failed = results.filter((ok) => !ok).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed${failed ? `  (app kept for debugging: ${app})` : ""}`);

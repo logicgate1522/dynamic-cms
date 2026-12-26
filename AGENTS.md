@@ -5,13 +5,16 @@ This repo is **dynamic-cms**:
 - a Next.js frontend kit (`frontend-kit/`)
 - the contract between them (`FRONTEND_INTEGRATION_PROMPT.md`)
 
+"**Integrate this into my project**" means Job A **and** Job C: the CMS and the
+AI access (MCP) together, without asking which.
+
 Decide which job you have, then follow that section exactly. Don't ask for
 instructions the docs already answer.
 
 ## Job A — "Integrate this CMS into <frontend>"
 
 1. Read `FRONTEND_INTEGRATION_PROMPT.md` in full, starting with "How to use
-   this file". Rules R1–R34 are mandatory; each has a rule card (Must / Never
+   this file". Rules R1–R35 are mandatory; each has a rule card (Must / Never
    / Proven by), a phase that builds it, an anti-pattern and a checklist line.
 2. Read `frontend-kit/MANIFEST.md`. Install the kit verbatim; change only the
    ADAPT files, and only as the manifest says.
@@ -22,7 +25,7 @@ instructions the docs already answer.
    gate (dependencies, kit-verbatim, check-inline, check-sections, production-build,
    visual, acceptance, tracking-edge, verify-tracking, seo-baseline,
    site-audit, report)
-   against the production build and maps the results to R1–R34
+   against the production build and maps the results to R1–R35
    (`rules-map.json`):
    - P0: `node frontend-kit/acceptance/visual.mjs --baseline --dir <frontend>/.gates/visual`
      and `AUDIT_JSON=<frontend>/.gates/seo-baseline.json node frontend-kit/acceptance/site-audit.mjs`
@@ -88,6 +91,26 @@ instructions the docs already answer.
    - proxy `/cms/api` through Next without `skipTrailingSlashRedirect` (F3)
    Read FRONTEND_INTEGRATION_PROMPT.md §0.3 (field notes F1–F10) before you start.
 
+## Job C — AI access (MCP): Claude and ChatGPT operate the project
+
+1. Read `MCP_GUIDE.md`. Copy `mcp_access/` and `mcp_server/` verbatim; never
+   edit them per project. Everything specific to the project goes into its own
+   capability module(s), `mcp_project.json` and environment.
+2. Follow "Add it to a project" step by step: settings, URLs, migration, tools
+   for the project's own functions, coverage, deployment.
+3. Done means, on this machine, with the output pasted in your report:
+   - `manage.py test mcp_access` and the project's own tool tests are green;
+   - `manage.py mcp coverage` ends with `0 undecided`;
+   - `mcp_server/tests/e2e.py --manage <manage.py>` ends with `0 failed`.
+   Say plainly what you could not run (containers, public HTTPS, a real client).
+4. Never deploy, push to a protected branch, or run a real payment, refund,
+   payout or shipment without the owner's explicit approval.
+
+## When you find a defect in the framework
+
+Fix it here (not only in the project where it appeared), add a regression test,
+and add one entry to `ISSUE_REGISTRY.md`. Read that file before an audit.
+
 ## Job B — Change the backend
 
 - **Python:** always `./venv/bin/python` (on macOS a bare `python` usually
@@ -144,6 +167,12 @@ instructions the docs already answer.
     body copy: `ai_normalize.LINKABLE_FIELDS` / `INTERNAL_LINK`, mirrored by
     `frontend-kit/src/components/dynamic/EditableParagraphs.jsx`. Tests:
     `api/tests_links.py`.
+  - AI access (R35): `mcp_access/` — `registry.py` (what exists), `gateway.py`
+    (the one path every call takes), `tokens.py` (who is calling), `capabilities/`
+    (universal tools), `coverage.py`; the protocol service is `mcp_server/` and
+    holds no rules. A new staff endpoint needs a tool or a reason in
+    `mcp_project.json`, or `mcp_access` tests fail. Tests: `mcp_access/tests/`,
+    then `mcp_server/tests/e2e.py`.
   - Launch readiness: `api/launch_check.py` (`GET launch-check/`). Anything
     that silently hurts a live site belongs here as a blocker or warning,
     and any owner step it asks for is explained in `LAUNCH_GUIDE.md`.

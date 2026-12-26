@@ -9,7 +9,7 @@ path/slug.
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from rest_framework import status
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -28,7 +28,7 @@ from .dynamic_pages import (
     parse_and_validate,
     starter_content,
 )
-from .models import BlogPost, ContentPage, DynamicSection, SectionMedia
+from .models import BlogPost, ContentPage, DynamicSection, SectionMedia, UploadedImage
 from .utils import build_unique_slug
 
 
@@ -495,7 +495,7 @@ class SectionReorderView(_SectionBase):
 
 class SectionMediaUploadView(_SectionBase):
     permission_classes = [IsAdminUser]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def post(self, request, key, pk, slot):
         host = _get_host(self.kind, key)
@@ -505,17 +505,22 @@ class SectionMediaUploadView(_SectionBase):
         if section is None:
             return Response({"detail": "No such section."}, status=404)
         file = request.FILES.get("image") or request.FILES.get("file")
-        if file is None:
+        if file is None and request.data.get("image_id"):
+            # An image already in the library.
+            image = UploadedImage.objects.filter(pk=request.data["image_id"]).first() if str(request.data["image_id"]).isdigit() else None
+            if image is None:
+                return Response({"detail": "No such image."}, status=400)
+        elif file is None:
             return Response({"detail": "No image file provided."}, status=400)
+        else:
+            from .serializers import UploadedImageSerializer
 
-        from .serializers import UploadedImageSerializer
-
-        ser = UploadedImageSerializer(
-            data={"category": f"section-{section.section_type}", "image": file},
-            context={"request": request},
-        )
-        ser.is_valid(raise_exception=True)
-        image = ser.save()
+            ser = UploadedImageSerializer(
+                data={"category": f"section-{section.section_type}", "image": file},
+                context={"request": request},
+            )
+            ser.is_valid(raise_exception=True)
+            image = ser.save()
         media, _ = SectionMedia.objects.get_or_create(section=section, slot=slot)
         media.image = image
         if "alt_override" in request.data:

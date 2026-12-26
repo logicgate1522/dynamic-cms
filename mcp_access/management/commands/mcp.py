@@ -1,4 +1,4 @@
-"""manage.py mcp status|tools|on|off|disconnect <username>|cleanup — for the server's operator."""
+"""manage.py mcp status|tools|coverage|on|off|disconnect <username>|cleanup — for the server's operator."""
 import json
 from datetime import timedelta
 
@@ -17,7 +17,7 @@ class Command(BaseCommand):
     help = __doc__
 
     def add_arguments(self, parser):
-        parser.add_argument('action', choices=['status', 'tools', 'on', 'off', 'disconnect', 'cleanup'])
+        parser.add_argument('action', choices=['status', 'tools', 'coverage', 'on', 'off', 'disconnect', 'cleanup'])
         parser.add_argument('username', nargs='?')
         parser.add_argument('--json', action='store_true')
         parser.add_argument('--days', type=int, default=365, help='cleanup: how long to keep the activity log')
@@ -38,6 +38,17 @@ class Command(BaseCommand):
         self.stdout.write('| Tool | What it does | Permission | Risk |\n|---|---|---|---|')
         for r in sorted(rows, key=lambda r: (r['group'], r['name'])):
             self.stdout.write(f'| `{r["name"]}` | {r["title"]} | `{r["scope"]}` | {r["risk"]} |')
+
+    def coverage(self, as_json, **_):
+        from mcp_access import coverage
+        rows = coverage.matrix()
+        if as_json:
+            return self.stdout.write(json.dumps(rows, indent=1))
+        self.stdout.write('| Part of the application | AI tools | If none, why |\n|---|---|---|')
+        for r in rows:
+            self.stdout.write(f"| `{r['route']}` | {', '.join(f'`{t}`' for t in r['tools']) or '–'} | {r['reason'] or ('' if r['tools'] else '**UNDECIDED**')} |")
+        covered, open_ = sum(bool(r['tools']) for r in rows), sum(not r['tools'] and not r['reason'] for r in rows)
+        self.stdout.write(f'\n{covered} routes covered, {len(rows) - covered - open_} left out with a reason, {open_} undecided.')
 
     def _switch(self, on):
         control = McpControl.load()

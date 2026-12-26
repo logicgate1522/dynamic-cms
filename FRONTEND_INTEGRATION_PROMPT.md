@@ -25,7 +25,7 @@ this file wins.
 >    and the `cms.css` theme block), never edit `rules-map.json`, a gate
 >    script or a check to make it pass, never skip or comment out a check,
 >    never delete content to dodge a check. Fix the cause.
-> 5. **Every rule R1–R34 is checked by a machine** (`rules-map.json` maps
+> 5. **Every rule R1–R35 is checked by a machine** (`rules-map.json` maps
 >    each rule to the gate lines that prove it). Your report ticks every rule
 >    with its evidence and quotes the pass-2 fingerprint; pass 3 checks this.
 >
@@ -36,7 +36,7 @@ this file wins.
 
 1. **Read all of it before writing code.** Every rule below exists because it
    was missed once and broke a real site.
-2. **There are 34 rules, R1–R34 (§0).** Each rule is stated five times, on
+2. **There are 35 rules, R1–R35 (§0).** Each rule is stated five times, on
    purpose. A test (`IntegrationSpecTests`) fails the CMS build if any copy is
    missing:
    - the **rule index** (§0.1): one line, its gate, its phase
@@ -60,7 +60,7 @@ this file wins.
 
 **Definition of done (no exceptions).** `run-gates.mjs` runs every gate
 below against the running **production build** (`rm -rf .next && next build
-&& next start`, never `next dev`), maps every result to R1–R34, and is green
+&& next start`, never `next dev`), maps every result to R1–R35, and is green
 only when every gate passed AND every rule has its evidence in the same run:
 
 ```
@@ -140,6 +140,7 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
 | R32 | Consent | Consent first: banner, Consent Mode, tags and visitor storage only with consent | `check:inline`, acceptance, site-audit | P1, P7 |
 | R33 | Contacts | Contacts are privacy-safe: unticked opt-in, retention, export/erase, admin-only | backend tests, `check:inline`, acceptance | P4, P7 |
 | R34 | SEO audit | The site is SEO-audited before and after, and every page is properly linked: no orphans, ≤3 clicks, contextual links with descriptive anchors | seo-baseline, site-audit, launch-check, report | P0, P5, P7 |
+| R35 | AI access | Staff can run the site from Claude or ChatGPT: signed in as themselves, drafts first, sensitive actions approved by a person; every part of the application has a tool or a stated reason | mcp-access | P7 |
 
 ### §0.2 Rule cards
 
@@ -374,13 +375,13 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   re-created".
 
 #### R19 — The site's server identifies itself
-- **Must:** every server-side CMS request (`lib/cms.js`, `middleware.js` —
+- **Must:** every server-side CMS request (`lib/cms.js`, `lib/cms-middleware.js` —
   the kit does both) sends `X-CMS-Frontend: <REVALIDATE_SECRET>`, so the one
   IP rendering every page isn't rate-limited as an anonymous visitor.
 - **Never:** this header from browser code; the secret in a `NEXT_PUBLIC_`
   variable.
 - **Proven by:** `check:inline` (fails on the header or secret outside
-  `lib/cms.js` / `middleware.js` / the revalidate route, in a client file, or
+  `lib/cms.js` / `lib/cms-middleware.js` / the revalidate route, in a client file, or
   in a `NEXT_PUBLIC_` variable); acceptance runs without 429s.
 
 #### R20 — Responsive on every screen
@@ -765,6 +766,24 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   `internal-links`; report gate (`### SEO audit` with the baseline's and
   pass 2's failure counts and an `internal links:` line); backend tests
   (`api/tests_links.py`).
+
+#### R35 — AI access (MCP) is part of the integration
+- **Must:** install `mcp_access` in the Django project and deploy `mcp_server`
+  next to it as `MCP_GUIDE.md` says; give the project's own business functions
+  tools in a `capability_modules` module that calls the **existing** views, so
+  one set of validation and role checks decides; run `manage.py mcp coverage`
+  until nothing is undecided — every route has a tool or a reason in
+  `mcp_project.json`; money, refunds, deletions and anything without history is
+  `risk=SENSITIVE` with a `preview`; actions that must not happen twice take an
+  `idempotency_key`; text from customers is `untrusted=True`.
+- **Never:** a tool that takes SQL, code, a shell command or a web address to
+  fetch; business logic or a database connection in `mcp_server`; a tool that
+  writes live content when a draft exists; one shared token for everyone; an
+  approval the AI can give itself; a real refund, payout or shipment as a test.
+- **Proven by:** `mcp-access` gate (`mcp_server/tests/e2e.py`: a real sign-in and
+  MCP client against this project's code on a throwaway database — discovery,
+  consent, wrong address, missing permission, draft → publish, approval, replay,
+  disconnect, coverage); backend tests (`mcp_access/tests/`).
 ---
 
 ## §0.3 — Field notes (lessons from production integrations)
@@ -793,7 +812,7 @@ origin. If the site proxies the CMS through Next `rewrites()` (one origin, no CO
 then: set `skipTrailingSlashRedirect: true` (Next otherwise strips the slash the
 kit sends, Django redirects back, and every panel stalls until a timeout);
 redirect trailing slashes for *pages* yourself in `middleware`/`proxy`; exclude
-`cms/` from the middleware matcher (`middleware.js` already does); and in
+`cms/` from the matcher (the kit's `proxy.js` already does); and in
 production route `/cms/api/` straight to the backend in the web server. Proof:
 open the SEO panel and Page AI assist — each must load in well under a second
 (`curl -w '%{time_total}' …/cms/api/settings/site/` is the quick check).
@@ -825,7 +844,7 @@ is the client half). Every "Download the app" button renders
 fallback link), the footer renders `<StoreQrCodes />` (scan-to-download QR plus
 a link per store), and a store ticked off or without a link is hidden
 everywhere at once so a one-platform launch works. Never hard-code a store URL,
-and never show a store the owner has not confirmed (R26). Pages are cached, so `AppLinksProvider` also re-reads `settings/site/` in the browser (2-minute session cache): a link saved in Settings shows up without waiting for the page cache or the webhook. Needs the
+and never show a store the owner has not confirmed (R26). Pages are cached, so `AppLinksProvider` also re-reads `settings/site/` in the browser (kept in memory for 2 minutes): a link saved in Settings shows up without waiting for the page cache or the webhook. Needs the
 `qrcode-generator` dependency.
 
 **F8 — Builds must not depend on the CMS being up.** Every server read has a
@@ -847,6 +866,12 @@ for the CMS.
 **F12 — Paste the code, not each ID.** Site tools → Tracking and Settings → Tracking both start with *Paste your tracking code* (`components/admin/tracking/PasteCode.jsx`, `lib/trackingSnippet.js`): the owner pastes the head/body snippets the tools give them; GTM, GA4, Google Ads, Meta, TikTok, LinkedIn, Clarity, Hotjar IDs and search-console meta tags are read out, saved at once and shown as connected. The site loads the tags itself, so pasted code is never injected twice. Extend the parser when a new tool is added.
 
 **F13 — A page's SEO key comes from the page, not the URL.** Several URLs can share one SEO record (e.g. `/en-my/app` canonicalises to `/en-sg/app`). Coverage, page AI assist and the section prompt use `useAdmin().seoPath` (set by that page's `<PageSeo>`), falling back to the URL only when none is set; otherwise switching country on a market-neutral page shows 0%. Market-neutral pages must keep one record; per-market records exist only for pages whose content differs by market.
+
+**F14 — One request hook per site.** Next 16 calls it `proxy.js`, older versions
+`middleware.js`, and a build with both fails. The kit's redirects therefore live
+in `lib/cms-middleware.js` (CORE) and `proxy.js` is ADAPT: a site that already
+has a hook keeps it and calls the kit from it (MANIFEST). `kit-verbatim` fails
+when there are two hooks, none, or one that skips the CMS redirects.
 
 **F10 — Verify on a production build.** `next build` + the gates, not `next dev`:
 dev hides prerender failures, and a blocked font host makes dev serve broken pages.
@@ -1054,13 +1079,13 @@ entries) the collection panel. Dynamic blog posts work the same way with
 **P6 — Sitemap, robots, redirects. Rules: R21.** `app/sitemap.js` builds
 from static routes, `seo/`, `blog/` and `content/pages/`, honouring
 `sitemap.include:false` and `robots.index:false`. `app/robots.js` reads
-`settings/site/`. The middleware calls `redirects/resolve/?path=`. Add the
+`settings/site/`. The kit's `proxy.js` calls `redirects/resolve/?path=`. Add the
 static routes to `SiteSettings.sitemap.extraPaths` so the backend sitemap
 report covers them.
 
 **Exit check P6:** `/sitemap.xml` lists every public route and no noindex page; `/robots.txt` has a Sitemap line on the canonical origin; a CMS redirect returns its status.
 
-**P7 — Seed. Rules: R5, R21, R22, R24, R25, R26, R27, R28, R31, R32, R33, R34.** A `scripts/seed-cms.mjs` that
+**P7 — Seed. Rules: R5, R21, R22, R24, R25, R26, R27, R28, R31, R32, R33, R34, R35.** A `scripts/seed-cms.mjs` that
 fills the CMS:
 - site settings, **including the `ai` block (R5) and `collections` (§6.3)**,
   with the blog's `fields.category.options` set to the site's real topics
@@ -1100,9 +1125,14 @@ It must be idempotent. Without `--force` it fills only what is still missing
 (at any depth) and never overwrites an admin's edit. It never writes invented
 business details (R22).
 
+**AI access (R35).** Follow `MCP_GUIDE.md` → "Add it to a project": install
+`mcp_access`, write tools for the project's own functions, get
+`manage.py mcp coverage` to 0 undecided, and add the service to the deployment.
+MCP stays off (`MCP_ENABLED=0`) until the owner has its address and certificate.
+
 **Exit check P7:** run the seed **twice**; the second run changes nothing (idempotent); `GET settings/site/` shows `ai`, `collections`, `contact`, `seoDefaults.defaultOgImage` and the moved `analytics` IDs; no invented business detail was written; `GET tracking/plan/` shows an approved plan with no dangling triggers and `report.gaps` empty, and the latest check passed; `GET launch-check/` has no `article-categories` item; `GET seo/links/` shows `summary.fail` = 0.
 
-**P8 — Verify (three passes). Rules: all, R1–R34.** One green run is not
+**P8 — Verify (three passes). Rules: all, R1–R35.** One green run is not
 proof: a fix for one gate can break another. `run-gates.mjs` enforces the
 order; you cannot skip a pass.
 
@@ -1519,7 +1549,7 @@ It returns `400 {detail}` when the reply can't be used.
 | PATCH | `content/<key>/sections/<id>/?mode=draft` | admin | Section draft |
 | POST | `content/<key>/sections/add/` | admin | Body `{section_type, content, position?}` |
 | POST | `…/sections/reorder/` | admin | Body `{order:[ids]}` |
-| POST | `…/sections/<id>/media/<slot>/` | admin | Multipart upload into a slot |
+| POST | `…/sections/<id>/media/<slot>/` | admin | Multipart upload into a slot (or JSON `{image_id}` for an image already in the library) |
 
 Blog posts mirror all of these under `blog/<slug>/…`.
 
@@ -1644,6 +1674,13 @@ Tags:
 Every server read in `lib/cms.js` is tagged to match. The kit's route handler
 rejects bad signatures and a clock skew over 5 minutes, and only revalidates
 `cms*` tags.
+
+### 6.5b AI access (MCP)
+Mounted at the site root by `mcp_access.urls`; off until `MCP_ENABLED=1`.
+`/oauth/authorize|token|revoke/` and `/.well-known/oauth-authorization-server`
+sign AI clients in (OAuth 2.1, PKCE S256, staff only); `/mcp-admin/` has the
+connections, off switch and approvals; `/api/mcp/v1/*` answers only the MCP
+container and must not be public. Tools: `manage.py mcp tools`. See `MCP_GUIDE.md`.
 
 ### 6.6 Errors
 
@@ -1881,7 +1918,7 @@ no params for primary content. On any URL change, add a `Redirect` row.
 
 301 permanent / 302–307 temporary / 308 permanent-no-method-change. Chains ≤ 1
 hop (backend rejects loops, walks ≤ 20). Update internal links after
-redirecting. `middleware.js` calls `redirects/resolve/?path=` and issues the
+redirecting. `proxy.js` (through `lib/cms-middleware.js`) calls `redirects/resolve/?path=` and issues the
 returned `status`. Prefer `next.config` `redirects()` for build-time-known
 rules, the runtime resolver for CMS-managed ones.
 
@@ -2054,12 +2091,16 @@ any of these, stop and undo it.
   articles that don't link the offering they support; links to redirected
   URLs; pages without their own primary keyword; a report without
   before/after numbers.
+- **R35** An MCP service with its own database access or business rules; a tool
+  for "any" query, URL or command; money moved without a person approving that
+  exact action; routes nobody decided about; claiming a tool works without
+  having run it.
 
 ## §12 — Fill-in prompt
 
 ```
 Integrate this frontend with dynamic-cms. Follow FRONTEND_INTEGRATION_PROMPT.md
-exactly — every rule R1–R34, no exceptions. Read the whole file first.
+exactly — every rule R1–R35, no exceptions. Read the whole file first.
 Kit: dynamic-cms/frontend-kit.
 Backend: <NEXT_PUBLIC_API_URL>   Site: <NEXT_PUBLIC_SITE_URL>
 Do: <Autonomous mode | Input router for: <files>>
@@ -2090,7 +2131,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 ### Rules
 - [x] **R1** <the rule> — evidence: kit-verbatim green (74 files); check-sections green
 - [x] **R2** … — evidence: <gate line(s) from .gates/pass-2-rules.md>
-… one line for EVERY rule R1–R34 …
+… one line for EVERY rule R1–R35 …
 
 §0.3 field notes: F1–F10 each ticked with evidence (e.g. F1: AI assist's "Site-wide, not counted" line lists header, footer, cookie banner; F3: panel load times; F7: app links set → footer QR + buttons)
 
@@ -2128,7 +2169,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R16** The SEO panel opens on Ask AI with its prompt built and shows 18 checks; the whole-page assist shows coverage %, chips and 6 rules, live after Apply. (acceptance SEO + AI assist checks)
 - [ ] **R17** The `--cms-*` theme variables are set to the site palette, at ≥4.5:1 contrast with white. (acceptance "admin panels meet WCAG AA contrast")
 - [ ] **R18** Lists with editable fields are index-keyed; typing never loses focus. (`check:inline`, acceptance "typing keeps focus")
-- [ ] **R19** `lib/cms.js` and `middleware.js` send `X-CMS-Frontend`; the secret never reaches the browser. (`check:inline`; acceptance shows no 429s)
+- [ ] **R19** `lib/cms.js` and `lib/cms-middleware.js` send `X-CMS-Frontend`; the secret never reaches the browser. (`check:inline`; acceptance shows no 429s)
 - [ ] **R20** Every page works at 390px, 768px, 1024px, 1280px and 1920px: no horizontal scroll, no text under 11px, nothing cut off; admin panels fit a phone. (acceptance "responsive…", site-audit responsive checks)
 - [ ] **R21** `site-audit.mjs` reports 0 failures: SEO on every page, links, one phone/email everywhere, default og:image, forms end to end. (site-audit)
 - [ ] **R22** Launch readiness has no blockers, or every remaining blocker is listed under "Needs from the owner"; no high/critical dependency advisory. (`LAUNCH=1` site-audit, dashboard card, dependencies)
@@ -2144,6 +2185,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R32** Consent Mode defaults first; non-Google tags only after consent; banner + "Cookie settings"; no visitor storage without consent; the privacy page covers analytics and enquiry records. (`check:inline`, acceptance "consent: …", site-audit)
 - [ ] **R33** Contacts are admin-only, opt-in is unticked, only opted-in people reach ad lists, retention + export + erase work. (backend tests, `check:inline`, acceptance "contacts: …")
 - [ ] **R34** The SEO baseline was taken in P0; every baseline failure is fixed; every page has its own primary keyword; no orphan, buried or menu-only page; offerings and articles link each other in context; anchors are descriptive; the report has before/after numbers. (seo-baseline, site-audit "links: …", launch-check, report)
+- [ ] **R35** Staff connect Claude or ChatGPT as themselves; drafts and approvals hold; `mcp coverage` shows 0 undecided. (`mcp-access`)
 
 **Also checked by the gates**
 - [ ] Exactly one `<h1>` in each page's HTML. (acceptance, site-audit)
@@ -2174,7 +2216,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 4. Is every kit CORE file untouched (only ADAPT files and the `cms.css`
    theme block differ), and is every gate, check and `rules-map.json` exactly
    as shipped?
-5. Does `CMS_REPORT.md` tick every rule R1–R34 with evidence, quote the
+5. Does `CMS_REPORT.md` tick every rule R1–R35 with evidence, quote the
    pass-2 fingerprint, confirm the §11 sweep, give the SEO audit's
    before/after numbers, and list "Defaults taken" and "Needs from the
    owner" — with no invented business detail?

@@ -1,0 +1,39 @@
+{
+  "framework": "1.0.0",
+  "covered_by": {
+    "api/images/": ["list_images", "create_image_upload_link"],
+    "api/seo/": ["list_pages"],
+    "api/content/pages/": ["list_pages"],
+    "api/blog/": ["list_pages"],
+    "api/home/<slug:name>/publish/": ["publish_content"],
+    "api/forms/<slug:name>/submissions/": ["list_form_messages"]
+  },
+  "not_exposed": {
+    "admin/*": "Django's own admin: raw tables without business rules.",
+    "robots.txt": "Public page, generated.",
+    "sitemap*": "Public page, generated. get_sitemap_report shows what is in it.",
+    "api/": "List of addresses, no function.",
+    "api/auth/*": "Sign-in happens in the browser. An AI must never handle it.",
+    "api/ai/*": "Writes prompts for copying into a chat. A connected AI uses the tools instead.",
+    "api/content/paste-to-build/": "For pasting a chat reply. A connected AI uses create_entry and add_section.",
+    "api/*/paste-to-edit/": "For pasting a chat reply. A connected AI uses update_section_draft.",
+    "api/*/build-prompt/": "Writes a prompt for copying into a chat.",
+    "api/collections/*prompt/": "Writes a prompt for copying into a chat.",
+    "api/collections/*/apply/": "For pasting a chat reply. A connected AI uses update_section_draft.",
+    "api/collections/for-path/": "Helper of the website editor.",
+    "api/content/pages/<path:path>/": "Deleting or re-addressing a page stays with staff in Dashboard, Pages.",
+    "api/blog/(?P<slug>[^/.]+)/": "Deleting an article or changing its address stays with staff in Dashboard, Blog.",
+    "api/settings/setup/": "For pasting a chat reply. A connected AI uses update_business_details.",
+    "api/settings/site/schema/organization/": "Part of get_page_seo.",
+    "api/seo/validate-schema/": "Helper of the SEO panel.",
+    "api/seo/links/analyze/": "Used by the acceptance gates.",
+    "api/forms/<slug:name>/submit/": "Public: visitors send forms here.",
+    "api/forms/<slug:name>/followup/": "Public: visitors send forms here.",
+    "api/forms/<slug:name>/submissions/export/": "Bulk export of personal details stays with staff.",
+    "api/redirects/resolve/": "Used by the website for every visit.",
+    "api/redirects/io/": "Bulk import and export stays with staff.",
+    "api/tracking/*": "Setting up tracking needs a real browser on the site and the owner's tool accounts: Site tools, Tracking.",
+    "api/events/*": "Public: visitors' consented events.",
+    "api/contacts/*": "Personal details, consent and erasure stay with staff in Site tools, Contacts (R33)."
+  }
+}

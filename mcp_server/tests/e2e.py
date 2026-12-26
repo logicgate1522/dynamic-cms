@@ -28,8 +28,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ap = argparse.ArgumentParser()
 ap.add_argument('--django-python', default=str(ROOT / 'venv/bin/python'))
 ap.add_argument('--manage', default=str(ROOT / 'manage.py'))
+ap.add_argument('--cms', default='/api', help='where the CMS API is mounted, e.g. /cms/api')
+ap.add_argument('--port', type=int, default=8471, help='this and the next port are used')
 opt = ap.parse_args()
-DJ, MC = 'http://localhost:8471', 'http://localhost:8472'
+DJ, MC = f'http://localhost:{opt.port}', f'http://localhost:{opt.port + 1}'
 RESOURCE, CALLBACK = MC + '/mcp', 'http://localhost:9999/callback'
 PASSWORD = secrets.token_urlsafe(16)
 passed, failed = 0, []
@@ -76,7 +78,7 @@ def connect(web, scopes, resource=RESOURCE, keep=None):
     """The authorization-code flow a client runs. Returns the token response."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-    q = {'response_type': 'code', 'client_id': 'e2e', 'redirect_uri': CALLBACK, 'scope': ' '.join(scopes), 'state': 'xyz',
+    q = {'response_type': 'code', 'client_id': 'e2e', 'redirect_uri': CALLBACK, 'state': 'xyz', **({'scope': ' '.join(scopes)} if scopes else {}),
          'code_challenge': challenge, 'code_challenge_method': 'S256', **({'resource': resource} if resource else {})}
     page = web.get(DJ + '/oauth/authorize/?' + urlencode(q))
     if page.status_code != 200:
@@ -132,7 +134,7 @@ async def scenarios():
     pages = await call(tok, 'list_pages', {'search': 'e2e'})
     check('list_pages', any(p['path'] == '/e2e-page' for p in pages['data']['pages']), pages)
 
-    public = DJ + ('/cms/api' if 'config' in Path(opt.manage).read_text() else '/api') + '/home/e2e-hero/'
+    public = DJ + opt.cms + '/home/e2e-hero/'
     draft = await call(tok, 'update_content_draft', {'name': 'e2e-hero', 'changes': {'heading': 'New heading'}})
     check('a draft is saved with before and after', draft['status'] == 'completed' and draft['changes'] == [{'field': 'heading', 'before': 'Old heading', 'after': 'New heading'}], draft)
     check('visitors still see the old text', httpx.get(public).json()['heading'] == 'Old heading')
@@ -159,7 +161,7 @@ async def scenarios():
     found = await call(tok, 'list_redirects', {'search': 'e2e-old'})
     check('after approval in the browser it runs, once', done['status'] == twice['status'] == 'completed' and len(found['data']['redirects']) == 1, (done, twice, found))
 
-    few = connect(web, everything, keep=['cms:read']).json()['access_token']
+    few = connect(web, [], keep=['cms:read']).json()['access_token']
     names = await tools(few)
     check('unticked permissions: the tools are not offered', 'get_content' in names and 'update_content_draft' not in names, list(names))
     denied = await call(few, 'update_content_draft', {'name': 'e2e-hero', 'changes': {'heading': 'x'}})
@@ -201,7 +203,7 @@ SERVICE = secrets.token_urlsafe(40)
 with tempfile.TemporaryDirectory() as tmp:
     manage = Path(opt.manage).resolve()
     env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
-           'MCP_SERVICE_TOKEN': SERVICE, 'DJANGO_INTERNAL_URL': DJ, 'MCP_PORT': '8472', 'PYTHONPATH': tmp, 'STRIPE_SECRET_KEY': '', 'RESEND_API_KEY': ''}
+           'MCP_SERVICE_TOKEN': SERVICE, 'DJANGO_INTERNAL_URL': DJ, 'MCP_PORT': str(opt.port + 1), 'PYTHONPATH': tmp, 'STRIPE_SECRET_KEY': '', 'RESEND_API_KEY': ''}
     module = re.search(r"DJANGO_SETTINGS_MODULE['\"], ['\"]([\w.]+)", manage.read_text())[1]
     # The project's own settings, on a database of its own: the developer's data is never touched.
     (Path(tmp) / 'e2e_settings.py').write_text(f"from {module} import *\nDATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', 'NAME': {str(Path(tmp) / 'e2e.sqlite3')!r}, 'OPTIONS': {{'timeout': 20}}}}}}\n")
@@ -217,9 +219,11 @@ with tempfile.TemporaryDirectory() as tmp:
     except BaseException:
         mcp.terminate()
         raise
-    procs = [subprocess.Popen([*dj, 'runserver', '8471', '--noreload', '--skip-checks'], stdout=logs, stderr=logs, **run), mcp]
+    procs = [subprocess.Popen([*dj, 'runserver', str(opt.port), '--noreload', '--skip-checks'], stdout=logs, stderr=logs, **run), mcp]
     try:
         wait(DJ + '/mcp-admin/login/'); wait(MC + '/healthz')
+        table = subprocess.run([*dj, 'mcp', 'coverage'], capture_output=True, text=True, **run)
+        check('every part of the application has a tool or a stated reason (mcp coverage)', table.returncode == 0 and ' 0 undecided.' in table.stdout, table.stdout[-300:] + table.stderr[-300:])
         check('the MCP service reaches Django', httpx.get(MC + '/readyz').status_code == 200)
         asyncio.run(scenarios())
     except Exception as exc:

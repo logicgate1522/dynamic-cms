@@ -1,3 +1,17 @@
+# Upgrade Notes — AI access (MCP), original text kept, one request hook
+
+- **AI access (R35):** staff can run the site from Claude or ChatGPT. New app `mcp_access/`, new service `mcp_server/`, guide
+  `MCP_GUIDE.md`. Off until `MCP_ENABLED=1`; nothing else changes until then. Existing sites: follow "Add it to a project".
+- **Original text is kept:** the first change to a seeded block now saves the text it replaces as revision `original`
+  (`api/views.py`, `api/draft_views.py`). No migration. Text lost earlier cannot be brought back by this.
+- **Kit, Next 16:** `middleware.js` is now `lib/cms-middleware.js` (CORE) plus `proxy.js` (ADAPT, F14). Existing sites: move the file,
+  add `proxy.js`, delete `middleware.js`.
+- **Kit:** app links are no longer stored on the visitor's device (R32).
+- **Section images:** `POST …/media/<slot>/` also takes JSON `{image_id}` for an image already in the library.
+- **Dependencies:** Django 5.2.20, Pillow 13, sqlparse 0.6.1 (published advisories), typing_extensions 4.16; new:
+  django-oauth-toolkit, pydantic.
+- `ISSUE_REGISTRY.md` lists defects that must not come back.
+
 # Upgrade Notes — Resource profiles (light on small laptops)
 
 - **Cause of slow tests:** each test's `setUp` hashed passwords at production

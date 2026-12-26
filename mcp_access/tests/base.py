@@ -5,6 +5,7 @@
             result = self.run_tool('get_order', {'number': 'A1'})
 """
 import hashlib
+import logging
 import secrets
 from datetime import timedelta
 
@@ -26,6 +27,13 @@ ON = dict(MCP_ENABLED=True, MCP_SERVICE_TOKEN=SERVICE, MCP_PUBLIC_URL=PUBLIC, MC
 @override_settings(**ON)
 class McpTestCase(TestCase):
     scopes = tuple(SCOPES)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        log = logging.getLogger('mcp')  # expected refusals are not news; assertLogs still works
+        log.propagate = False
+        cls.addClassCleanup(setattr, log, 'propagate', True)
 
     def setUp(self):
         cache.clear()

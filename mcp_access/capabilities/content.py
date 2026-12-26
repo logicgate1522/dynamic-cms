@@ -6,8 +6,8 @@ from pydantic import Field
 from api.collection_views import CollectionEntriesView, CollectionEntryDetailView
 from api.draft_views import DraftDiscardView, DraftListView, DraftPublishView
 from api.models import ComponentData, DynamicSection
-from api.section_views import (BlogSectionDetailView, BlogSectionListView, BlogSectionReorderView, SectionDetailView,
-                               SectionListView, SectionReorderView, SectionSchemaView)
+from api.section_views import (BlogSectionAddView, BlogSectionDetailView, BlogSectionMediaUploadView, BlogSectionListView, BlogSectionReorderView, SectionAddView, SectionDetailView,
+                               SectionListView, SectionMediaUploadView, SectionReorderView, SectionSchemaView)
 from api.utils import deep_merge
 from api.views import ComponentDataView, ComponentHistoryView, ComponentRevertView, ComponentSchemaListView
 from django.db import transaction
@@ -262,6 +262,41 @@ def reorder_sections(ctx, args: Order):
     before = list(_sections(ctx, args))
     after = ctx.call(SECTION_VIEWS[args.kind][2], method='POST', data={'order': args.section_ids}, key=args.key)
     return Outcome(data={'order': [s['id'] for s in after]}, resource=f'{args.kind}:{args.key}', changes=[Change(field='order', before=before, after=args.section_ids)])
+
+
+class NewSection(OnceArgs, Host):
+    section_type: str = Field(max_length=40, pattern=r'^[a-z_]+$', description='From get_section_types')
+    content: dict[str, Any] = Field(description='The fields of that section type')
+    position: int | None = Field(None, ge=0, le=200, description='0 is the top. Left out: at the end')
+
+
+@capability('add_section', scope='cms:write', title='Add a section (hidden)', risk=WRITE)
+def add_section(ctx, args: NewSection):
+    """Add a section to a CMS page or article. It stays HIDDEN from visitors until set_section_visibility shows it."""
+    view = SectionAddView if args.kind == 'cms_page' else BlogSectionAddView
+    with transaction.atomic():
+        made = ctx.call(view, method='POST', key=args.key, data={'section_type': args.section_type, 'content': args.content, 'position': args.position})
+        made = ctx.call(SECTION_VIEWS[args.kind][1], method='PATCH', data={'status': 'draft'}, key=args.key, pk=made['id'])
+    return Outcome(data=made, resource=f'{args.kind}:{args.key}#{made["id"]}')
+
+
+class SectionImage(Host):
+    section_id: int = Field(ge=1)
+    slot: str = Field(max_length=100, pattern=r'^[\w.\[\]-]+$', description='slot from the section\'s media list')
+    image_id: int = Field(ge=1, description='From list_images')
+
+
+@capability('set_section_image', scope='cms:publish', title='Set a section\'s image', risk=WRITE)
+def set_section_image(ctx, args: SectionImage):
+    """Put an uploaded image into one image slot of a section, LIVE at once if the section is visible."""
+    slot = _section(ctx, args).media.filter(slot=args.slot).first()
+    if slot is None:
+        raise ToolError('invalid_input', 'This section has no such image slot. See media in get_page_sections.')
+    before = slot.image_id
+    view = SectionMediaUploadView if args.kind == 'cms_page' else BlogSectionMediaUploadView
+    after = ctx.call(view, method='POST', data={'image_id': args.image_id}, key=args.key, pk=args.section_id, slot=args.slot)
+    return Outcome(data=after, resource=f'{args.kind}:{args.key}#{args.section_id}', changes=[Change(field=args.slot, before=before, after=args.image_id)],
+                   recovery=f'Set image_id {before} again.' if before else '')
 
 
 # ---------------------------------------------------------------- collections

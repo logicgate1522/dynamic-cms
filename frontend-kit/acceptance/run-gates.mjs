@@ -3,7 +3,7 @@
    run-gates.mjs — THE definition of done for a dynamic-cms integration.
 
    Runs every gate against the RUNNING PRODUCTION BUILD, maps every result to
-   the rules R1–R34 (rules-map.json), and enforces the three passes of P8:
+   the rules R1–R35 (rules-map.json), and enforces the three passes of P8:
 
      node run-gates.mjs --frontend <path> --pass 1     fix until this is green
      (rm -rf .next && next build && next start — change NOTHING else)
@@ -47,6 +47,8 @@ mkdirSync(GATES_DIR, { recursive: true });
 const RULES = JSON.parse(readFileSync(join(HERE, "rules-map.json"), "utf8"));
 delete RULES._about;
 const RULE_IDS = Object.keys(RULES);
+// The Django project's folder: this repo, or the host project the CMS was added to.
+const BACKEND = resolve(process.env.BACKEND_DIR || join(KIT, ".."));
 
 function fail(msg) {
     console.log(`\n✖ ${msg}\n`);
@@ -146,6 +148,10 @@ function kitVerbatim() {
         const mine = join(FRONTEND, "scripts", name);
         if (!existsSync(mine) || readFileSync(mine, "utf8") !== readFileSync(join(KIT, "scripts", name), "utf8")) diffs.push(`scripts/${name} differs from the kit`);
     }
+    // Next allows one request hook. It may hold the site's own rules, but must still run the CMS redirects.
+    const hooks = ["proxy", "middleware"].flatMap((n) => ["js", "ts"].map((e) => `src/${n}.${e}`)).filter((f) => existsSync(join(FRONTEND, f)));
+    if (hooks.length !== 1) diffs.push(hooks.length ? `both ${hooks.join(" and ")} exist: keep one` : "missing src/proxy.js");
+    else if (!/@\/lib\/cms-middleware/.test(readFileSync(join(FRONTEND, hooks[0]), "utf8"))) diffs.push(`${hooks[0]} does not run lib/cms-middleware (CMS redirects would stop)`);
     const ok = diffs.length === 0;
     console.log(`▶ kit-verbatim … ${ok ? "green" : "RED"} (${core.length} kit files, ${scripts.length} gate scripts)`);
     for (const d of diffs.slice(0, 10)) console.log(`    FAIL  ${d} — install the kit verbatim (R1); only ADAPT files may differ`);
@@ -245,6 +251,9 @@ if (PASS < 3) {
             ? run("verify-tracking", "node", ["verify-tracking.mjs", "--schedule"], { env: nodeEnv })
             : (console.log("▶ verify-tracking … RED\n    FAIL  set RUNNER_SECRET (the backend's REVALIDATE_SECRET)"), { name: "verify-tracking", ok: false, checks: [] }));
     }
+    // R35: a real sign-in and a real MCP client against this backend's code, on a throwaway database.
+    if (want("mcp-access")) gates.push(run("mcp-access", process.env.MCP_PYTHON || join(BACKEND, "mcp_server/.venv/bin/python"),
+        [join(KIT, "../mcp_server/tests/e2e.py"), "--django-python", process.env.DJANGO_PYTHON || join(BACKEND, "venv/bin/python"), "--manage", join(BACKEND, "manage.py")]));
     if (want("seo-baseline")) gates.push(seoBaselineGate());
     if (want("site-audit")) gates.push(run("site-audit", "node", ["site-audit.mjs"], { env: { ...nodeEnv, AUDIT_JSON: join(GATES_DIR, `pass-${PASS}-site-audit.json`) } }));
 } else {

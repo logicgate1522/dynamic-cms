@@ -6,7 +6,15 @@ portable to any Next.js (or other) frontend — no dashboard, no separate
 admin app, nothing project-specific. One Django app (`api`) is the entire
 backend.
 
+**Put it into a project:** copy this repo next to it and tell your coding agent
+*"Integrate this into my project"*. `AGENTS.md` takes it from there: CMS, inline
+editing, and AI access with tools for the project's own functions.
+
 **What this gives you, out of the box:**
+- **AI access (MCP):** staff connect Claude or ChatGPT with their own account
+  and run the site from a chat: content, SEO, images, forms and the project's
+  own functions. Drafts first; sensitive actions wait for a person's approval;
+  one switch turns it off. See `MCP_GUIDE.md`
 - Inline-editable content sections with **draft/publish + revision history +
   revert**, and 22 reusable field-contract schemas an AI or frontend can discover
 - Per-page SEO: canonical blob + **change history/revert**, a
@@ -208,7 +216,7 @@ is referenced (`?force=1` overrides).
 
 ## Frontend integration
 
-- **`FRONTEND_INTEGRATION_PROMPT.md`**: the strict spec, with rules R1–R34, a
+- **`FRONTEND_INTEGRATION_PROMPT.md`**: the strict spec, with rules R1–R35, a
   phase-by-phase procedure, the exact section-conversion recipe, the full
   backend contract and an SEO reference.
 - **`frontend-kit/`**: the Next.js App Router kit to copy in.
@@ -221,7 +229,7 @@ is referenced (`?force=1` overrides).
   section editing, page creation, admin pages, sign out).
   `site-audit.mjs` checks every page (SEO, consistency, forms, responsive,
   launch readiness). **`run-gates.mjs` runs them all** (plus kit-verbatim,
-  visual, tracking-edge and verify-tracking), maps every result to R1–R34
+  visual, tracking-edge and verify-tracking), maps every result to R1–R35
   and enforces three passes; an integration is done only when it prints
   `ALL GATES GREEN — 3 of 3 passes`. Run from `frontend-kit/acceptance`
   after `npm run setup`.
@@ -284,7 +292,7 @@ login → PATCH → persistence round trip) — not just asserted.
    axe-core, pixelmatch, chromium).
 4. Give your coding agent the frontend repo and this directory and say:
    "Integrate this frontend with dynamic-cms. Follow AGENTS.md." `AGENTS.md`
-   sends it to `FRONTEND_INTEGRATION_PROMPT.md` (rules R1–R34, phases P0–P8)
+   sends it to `FRONTEND_INTEGRATION_PROMPT.md` (rules R1–R35, phases P0–P8)
    and `frontend-kit/` (the kit, installed verbatim). It takes the visual
    baseline in P0, before changing anything.
 5. It is done only when

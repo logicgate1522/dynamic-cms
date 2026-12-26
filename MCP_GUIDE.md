@@ -1,0 +1,201 @@
+# AI access (MCP): run the site from Claude or ChatGPT
+
+Staff connect Claude or ChatGPT with their own account and work in a chat: read and change content, SEO, images and
+forms, and use the project's own functions. The website stays in charge.
+
+```
+Claude / ChatGPT ──HTTPS──▶ mcp_server (FastMCP) ──private network──▶ Django (mcp_access) ──▶ the existing views
+                              no database, no rules                    who, what, how often, approval, log
+```
+
+- **You can never do more in the chat than on the website.** Every tool runs the website's own view as the signed-in person.
+- **Content changes are drafts** until published. **Sensitive actions** (refunds, prices, deletions, settings…) wait until a
+  person approves exactly that action on a page of the website. An AI cannot approve.
+- **Off switch:** `/mcp-admin/`, or `manage.py mcp off`. The website keeps working.
+
+---
+
+## Connect (for staff)
+
+Address: shown on `/mcp-admin/`, for example `https://mcp.example.com/mcp`.
+
+**Claude** (web, Desktop, mobile)
+1. Settings → Connectors → Add → Custom → Web. On Team and Enterprise an Owner does this once under *Organization settings → Connectors*.
+2. Paste the address and continue. Sign-in method: OAuth, with *Claude's OAuth client (CIMD)*. No client ID or secret.
+3. Click Connect, sign in with your **staff** account, untick what the assistant should not do, Connect.
+
+**Claude Code:** `claude mcp add --transport http mysite https://mcp.example.com/mcp`, then `/mcp` → Authenticate.
+
+**ChatGPT** (web). OpenAI lists custom servers with write actions for Business, Enterprise and Edu workspaces; an admin or owner adds them.
+1. Plugins → + → Add custom MCP server. Enter the name and the address; authentication: OAuth.
+2. Accept the notice, *Create as a plugin*, sign in with your staff account, Connect.
+3. In a new chat type `@` and choose it.
+
+Menus change. The sources: [Claude](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors),
+[ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta). Read on 27 December 2026.
+
+**Try:** *"What can you do on my site?"* · *"Show me the home page hero and suggest a clearer heading. Save it as a draft."* ·
+*"Publish it."* · *"Which pages have the weakest SEO?"* · *"Forward /old-page to /new-page."* (gives you an approval link)
+
+**If it does not work**
+
+| You see | Do |
+|---|---|
+| "Staff only" | Sign in with an account that has staff rights. |
+| A tool is missing | You unticked its permission, or the operator switched it off. Reconnect and tick it. |
+| "The draft was changed by someone" | Ask the assistant to read it again. This protects a colleague's work. |
+| "The approval expired" | Ask for the action again. Approvals last 30 minutes. |
+| It asks to sign in again | Normal after 30 days without use, or after *Disconnect all my assistants*. |
+
+---
+
+## Add it to a project
+
+Everything below is Django. `mcp_access/` and `mcp_server/` are copied unchanged; what is specific to the project goes
+into its own files. The CMS app (`api`) must be installed first, at any address (for example `/cms/api/`).
+
+**1. Copy** `mcp_access/` next to the project's apps and `mcp_server/` to the repository root. Add to the requirements:
+`django-oauth-toolkit==3.4.2`, `pydantic==2.14.4`.
+
+**2. Settings**, at the very end of the settings module:
+
+<!-- fresh-project: settings -->
+```python
+from mcp_access.conf import configure as configure_mcp
+
+configure_mcp(
+    globals(),
+    project='Demo shop',
+    # The project's own tools and permissions.
+    capability_modules=['shop.mcp_tools'],
+    extra_scopes={
+        'products:read': 'See products and prices',
+        'products:manage': 'Change prices (each change needs your approval)',
+    },
+)
+```
+
+Optional: `approver='path.to.function'` — `(user, approval) -> bool`, who may approve (default: the person who asked, or a
+superuser); `login_check='path.to.function'` — `(user) -> str`, a reason to refuse a sign-in, or `''`.
+
+**3. URLs**, at the site root, before the project's other routes:
+
+<!-- fresh-project: urls -->
+```python
+path('', include('mcp_access.urls')),
+```
+
+If the project keeps staff sessions in their own cookie, `/oauth/` and `/mcp-admin/` must use that cookie.
+
+**4. Tools for the project's own functions.** Call the views that exist; do not repeat their rules.
+
+<!-- fresh-project: tools -->
+```python
+from mcp_access.registry import SENSITIVE, Args, capability
+from mcp_access.results import Change, Outcome, Preview
+from pydantic import Field
+
+from . import views
+
+
+@capability('list_products', scope='products:read', title='List products')
+def list_products(ctx, args: Args):
+    """All products with their current prices."""
+    return ctx.call(views.products)
+
+
+class NewPrice(Args):
+    product_id: int = Field(ge=1)
+    price: str = Field(pattern=r'^\d{1,6}\.\d{2}$', description='New price, e.g. 19.90')
+
+
+def _preview(ctx, args):
+    now = ctx.call(views.product, pk=args.product_id)
+    return Preview(summary=f'Change the price of {now["name"]} to {args.price}.',
+                   changes=[Change(field='price', before=now['price'], after=args.price)],
+                   state=now)  # if any of this differs when it runs, the approval no longer counts
+
+
+@capability('update_price', scope='products:manage', title='Change a price', risk=SENSITIVE, preview=_preview)
+def update_price(ctx, args: NewPrice):
+    """Change the price of one product."""
+    after = ctx.call(views.product, method='POST', data={'price': args.price}, pk=args.product_id)
+    return Outcome(data=after, resource=f'product:{args.product_id}')
+```
+
+| `risk` | Use it for | What happens |
+|---|---|---|
+| `READ` | Looking things up | Runs. Needs a `…:read` scope |
+| `DRAFT` | Changes nobody outside sees yet | Runs |
+| `WRITE` | Live changes that are easy to undo | Runs. Say how to undo it in `recovery` |
+| `SENSITIVE` | Money, prices, deletions, messages to people, anything without history | A person approves the exact action first; it runs once |
+
+- Must it not happen twice, and does it not need approval? Base the input on `OnceArgs`.
+- Does the result hold text from customers? `untrusted=True`.
+- Inside a `preview`, `ctx.locking` is true when the approved action runs: lock the rows you read (`select_for_update`).
+- A `SENSITIVE` action runs in one database transaction. If it also calls an outside service (a payment provider), that call
+  cannot be rolled back: use a view that is safe to repeat (its own idempotency key).
+
+**5. Coverage.** `manage.py mcp coverage` compares the URL table with the tools. Give everything that stays without a tool a
+reason in `mcp_project.json` (start from this repo's file). A test fails while something is undecided.
+
+**6. Migrate and test**
+
+```bash
+python manage.py migrate
+python manage.py test mcp_access                  # plus the project's own tests: see mcp_access/tests/base.py
+python3 -m venv mcp_server/.venv && mcp_server/.venv/bin/pip install -r mcp_server/requirements.txt
+mcp_server/.venv/bin/python mcp_server/tests/e2e.py --django-python "$(which python)" --manage path/to/manage.py
+```
+
+---
+
+## Deploy
+
+Needs a web address with a certificate for the service (for example `mcp.example.com`), on port 443, reachable from the internet:
+Claude and ChatGPT connect from their own servers.
+
+1. Point the DNS name at the server; get the certificate.
+2. Generate one secret. Put the same `MCP_SERVICE_TOKEN`, `MCP_PUBLIC_URL` and `MCP_ISSUER_URL` into Django's environment and into
+   `mcp.env` (`mcp_server/deploy/mcp.env.example`). Never into the repository.
+3. Compose: `mcp_server/deploy/docker-compose.mcp.yml`. Nginx: `mcp_server/deploy/nginx.conf.template`, **both parts**.
+4. `migrate`, start the container, then set `MCP_ENABLED=1` and restart Django. `manage.py check` refuses a weak secret or `http://`.
+5. Check from outside:
+   ```bash
+   curl -s https://mcp.example.com/.well-known/oauth-protected-resource/mcp        # names both addresses
+   curl -s https://api.example.com/.well-known/oauth-authorization-server | head -c 300
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://mcp.example.com/mcp     # 401
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.example.com/api/mcp/v1/introspect/   # 404
+   ```
+
+Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site depends on it.
+
+## Look after it
+
+| When | What |
+|---|---|
+| Weekly (cron) | `manage.py mcp cleanup` removes expired tokens and activity older than a year (`--days`) |
+| Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
+| Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
+| Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; upgrade; run the tests above |
+| Change the secret | New `MCP_SERVICE_TOKEN` in both places, restart both. Connections survive |
+
+Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's own port.
+
+## Security
+
+| Risk | Answer |
+|---|---|
+| A stranger finds the address | Nothing works without a token, and only staff can get one (OAuth 2.1, PKCE S256) |
+| A stolen token | Lives 15 minutes, is valid only for this address, stored only as a hash, and is checked with Django on every use |
+| The MCP container is broken into | It has no database, no keys to act as someone, and one secret that alone runs nothing. It does see tokens that pass through while it is compromised: switch off, change the secret, disconnect everyone |
+| The AI is tricked by text from a customer | Such results are marked untrusted; permissions, limits and approvals are enforced in Django, not by the AI |
+| The AI changes its mind after approval | The stored action runs, not a new one; once; and not if the data changed |
+| Repeated or lost requests | Each request is valid once; writes are never retried automatically |
+| Uploads | One-time links for a person or a coding client; the server never fetches an address from a chat |
+
+What the assistant reads is sent to the AI provider the person uses. Give `forms:read` and other personal data only to staff who
+may share it there.
+
+**Limits:** SEO and settings have no draft step in the CMS, so SEO changes are live at once (with undo) and settings need approval.
+Sections of CMS pages have no version history. Layouts of designed pages cannot be changed from a chat.

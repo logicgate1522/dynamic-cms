@@ -158,6 +158,7 @@ class Consent(AuthorizationView):
         used = {c.scope for c in registry.capabilities().values()}
         context['choices'] = [{'scope': s, 'text': settings.MCP_SCOPES[s], 'risky': not s.endswith(':read')}
                               for s in kwargs.get('scopes', []) if s in used]
+        context['stay_connected'] = 'offline_access' in kwargs.get('scopes', [])
         context['project'] = settings.MCP_PROJECT
         return context
 

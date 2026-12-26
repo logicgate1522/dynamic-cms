@@ -89,7 +89,7 @@ CORE = [
     "lib/intentProfile.js",
     "lib/keywords.js",
     "lib/seoChecks.js",
-    "middleware.js",
+    "lib/cms-middleware.js",
     "lib/seo.js",
     "lib/siteScan.js",
     "lib/trackingSnippet.js",
@@ -106,6 +106,8 @@ ADAPT = [
     "components/dynamic/DynamicContentPage.jsx",
     "lib/blog.js",
 ]
+# The site's request hook holds its own rules too, so the kit keeps its plain version instead of copying it.
+KEPT = ["proxy.js"]
 BRAND = '''// The site's display name — used in titles, the admin UI and defaults.
 // Set NEXT_PUBLIC_SITE_NAME, or replace the fallback below.
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "My Site";
@@ -122,6 +124,7 @@ def main(frontend):
     if brand_file.exists():
         m = re.search(r'\|\|\s*"([^"]+)"', brand_file.read_text())
         brand = m.group(1) if m else None
+    kept = {rel: (out_root / rel).read_text() for rel in KEPT}
     if out_root.exists():
         shutil.rmtree(out_root)
     leaks = []
@@ -136,6 +139,8 @@ def main(frontend):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text)
     (out_root / "lib/brand.js").write_text(BRAND)
+    for rel, text in kept.items():
+        (out_root / rel).write_text(text)
     # ADAPT hook: the reference site's own blog categories never ship in the kit.
     blog = out_root / "lib/blog.js"
     blog.write_text(re.sub(r"export const ARTICLE_CATEGORIES = \[[^\]]*\];",

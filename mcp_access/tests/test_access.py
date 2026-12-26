@@ -118,6 +118,20 @@ class Pages(McpTestCase):
         self.assertEqual(self.authorize(resource='https://other.example/mcp').status_code, 400)
         self.assertEqual(self.authorize(resource=None).status_code, 400)
 
+    def test_a_client_that_names_no_permission_is_offered_all(self):
+        self.client.force_login(self.staff)
+        page = self.authorize(scope=None)
+        self.assertContains(page, 'value="cms:read" checked')
+        self.assertContains(page, 'value="settings:manage" checked')
+
+    def test_a_program_on_the_staff_members_computer_may_use_any_port(self):
+        self.app.redirect_uris = 'http://localhost/callback http://127.0.0.1/callback'
+        self.app.save()
+        self.client.force_login(self.staff)
+        for uri in ('http://localhost:3118/callback', 'http://127.0.0.1:51234/callback'):
+            self.assertContains(self.authorize(redirect_uri=uri), 'name="allow"')
+        self.assertNotContains(self.authorize(redirect_uri='http://localhost:3118/other'), 'name="allow"', status_code=400)
+
     def test_weak_or_foreign_requests_never_reach_consent(self):
         self.client.force_login(self.staff)
         for bad in ({'code_challenge': None}, {'code_challenge_method': 'plain'}, {'response_type': 'token'}, {'redirect_uri': 'https://evil.example/cb'}, {'client_id': 'nobody'}):
@@ -172,3 +186,18 @@ class Registry(SimpleTestCase):
         for name, c in registry.capabilities().items():
             words = set(json.dumps(c.args.model_json_schema().get('properties', {})).lower().replace('"', ' ').split())
             self.assertFalse(words & {'sql', 'query_string', 'shell', 'command', 'url', 'callback_url', 'headers'}, name)
+
+
+class Coverage(SimpleTestCase):
+    def test_every_part_of_the_application_is_covered_or_left_out_for_a_reason(self):
+        from mcp_access import coverage
+        self.assertEqual(coverage.undecided(), [], 'Add a tool, or a reason in mcp_project.json')
+
+    def test_the_project_file_names_only_real_tools_and_routes(self):
+        from mcp_access import coverage
+        project, table = coverage.project_file(), [r for r, _ in coverage.routes()]
+        for route, tools in project.get('covered_by', {}).items():
+            self.assertIn(route, table)
+            self.assertFalse(set(tools) - set(registry.capabilities()), route)
+        for pattern in project.get('not_exposed', {}):
+            self.assertTrue(any(coverage.matches(r, pattern) for r in table), f'{pattern} matches nothing any more')

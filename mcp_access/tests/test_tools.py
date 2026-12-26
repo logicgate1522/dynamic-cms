@@ -80,6 +80,21 @@ class Content(McpTestCase):
         mine.refresh_from_db()
         self.assertEqual(mine.status, 'draft')
 
+    def test_a_new_section_is_hidden_and_takes_an_image_from_the_library(self):
+        page = ContentPage.objects.create(path='services/a', title='A', status='published')
+        host = {'kind': 'cms_page', 'key': 'services/a'}
+        made = self.ok('add_section', {**host, 'section_type': 'banner', 'content': {'text': 'Hi'}, 'idempotency_key': 'section-1'})['data']
+        self.assertEqual(self.client.get('/api/content/services/a/sections/').json(), [])
+        row = DynamicSection.objects.get(pk=made['id'])
+        self.assertEqual((row.host, row.status), (page, 'draft'))
+        image = UploadedImage.objects.create(category='x', alt_text='A')
+        ask = {**host, 'section_id': row.pk, 'slot': 'image', 'image_id': image.pk}
+        self.refused('invalid_input', 'set_section_image', {**ask, 'slot': 'other'})
+        row.media.get_or_create(slot='image')
+        self.refused('invalid_input', 'set_section_image', {**ask, 'image_id': 99999})
+        self.ok('set_section_image', ask)
+        self.assertEqual(row.media.get(slot='image').image, image)
+
     def test_a_new_entry_is_unpublished_and_created_once(self):
         SiteSettings.objects.create(pk=1, data={'collections': {'articles': {'label': 'Article', 'hostKind': 'blog', 'indexPath': '/blog', 'pathPrefix': 'blog/', 'sections': ['hero', 'text']}}})
         key = self.ok('list_collections')['data'][0]['key']

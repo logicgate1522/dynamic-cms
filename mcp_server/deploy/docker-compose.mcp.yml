@@ -1,0 +1,18 @@
+# Add to the project's compose file, next to the Django service (called "backend" here).
+#   docker compose -f docker-compose.yml -f docker-compose.mcp.yml up -d mcp
+# No database, no volume, no shared network beyond Django: this container holds nothing worth stealing
+# except MCP_SERVICE_TOKEN, and that alone can run nothing.
+services:
+  mcp:
+    build: ./mcp_server
+    restart: unless-stopped
+    env_file: mcp.env
+    environment:
+      DJANGO_INTERNAL_URL: http://backend:8000
+    ports: ["127.0.0.1:8100:8100"]   # only the web server on this machine can reach it
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}

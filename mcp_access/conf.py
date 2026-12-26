@@ -53,8 +53,10 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         MCP_APPROVAL_MINUTES=int(os.environ.get('MCP_APPROVAL_MINUTES', '30')),
     )
     g['OAUTH2_PROVIDER'] = {
-        'SCOPES': g['MCP_SCOPES'],
-        'DEFAULT_SCOPES': ['cms:read'],
+        # offline_access gives no permission; ChatGPT looks for it before it keeps a connection alive.
+        'SCOPES': {**g['MCP_SCOPES'], 'offline_access': 'Stay connected'},
+        # A client that names no permission is offered all of them, and the person unticks on the consent page.
+        'DEFAULT_SCOPES': [*g['MCP_SCOPES'], 'offline_access'],
         'OIDC_ISS_ENDPOINT': issuer,
         'ACCESS_TOKEN_EXPIRE_SECONDS': 15 * 60,
         'REFRESH_TOKEN_EXPIRE_SECONDS': 30 * 24 * 3600,
