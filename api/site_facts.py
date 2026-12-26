@@ -107,6 +107,9 @@ def db_facts():
                 continue
             fields.append({"name": str(f["name"]), "type": str(f.get("type") or "text"), "label": str(f.get("label") or ""),
                            "required": bool(f.get("required")), "options": _option_values(f.get("options"))})
+        # The consent tick is declared beside the fields, and submissions without a required one are refused.
+        if (data.get("consent") or {}).get("required") and not any(f["name"] == "consent" for f in fields):
+            fields.append({"name": "consent", "type": "checkbox", "label": "Consent", "required": True, "options": []})
         forms.append({"name": row.name[len("form-"):], "fields": fields, "pages": []})
 
     pages = {}

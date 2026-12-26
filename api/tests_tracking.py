@@ -99,6 +99,16 @@ class VocabTests(APITestCase):
 
 
 class FactsTests(TrackingBase):
+    def test_a_required_consent_tick_is_part_of_the_form(self):
+        from .site_facts import get_facts
+        def names():
+            return [f["name"] for f in next(f for f in get_facts()["forms"] if f["name"] == "quote")["fields"]]
+        self.assertNotIn("consent", names())
+        row = ComponentData.objects.get(name="form-quote")
+        row.data = {**row.data, "consent": {"required": True, "text": "Please agree."}}
+        row.save()
+        self.assertEqual(names().count("consent"), 1)
+
     def test_home_page_with_a_form_is_never_a_cta_target(self):
         scan = json.loads(json.dumps(SCAN))
         scan["pages"][0]["forms"] = [{"name": "quote"}]
