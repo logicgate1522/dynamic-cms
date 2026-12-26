@@ -53,15 +53,18 @@ def _form_fields(form_name):
 
 def identity(data, fields):
     email = phone = ""
-    for key, value in data.items():
-        ftype = (fields.get(key) or {}).get("type")
+    plain = {}   # fullName, full-name and "Full name" are all full_name
+    for original, value in data.items():
+        ftype = (fields.get(original) or {}).get("type")
+        key = re.sub(r"[^a-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(original)).lower()).strip("_")
+        plain.setdefault(key, value)
         if not email and (ftype == "email" or key in ("email", "email_address")):
             email = norm_email(value)
         if not phone and (ftype == "tel" or key in ("phone", "telephone", "mobile", "phone_number")):
             phone = str(value or "").strip()
-    name = next((str(data[k]).strip() for k in NAME_KEYS if data.get(k)), "")
-    if not name and (data.get("first_name") or data.get("last_name")):
-        name = f"{data.get('first_name', '')} {data.get('last_name', '')}".strip()
+    name = next((str(plain[k]).strip() for k in NAME_KEYS if plain.get(k)), "")
+    if not name:
+        name = " ".join(str(plain[k]).strip() for k in ("first_name", "last_name") if plain.get(k))
     return email, phone, name[:200]
 
 

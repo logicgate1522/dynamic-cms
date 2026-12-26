@@ -130,7 +130,7 @@ try {
                 select: opts[0], radio: opts[0], checkboxes: opts.slice(0, 1), multiselect: opts.slice(0, 1), checkbox: true,
             }[f.type];
             if (f.type === "hidden" || f.type === "file") continue;
-            body[f.name] = value !== undefined ? value : f.name === "name" ? "Edge Contact" : `Edge ${STAMP}`;
+            body[f.name] = value !== undefined ? value : /^(full[-_ ]?)?name$/i.test(f.name) ? "Edge Contact" : `Edge ${STAMP}`;
         }
         if (!body.email) body.email = email;
         return body;

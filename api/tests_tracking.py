@@ -442,6 +442,12 @@ class ContactTests(TrackingBase):
         self.assertEqual(r.status_code, 201, r.data)
         return r
 
+    def test_a_name_is_found_however_the_form_spells_it(self):
+        from .contacts import identity
+        for data in ({"fullName": "Ada Byron"}, {"full-name": "Ada Byron"}, {"Full name": "Ada Byron"}, {"name": "Ada Byron"},
+                     {"firstName": "Ada", "lastName": "Byron"}, {"first_name": "Ada", "last_name": "Byron"}):
+            self.assertEqual(identity({**data, "emailAddress": "ada@example.org"}, {}), ("ada@example.org", "", "Ada Byron"), data)
+
     def test_contact_created_and_updated_by_email(self):
         self.approved_plan()
         self.lead(email="Jo@Acme.test")
