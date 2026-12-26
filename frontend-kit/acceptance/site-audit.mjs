@@ -66,6 +66,7 @@
 ========================================================================= */
 
 import { chromium } from "playwright";
+import { workers } from "./resources.mjs";
 
 const SITE = (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 const API = `${(process.env.API_URL || "http://localhost:8000").replace(/\/+$/, "")}/api`;
@@ -101,8 +102,8 @@ const browser = await chromium.launch(
 );
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
-// Pages are independent reads: AUDIT_WORKERS (default 4) browser contexts take them from one queue.
-const AUDIT_WORKERS = Math.max(1, Number(process.env.AUDIT_WORKERS || 4));
+// Pages are independent reads: AUDIT_WORKERS (default from RESOURCE_PROFILE) browser contexts take them from one queue.
+const AUDIT_WORKERS = workers("browsers", process.env.AUDIT_WORKERS);
 async function pool(items, viewport, fn) {
     const queue = [...items];
     await Promise.all(Array.from({ length: Math.min(AUDIT_WORKERS, items.length) }, async () => {

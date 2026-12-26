@@ -1,0 +1,25 @@
+{
+    "files.watcherExclude": {
+        "**/node_modules/**": true,
+        "**/.next/**": true,
+        "**/venv/**": true,
+        "**/.venv/**": true,
+        "**/.worktrees/**": true,
+        "**/.gates/**": true,
+        "**/__pycache__/**": true,
+        "**/media/**": true,
+        "**/staticfiles/**": true
+    },
+    "search.exclude": {
+        "**/node_modules": true,
+        "**/.next": true,
+        "**/venv": true,
+        "**/.venv": true,
+        "**/.worktrees": true,
+        "**/.gates": true,
+        "**/media": true,
+        "**/staticfiles": true
+    },
+    "python.analysis.exclude": ["**/node_modules", "**/.next", "**/venv", "**/.venv", "**/.worktrees", "**/__pycache__"],
+    "python.analysis.diagnosticMode": "openFilesOnly"
+}

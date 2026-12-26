@@ -93,6 +93,14 @@ instructions the docs already answer.
 - **Python:** always `./venv/bin/python` (on macOS a bare `python` usually
   doesn't exist).
   - Tests: `./venv/bin/python manage.py test api`
+  - Machine load: `RESOURCE_PROFILE` = `local` (default: one test worker, one
+    browser, one heavy run at a time), `workstation` or `ci`. It sets speed,
+    never which checks run. Run the tests of what you changed after each edit
+    and the full suite at milestones; never start two heavy runs at once, and
+    never install from source on a laptop (`pip install --only-binary :all:`).
+    Heavy runs can go to GitHub: `gh workflow run heavy-tests.yml --ref <branch>`.
+  - `api/resource_profiles.py` also gives test runs a fast password hasher.
+    Servers keep Django's strong one (`tests_resources.py` proves it).
   - Migrations: `./venv/bin/python manage.py makemigrations api && ./venv/bin/python manage.py migrate`
   - Staff user: `./venv/bin/python manage.py createsuperuser`
 - **Where things live** (single sources of truth):

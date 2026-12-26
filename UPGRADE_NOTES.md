@@ -1,3 +1,19 @@
+# Upgrade Notes — Resource profiles (light on small laptops)
+
+- **Cause of slow tests:** each test's `setUp` hashed passwords at production
+  strength. Test runs now use a fast hasher; servers are unchanged and a test
+  proves it. The suite needs one worker and seconds, not every core for minutes.
+- **`RESOURCE_PROFILE`** = `local` (default) | `workstation` | `ci` sets test
+  workers (`api/test_runner.py`) and gate browsers / page requests
+  (`frontend-kit/acceptance/resources.mjs`). On `local`, a second test run
+  waits for the first. `--parallel`, `AUDIT_WORKERS`, `INLINE_WORKERS` and
+  `VISUAL_WORKERS` still win. No check was removed.
+- **Existing sites:** copy `api/resource_profiles.py`, `api/test_runner.py`,
+  `api/tests_resources.py`; add the `PASSWORD_HASHERS` / `TEST_RUNNER` lines
+  from `backend/settings.py`; copy `.vscode/settings.json` (keeps
+  dependencies and build output out of the editor's indexing).
+- **Optional remote runs:** `.github/workflows/heavy-tests.yml`, manual start.
+
 # Upgrade Notes — AI assist fits the page: shared blocks, length limits, migration tools
 
 **What's new**

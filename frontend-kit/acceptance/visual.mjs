@@ -28,6 +28,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { workers } from "./resources.mjs";
 
 const SITE = (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 const args = process.argv.slice(2);
@@ -130,7 +131,7 @@ if (ONLY.length) paths = ONLY;
 
 const pages = {};
 const queue = [...paths];
-await Promise.all(Array.from({ length: 8 }, async () => {
+await Promise.all(Array.from({ length: workers("requests", process.env.VISUAL_WORKERS) }, async () => {
     for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
         const res = await fetch(`${SITE}${path}`, { headers: { "user-agent": "cms-visual-check" } }).catch(() => null);
         pages[path] = res && res.ok ? readPage(await res.text()) : { error: res ? `HTTP ${res.status}` : "no response" };

@@ -5,6 +5,7 @@ Combined from both settings files with proper organization.
 """
 
 import os
+import sys
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 import dj_database_url
@@ -199,6 +200,13 @@ else:
         }
 
 # ==================== PASSWORD VALIDATION ====================
+
+# Test runs only: a fast hasher and a worker count that fits the machine (RESOURCE_PROFILE).
+from django.conf.global_settings import PASSWORD_HASHERS as _HASHERS  # noqa: E402
+from api.resource_profiles import password_hashers  # noqa: E402
+
+PASSWORD_HASHERS = password_hashers(sys.argv, _HASHERS)
+TEST_RUNNER = 'api.test_runner.ResourceAwareRunner'
 
 AUTH_PASSWORD_VALIDATORS = [
     {

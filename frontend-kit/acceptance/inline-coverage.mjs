@@ -20,16 +20,17 @@
    CMS data, not from a code file.
 
      SITE_URL=… CMS_USER=… CMS_PASSWORD=… node inline-coverage.mjs
-   Env: INLINE_MIN_TEXT, INLINE_MIN_IMAGES, INLINE_EXEMPT=/a,/b, INLINE_WORKERS (4)
+   Env: INLINE_MIN_TEXT, INLINE_MIN_IMAGES, INLINE_EXEMPT=/a,/b, INLINE_WORKERS (from RESOURCE_PROFILE)
 ========================================================================= */
 
 import { chromium } from "playwright";
+import { workers } from "./resources.mjs";
 
 const SITE = (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 const { CMS_USER, CMS_PASSWORD } = process.env;
 const MIN_TEXT = Number(process.env.INLINE_MIN_TEXT || 85);
 const MIN_IMAGES = Number(process.env.INLINE_MIN_IMAGES || 80);
-const WORKERS = Math.max(1, Number(process.env.INLINE_WORKERS || 4));
+const WORKERS = workers("browsers", process.env.INLINE_WORKERS);
 const EXEMPT = new Set((process.env.INLINE_EXEMPT || "").split(",").map((p) => p.trim().replace(/(.)\/+$/, "$1")).filter(Boolean));
 if (!CMS_USER || !CMS_PASSWORD) {
     console.error("Set CMS_USER and CMS_PASSWORD (a staff account).");
