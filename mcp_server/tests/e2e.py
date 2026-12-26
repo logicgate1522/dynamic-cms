@@ -1,0 +1,222 @@
+"""End to end, over real HTTP: a real Django, a real MCP server, a real sign-in and a real MCP client.
+
+    <mcp python> mcp_server/tests/e2e.py --django-python <venv>/bin/python [--manage path/to/manage.py]
+
+Uses its own throwaway database and port numbers. Takes well under a minute.
+"""
+import argparse
+import asyncio
+import base64
+import hashlib
+import html
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+import httpx
+from fastmcp import Client
+from fastmcp.client.auth import BearerAuth
+
+ROOT = Path(__file__).resolve().parents[2]
+ap = argparse.ArgumentParser()
+ap.add_argument('--django-python', default=str(ROOT / 'venv/bin/python'))
+ap.add_argument('--manage', default=str(ROOT / 'manage.py'))
+opt = ap.parse_args()
+DJ, MC = 'http://localhost:8471', 'http://localhost:8472'
+RESOURCE, CALLBACK = MC + '/mcp', 'http://localhost:9999/callback'
+PASSWORD = secrets.token_urlsafe(16)
+passed, failed = 0, []
+
+
+def check(name, ok, detail=''):
+    global passed
+    if ok:
+        passed += 1
+        print(f'PASS  {name}')
+    else:
+        failed.append(name)
+        print(f'FAIL  {name}  {str(detail)[:600]}')
+
+
+SEED = '''
+from django.contrib.auth import get_user_model
+from oauth2_provider.models import Application
+from django.core.management import call_command
+from django.conf import settings
+if "DatabaseCache" in settings.CACHES["default"]["BACKEND"]: call_command("createcachetable")
+U = get_user_model()
+for name, staff in (("boss", True), ("customer", False)):
+    u = U.objects.create_user(username=name, email=name + "@example.com", password={pw!r}); u.is_staff = staff; u.save()
+try:
+    from accounts.models import StaffProfile
+    StaffProfile.objects.create(user=U.objects.get(username="boss"), role="Owner")
+except ImportError: pass
+Application.objects.create(client_id="e2e", name="E2E client", client_type="public", authorization_grant_type="authorization-code", redirect_uris={cb!r})
+from api.models import ComponentData, PageSEO
+ComponentData.objects.create(name="e2e-hero", data={{"heading": "Old heading", "cta": {{"label": "Buy", "href": "/shop"}}}})
+ComponentData.objects.create(name="e2e-other", data={{"text": "a"}}, draft_data={{"text": "someone else's draft"}}, status="draft")
+PageSEO.objects.create(path="e2e-page", data={{"title": "E2E page"}})
+'''
+
+
+def sign_in(web, user):
+    page = web.get(DJ + '/mcp-admin/login/')
+    csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page.text)[1]
+    return web.post(DJ + '/mcp-admin/login/', data={'username': user, 'password': PASSWORD, 'csrfmiddlewaretoken': csrf, 'next': '/mcp-admin/'}, headers={'Referer': DJ + '/'})
+
+
+def connect(web, scopes, resource=RESOURCE, keep=None):
+    """The authorization-code flow a client runs. Returns the token response."""
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
+    q = {'response_type': 'code', 'client_id': 'e2e', 'redirect_uri': CALLBACK, 'scope': ' '.join(scopes), 'state': 'xyz',
+         'code_challenge': challenge, 'code_challenge_method': 'S256', **({'resource': resource} if resource else {})}
+    page = web.get(DJ + '/oauth/authorize/?' + urlencode(q))
+    if page.status_code != 200:
+        return page
+    form = [(k, html.unescape(v)) for k, v in re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', page.text)]
+    ticked = re.findall(r'name="scope" value="([^"]+)" checked', page.text)
+    form += [('scope', s) for s in ticked if keep is None or s in keep] + [('allow', 'True')]
+    back = web.post(DJ + '/oauth/authorize/', content=urlencode(form), headers={'Content-Type': 'application/x-www-form-urlencoded', 'Referer': DJ + '/'})
+    code = parse_qs(urlsplit(back.headers.get('location', '')).query).get('code')
+    if not code:
+        return back
+    return httpx.post(DJ + '/oauth/token/', data={'grant_type': 'authorization_code', 'code': code[0], 'redirect_uri': CALLBACK, 'client_id': 'e2e', 'code_verifier': verifier, **({'resource': resource} if resource else {})})
+
+
+async def call(token, tool, args=None):
+    async with Client(RESOURCE, auth=BearerAuth(token)) as c:
+        r = await c.call_tool(tool, args or {}, raise_on_error=False)
+        return r.structured_content if r.structured_content is not None else {'status': 'error', 'raw': str(r.content)}
+
+
+async def tools(token):
+    async with Client(RESOURCE, auth=BearerAuth(token)) as c:
+        return {t.name: t for t in await c.list_tools()}
+
+
+async def scenarios():
+    web = httpx.Client(follow_redirects=False)
+    anon = httpx.post(RESOURCE, json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, headers={'Accept': 'application/json, text/event-stream'})
+    check('no token: 401 that points to the sign-in details', anon.status_code == 401 and 'resource_metadata' in anon.headers.get('www-authenticate', ''), anon.headers)
+    prm = httpx.get(MC + '/.well-known/oauth-protected-resource/mcp').json()
+    check('protected-resource metadata names this address and Django', prm['resource'] == RESOURCE and prm['authorization_servers'][0].rstrip('/') == DJ, prm)
+    meta = httpx.get(DJ + '/.well-known/oauth-authorization-server').json()
+    check('server metadata: S256 only, public clients, client documents, no open registration', meta['code_challenge_methods_supported'] == ['S256'] and 'none' in meta['token_endpoint_auth_methods_supported']
+          and meta['client_id_metadata_document_supported'] is True and 'registration_endpoint' not in meta and meta['response_types_supported'] == ['code'], meta)
+    check('the client-management pages of the OAuth library are not mounted', all(httpx.get(DJ + p).status_code == 404 for p in ('/oauth/applications/', '/oauth/applications/register/', '/applications/')))
+    evil = httpx.post(RESOURCE, json={}, headers={'Host': 'evil.example', 'Accept': 'application/json'})
+    check('a foreign Host header is refused', evil.status_code in (400, 403, 421), evil.status_code)
+
+    check('a customer cannot sign in here', sign_in(httpx.Client(), 'customer').status_code == 200)
+    check('staff can sign in', sign_in(web, 'boss').status_code == 302)
+    everything = ['cms:read', 'cms:write', 'cms:publish']
+    check('a request for another address is refused', connect(web, everything, 'https://other.example/mcp').status_code == 400)
+    check('a request without an address is refused', connect(web, everything, None).status_code == 400)
+    grant = connect(web, everything)
+    check('sign-in, consent and code exchange', grant.status_code == 200, grant.text)
+    tok = grant.json()['access_token']
+
+    listed = await tools(tok)
+    check('tools are discovered with schemas and hints', {'get_site_info', 'list_pages', 'get_content', 'update_content_draft', 'publish_content'} <= set(listed)
+          and listed['get_content'].annotations.read_only_hint is True and 'name' in listed['get_content'].input_schema['properties'], list(listed))
+    info = await call(tok, 'get_site_info')
+    check('get_site_info', info['status'] == 'completed' and info['data']['signed_in_as'] == 'boss', info)
+    pages = await call(tok, 'list_pages', {'search': 'e2e'})
+    check('list_pages', any(p['path'] == '/e2e-page' for p in pages['data']['pages']), pages)
+
+    public = DJ + ('/cms/api' if 'config' in Path(opt.manage).read_text() else '/api') + '/home/e2e-hero/'
+    draft = await call(tok, 'update_content_draft', {'name': 'e2e-hero', 'changes': {'heading': 'New heading'}})
+    check('a draft is saved with before and after', draft['status'] == 'completed' and draft['changes'] == [{'field': 'heading', 'before': 'Old heading', 'after': 'New heading'}], draft)
+    check('visitors still see the old text', httpx.get(public).json()['heading'] == 'Old heading')
+    check('untouched nested fields survive', draft['data']['draft']['cta'] == {'label': 'Buy', 'href': '/shop'}, draft)
+    bad = await call(tok, 'update_content_draft', {'name': 'e2e-hero', 'changes': {'headline': 'typo'}})
+    check('a wrong field name is refused, with the right names', bad['error']['code'] == 'invalid_input' and 'heading' in bad['error']['message'], bad)
+    extra = await call(tok, 'get_content', {'name': 'e2e-hero', 'user_id': 1})
+    check('unknown input is refused', extra['error']['code'] == 'invalid_input', extra)
+    stale = await call(tok, 'publish_content', {'name': 'e2e-hero', 'draft_version': '0' * 64})
+    check('publishing a text nobody saw is refused', stale['error']['code'] == 'conflict', stale)
+    pub = await call(tok, 'publish_content', {'name': 'e2e-hero', 'draft_version': draft['data']['draft_version']})
+    check('publish goes live', pub['status'] == 'completed' and httpx.get(public).json()['heading'] == 'New heading', pub)
+    check("someone else's draft was not published", httpx.get(public.replace('e2e-hero', 'e2e-other')).json() == {'text': 'a'})
+    history = await call(tok, 'get_content_history', {'name': 'e2e-hero'})
+    check('the change is in the history', any(h.get('note') == 'publish' for h in history['data']), history)
+
+    few = connect(web, everything, keep=['cms:read']).json()['access_token']
+    names = await tools(few)
+    check('unticked permissions: the tools are not offered', 'get_content' in names and 'update_content_draft' not in names, list(names))
+    denied = await call(few, 'update_content_draft', {'name': 'e2e-hero', 'changes': {'heading': 'x'}})
+    check('… and calling one anyway does nothing', denied['status'] == 'error' and httpx.get(public).json()['heading'] == 'New heading', denied)
+
+    svc = {'Authorization': f'Bearer {SERVICE}'}
+    api = DJ + '/api/mcp/v1/'
+    check('the gateway refuses callers without the service credential', httpx.post(api + 'introspect/', json={'token': tok}).status_code == 401)
+    alone = httpx.post(api + 'tools/get_site_info/', json={'arguments': {}, 'assertion': 'x'}, headers=svc).json()
+    check('the service credential alone can run nothing', alone['error']['code'] == 'authentication_required', alone)
+    one = httpx.post(api + 'delegate/', json={'token': tok, 'tool': 'get_content', 'arguments': {'name': 'e2e-hero'}}, headers=svc).json()['assertion']
+    swap = httpx.post(api + 'tools/get_content/', json={'arguments': {'name': 'e2e-other'}, 'assertion': one}, headers=svc).json()
+    other = httpx.post(api + 'tools/get_content_history/', json={'arguments': {'name': 'e2e-hero'}, 'assertion': one}, headers=svc).json()
+    first = httpx.post(api + 'tools/get_content/', json={'arguments': {'name': 'e2e-hero'}, 'assertion': one}, headers=svc).json()
+    again = httpx.post(api + 'tools/get_content/', json={'arguments': {'name': 'e2e-hero'}, 'assertion': one}, headers=svc).json()
+    check('a delegation fits one tool and one set of arguments, once', (swap['status'], other['status'], first['status'], again['status']) == ('error', 'error', 'completed', 'error'), (swap, other, first, again))
+
+    refreshed = httpx.post(DJ + '/oauth/token/', data={'grant_type': 'refresh_token', 'refresh_token': grant.json()['refresh_token'], 'client_id': 'e2e'})
+    check('the connection renews itself and stays bound to this address', refreshed.status_code == 200 and (await call(refreshed.json()['access_token'], 'get_site_info'))['status'] == 'completed', refreshed.text)
+    tok = refreshed.json()['access_token']
+    csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', web.get(DJ + '/mcp-admin/').text)[1]
+    web.post(DJ + '/mcp-admin/', data={'action': 'disconnect-me', 'csrfmiddlewaretoken': csrf}, headers={'Referer': DJ + '/'})
+    r = httpx.post(RESOURCE, json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, headers={'Accept': 'application/json, text/event-stream', 'Authorization': f'Bearer {tok}'})
+    dead = httpx.post(DJ + '/oauth/token/', data={'grant_type': 'refresh_token', 'refresh_token': refreshed.json()['refresh_token'], 'client_id': 'e2e'})
+    check('disconnecting ends access at once', r.status_code == 401 and dead.status_code == 400, (r.status_code, dead.status_code))
+
+
+def wait(url):
+    for _ in range(120):
+        try:
+            httpx.get(url, timeout=2)
+            return
+        except httpx.HTTPError:
+            time.sleep(.25)
+    raise SystemExit(f'{url} did not start')
+
+
+SERVICE = secrets.token_urlsafe(40)
+with tempfile.TemporaryDirectory() as tmp:
+    manage = Path(opt.manage).resolve()
+    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
+           'MCP_SERVICE_TOKEN': SERVICE, 'DJANGO_INTERNAL_URL': DJ, 'MCP_PORT': '8472', 'PYTHONPATH': tmp, 'STRIPE_SECRET_KEY': '', 'RESEND_API_KEY': ''}
+    module = re.search(r"DJANGO_SETTINGS_MODULE['\"], ['\"]([\w.]+)", manage.read_text())[1]
+    # The project's own settings, on a database of its own: the developer's data is never touched.
+    (Path(tmp) / 'e2e_settings.py').write_text(f"from {module} import *\nDATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', 'NAME': {str(Path(tmp) / 'e2e.sqlite3')!r}, 'OPTIONS': {{'timeout': 20}}}}}}\n")
+    dj = [opt.django_python, str(manage)]
+    env['DJANGO_SETTINGS_MODULE'] = 'e2e_settings'
+    run = dict(cwd=manage.parent, env=env)
+    subprocess.run([*dj, 'migrate', '-v0'], check=True, **run)
+    subprocess.run([*dj, 'shell', '-c', SEED.format(pw=PASSWORD, cb=CALLBACK)], check=True, stdout=subprocess.DEVNULL, **run)
+    logs = open(Path(tmp) / 'log', 'w+')
+    procs = [subprocess.Popen([*dj, 'runserver', '8471', '--noreload'], stdout=logs, stderr=logs, **run),
+             subprocess.Popen([sys.executable, str(ROOT / 'mcp_server/server.py')], stdout=logs, stderr=logs, env={k: v for k, v in env.items() if k != 'PYTHONPATH'})]
+    try:
+        wait(DJ + '/mcp-admin/login/'); wait(MC + '/healthz')
+        check('the MCP service reaches Django', httpx.get(MC + '/readyz').status_code == 200)
+        asyncio.run(scenarios())
+    except Exception as exc:
+        import traceback; traceback.print_exc()
+        failed.append(f'stopped early: {exc}')
+    finally:
+        for p in procs:
+            p.terminate(); p.wait(10)
+        logs.seek(0); text = logs.read()
+        leaked = [w for w in (SERVICE, PASSWORD) if w in text]
+        check('no secret appears in the logs', not leaked)
+        if failed:
+            print('\n--- server log (end) ---\n' + text[-5000:])
+print(f'\n{passed} passed, {len(failed)} failed')
+sys.exit(1 if failed else 0)

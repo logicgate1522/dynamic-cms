@@ -476,3 +476,10 @@ SITEMAP_SOURCES = [
 ]
 
 
+
+
+# ==================== AI ACCESS (MCP) ====================
+# Off until MCP_ENABLED=1. See MCP_GUIDE.md. A project adds its own tools with capability_modules=[...].
+from mcp_access.conf import configure as configure_mcp  # noqa: E402
+
+configure_mcp(globals(), project=os.getenv('MCP_PROJECT', 'My website'))

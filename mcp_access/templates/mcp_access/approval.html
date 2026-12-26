@@ -1,0 +1,10 @@
+{% extends "mcp_access/base.html" %}{% block title %}Approve an action{% endblock %}{% block content %}<div class="card"><h1>{{ title_text }}</h1>
+<p>{{ row.summary }}</p>{% for w in row.warnings %}<p class="warn">{{ w }}</p>{% endfor %}
+{% if row.changes %}<div class="scroll"><table><thead><tr><th>What</th><th>Now</th><th>After</th></tr></thead><tbody>
+{% for c in row.changes %}<tr><td>{{ c.field }}</td><td>{{ c.before|default_if_none:"–" }}</td><td><strong>{{ c.after|default_if_none:"–" }}</strong></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<p class="soft">Asked by {{ row.user }} through {{ row.client_name|default:"an AI assistant" }}, {{ row.created_at }}.</p>
+{% if state == "pending" and decide %}<form method="post">{% csrf_token %}<div class="row"><button class="go" name="decision" value="approve">Approve</button><button class="stop" name="decision" value="reject">Reject</button></div></form>
+<p class="soft">Expires {{ row.expires_at }}. Approving allows exactly this, once.</p>
+{% elif state == "approved" %}<p><strong>Approved.</strong> Go back to your assistant and tell it to continue.</p>
+{% elif state == "pending" %}<p>Someone with the right role has to approve this.</p>
+{% else %}<p><strong>{{ state|capfirst }}.</strong></p>{% endif %}</div><p><a href="{% url 'mcp-approvals' %}">All requests</a></p>{% endblock %}

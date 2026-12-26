@@ -1,0 +1,23 @@
+from django.conf import settings
+from django.core.checks import Error, Warning, register
+
+
+@register()
+def mcp_configuration(app_configs, **kwargs):
+    from . import registry
+    out = []
+    try:
+        registry.capabilities()
+    except registry.RegistryError as exc:
+        out.append(Error(str(exc), id='mcp.E001'))
+    if not settings.MCP_ENABLED:
+        return out
+    if len(settings.MCP_SERVICE_TOKEN) < 32:
+        out.append(Error('MCP_SERVICE_TOKEN must be a random value of at least 32 characters.', id='mcp.E002'))
+    if not settings.DEBUG:
+        for name in ('MCP_ISSUER_URL', 'MCP_PUBLIC_URL'):
+            if not getattr(settings, name).startswith('https://'):
+                out.append(Error(f'{name} must be an https:// address in production.', id='mcp.E003'))
+    if settings.OAUTH2_PROVIDER.get('DCR_ENABLED'):
+        out.append(Warning('Open client registration is on (MCP_OPEN_REGISTRATION=1).', id='mcp.W001'))
+    return out

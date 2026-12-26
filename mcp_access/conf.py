@@ -1,0 +1,90 @@
+"""MCP configuration. A project's settings.py calls `configure(globals(), ...)` once; everything else reads here."""
+import os
+from urllib.parse import urlsplit
+
+from django.conf import settings
+
+FRAMEWORK_VERSION = '1.0.0'
+
+# Scopes every dynamic-cms project has. A project adds its own with configure(extra_scopes=...).
+SCOPES = {
+    'cms:read': 'Read pages, content, drafts and revision history',
+    'cms:write': 'Prepare content changes as drafts (visitors do not see them)',
+    'cms:publish': 'Publish drafts and restore earlier versions on the live website',
+    'seo:read': 'Read SEO settings and run audits',
+    'seo:write': 'Change SEO titles, descriptions and redirects on the live website',
+    'media:read': 'See uploaded images and where they are used',
+    'media:manage': 'Upload images and edit their details',
+    'forms:read': 'Read form submissions, which include personal details',
+    'forms:manage': 'Mark form submissions as read or spam',
+    'tracking:read': 'Read the tracking plan and its health',
+    'settings:read': 'Read site settings and launch readiness',
+    'settings:manage': 'Change the business name, contact details and other site settings',
+}
+
+# Hosts whose published client document (CIMD) may ask staff for access.
+DEFAULT_CLIENT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'openai.com']
+UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabilities.content',
+                          'mcp_access.capabilities.approvals']
+
+
+def _list(name, default):
+    raw = os.environ.get(name, '')
+    return [x.strip() for x in raw.split(',') if x.strip()] or list(default)
+
+
+def configure(g, *, project, capability_modules=(), extra_scopes=None, approver='', login_check=''):
+    """Add the MCP settings to a settings module's globals. MCP stays off until MCP_ENABLED=1."""
+    g['INSTALLED_APPS'] = [*g['INSTALLED_APPS'], 'oauth2_provider', 'mcp_access']
+    issuer = os.environ.get('MCP_ISSUER_URL', 'http://localhost:8000').rstrip('/')
+    g.update(
+        MCP_ENABLED=os.environ.get('MCP_ENABLED', '0') == '1',
+        MCP_PROJECT=project,
+        MCP_ISSUER_URL=issuer,
+        MCP_PUBLIC_URL=os.environ.get('MCP_PUBLIC_URL', 'http://localhost:8100/mcp').rstrip('/'),
+        MCP_SERVICE_TOKEN=os.environ.get('MCP_SERVICE_TOKEN', ''),
+        MCP_CAPABILITY_MODULES=[*UNIVERSAL_CAPABILITIES, *capability_modules],
+        MCP_SCOPES={**SCOPES, **(extra_scopes or {})},
+        MCP_APPROVER=approver,
+        MCP_LOGIN_CHECK=login_check,
+        MCP_CALLS_PER_MINUTE=int(os.environ.get('MCP_CALLS_PER_MINUTE', '120')),
+        MCP_WRITES_PER_MINUTE=int(os.environ.get('MCP_WRITES_PER_MINUTE', '30')),
+        MCP_APPROVAL_MINUTES=int(os.environ.get('MCP_APPROVAL_MINUTES', '30')),
+    )
+    g['OAUTH2_PROVIDER'] = {
+        'SCOPES': g['MCP_SCOPES'],
+        'DEFAULT_SCOPES': ['cms:read'],
+        'OIDC_ISS_ENDPOINT': issuer,
+        'ACCESS_TOKEN_EXPIRE_SECONDS': 15 * 60,
+        'REFRESH_TOKEN_EXPIRE_SECONDS': 30 * 24 * 3600,
+        'ROTATE_REFRESH_TOKEN': True,
+        'REFRESH_TOKEN_REUSE_PROTECTION': True,
+        # A client whose refresh reply got lost may repeat it for a moment instead of losing the connection.
+        'REFRESH_TOKEN_GRACE_PERIOD_SECONDS': 30,
+        'PKCE_REQUIRED': True,
+        'REQUEST_APPROVAL_PROMPT': 'force',
+        'OAUTH2_RESPONSE_TYPES_SUPPORTED': ['code'],
+        'OAUTH2_GRANT_TYPES_SUPPORTED': ['authorization_code', 'refresh_token'],
+        'OAUTH2_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED': ['none', 'client_secret_post', 'client_secret_basic'],
+        # Clients on the staff member's own computer (Claude Code, MCP Inspector) return to a loopback address.
+        'ALLOW_LOCALHOST_LOOPBACK': True,
+        'CIMD_ENABLED': True,
+        'CIMD_REGISTRATION_PERMISSION_CLASSES': ('oauth2_provider.cimd.HostAllowlistCIMDPermission',),
+        'CIMD_ALLOWED_HOSTS': _list('MCP_CLIENT_HOSTS', DEFAULT_CLIENT_HOSTS),
+        # Open registration lets anyone create client rows. Off unless a client supports nothing else.
+        'DCR_ENABLED': os.environ.get('MCP_OPEN_REGISTRATION', '0') == '1',
+        'DCR_REGISTRATION_PERMISSION_CLASSES': ('oauth2_provider.dcr.AllowAllDCRPermission',),
+        **{f'COMPLIANT_BCP_RFC9700_{x}': True for x in (
+            'IMPLICIT_GRANT', 'PASSWORD_GRANT', 'PKCE_METHOD', 'ACCESS_TOKEN_TRANSPORT', 'AUTHZ_RESPONSE_ISS',
+            'TOKEN_STORAGE', 'REFRESH_TOKEN', 'REDIRECT_URI_MATCHING', 'PKCE_REQUIRED')},
+    }
+
+
+def same_url(a, b):
+    a, b = urlsplit(str(a)), urlsplit(str(b))
+    return ((a.scheme.lower(), a.netloc.lower(), a.path.rstrip('/'), a.query)
+            == (b.scheme.lower(), b.netloc.lower(), b.path.rstrip('/'), b.query))
+
+
+def is_our_resource(value):
+    return same_url(value, settings.MCP_PUBLIC_URL)

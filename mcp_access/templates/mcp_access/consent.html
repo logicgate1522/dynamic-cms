@@ -1,0 +1,10 @@
+{% extends "mcp_access/base.html" %}{% block title %}Connect an AI assistant{% endblock %}{% block content %}<div class="card">
+{% if error %}<h1>This connection cannot be made</h1><p class="bad">{{ error.error }}</p><p>{{ error.description }}</p>
+{% else %}<h1>Connect {{ application.name|default:"this app" }} to {{ project }}?</h1>
+<p>It will act as <strong>{{ request.user.get_username }}</strong>, and can never do more than your own account can. After you approve you return to <strong>{{ form.redirect_uri.value }}</strong>. If you did not start this, cancel.</p>
+{{ form.errors }}<form method="post">{% csrf_token %}
+{% for field in form %}{% if field.is_hidden and field.name != "scope" %}{{ field }}{% endif %}{% endfor %}
+<fieldset style="border:0;padding:0;margin:0"><legend><strong>Permissions</strong></legend>
+{% for c in choices %}<label><input type="checkbox" name="scope" value="{{ c.scope }}" checked> {{ c.text }}{% if c.risky %} <span class="soft">(can make changes)</span>{% endif %}</label>{% endfor %}</fieldset>
+<p class="soft">Sensitive actions still ask for your approval each time. You can disconnect whenever you like.</p>
+<div class="row"><button class="go" name="allow" value="True">Connect</button><button>Cancel</button></div></form>{% endif %}</div>{% endblock %}

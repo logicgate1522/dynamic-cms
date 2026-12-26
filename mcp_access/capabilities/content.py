@@ -1,0 +1,303 @@
+"""Editable content: read, draft, publish, restore. Every edit is a draft; `mode=draft` is fixed here, never an input."""
+from typing import Any, Literal
+
+from pydantic import Field
+
+from api.collection_views import CollectionEntriesView, CollectionEntryDetailView
+from api.draft_views import DraftDiscardView, DraftListView, DraftPublishView
+from api.models import ComponentData, DynamicSection
+from api.section_views import (BlogSectionDetailView, BlogSectionListView, BlogSectionReorderView, SectionDetailView,
+                               SectionListView, SectionReorderView, SectionSchemaView)
+from api.utils import deep_merge
+from api.views import ComponentDataView, ComponentHistoryView, ComponentRevertView, ComponentSchemaListView
+from django.db import transaction
+
+from ..registry import DRAFT, WRITE, Args, OnceArgs, capability
+from ..results import Change, Outcome, ToolError
+from ..tokens import digest
+
+NAME = Field(min_length=1, max_length=255, pattern=r'^[-\w]+$', description='Block name from list_content')
+SECTION_VIEWS = {'cms_page': (SectionListView, SectionDetailView, SectionReorderView), 'article': (BlogSectionListView, BlogSectionDetailView, BlogSectionReorderView)}
+
+
+def changes_between(before, after, path=''):
+    """Field-by-field differences. A list is one field, as it is in the CMS."""
+    if isinstance(before, dict) and isinstance(after, dict):
+        out = []
+        for key in [*before, *(k for k in after if k not in before)]:
+            out += changes_between(before.get(key), after.get(key), f'{path}.{key}' if path else str(key))
+        return out
+    return [] if before == after else [Change(field=path, before=before, after=after)]
+
+
+class Search(Args):
+    search: str = Field('', max_length=120, description='Words to look for in names and text')
+
+
+@capability('list_content', scope='cms:read', title='List editable content')
+def list_content(ctx, args: Search):
+    """The editable blocks of the designed pages (hero, footer, …). Search by name or by words visible on the website.
+    A block appears here once it has been edited at least once; until then the site shows the text built into its design."""
+    needle, out = args.search.lower(), []
+    for c in ComponentData.objects.order_by('name'):
+        live = c.draft_data or c.data
+        if needle and needle not in c.name.lower() and needle not in str(live).lower():
+            continue
+        out.append({'name': c.name, 'has_draft': bool(c.draft_data), 'fields': sorted(live)[:40], 'updated_at': c.updated_at})
+    return {'count': len(out), 'blocks': out[:200], 'more': max(0, len(out) - 200)}
+
+
+class Block(Args):
+    name: str = NAME
+
+
+@capability('get_content', scope='cms:read', title='Read a content block')
+def get_content(ctx, args: Block):
+    """One block: what visitors see now, the draft if there is one, and the draft_version that publish_content needs."""
+    row = ComponentData.objects.filter(name=args.name).first()
+    if row is None:
+        raise ToolError('not_found', f'No saved block is called "{args.name}". Use list_content. A block that was never edited has no saved content yet.')
+    return {'name': row.name, 'published': row.data, 'draft': row.draft_data or None, 'schema_key': row.schema_key,
+            'draft_version': digest(row.draft_data) if row.draft_data else None}
+
+
+@capability('get_content_schemas', scope='cms:read', title='Field rules for content')
+def get_content_schemas(ctx, args: Args):
+    """The field rules known for content blocks (names, types, required fields)."""
+    return ctx.call(ComponentSchemaListView)
+
+
+class DraftBlock(Block):
+    changes: dict[str, Any] = Field(min_length=1, description=(
+        'Only the fields to change, in the shape get_content returned. Nested objects are merged. A LIST replaces the whole list, so send it complete.'))
+    allow_new_fields: bool = Field(False, description='Only when the user really wants a field the block does not have yet')
+
+
+@capability('update_content_draft', scope='cms:write', title='Change content (draft)', risk=DRAFT)
+def update_content_draft(ctx, args: DraftBlock):
+    """Save changes to a content block as a DRAFT. Visitors see nothing until publish_content. Read the block first."""
+    row = ComponentData.objects.filter(name=args.name).first()
+    if row is None:
+        raise ToolError('not_found', f'No saved block is called "{args.name}". Edit it once on the website first, so its fields are known.')
+    if 'schema_key' in args.changes:
+        raise ToolError('invalid_input', 'schema_key cannot be changed here.')
+    current = row.draft_data or row.data
+    unknown = sorted(set(args.changes) - set(current))
+    if unknown and not args.allow_new_fields:
+        raise ToolError('invalid_input', f'This block has no field called {", ".join(unknown)}. Its fields: {", ".join(sorted(current))}.')
+    draft = ctx.call(ComponentDataView, method='PATCH', query={'mode': 'draft'}, data=args.changes, name=args.name)
+    return Outcome(data={'name': args.name, 'draft': draft, 'draft_version': digest(draft)}, resource=f'content:{args.name}',
+                   changes=changes_between(row.data, draft), recovery='discard_drafts removes this draft.')
+
+
+@capability('list_drafts', scope='cms:read', title='List unpublished changes')
+def list_drafts(ctx, args: Args):
+    """Everything waiting to be published, with the exact differences from what visitors see."""
+    out = ctx.call(DraftListView)
+    out['differences'] = {c.name: [x.model_dump() for x in changes_between(c.data, c.draft_data)]
+                          for c in ComponentData.objects.filter(status='draft').exclude(draft_data={})[:50]}
+    return out
+
+
+class PublishBlock(Block):
+    draft_version: str = Field(min_length=64, max_length=64, description='From update_content_draft or get_content: proves which text is being published')
+
+
+@capability('publish_content', scope='cms:publish', title='Publish content', risk=WRITE)
+def publish_content(ctx, args: PublishBlock):
+    """Put one block's draft on the live website. Show the user the changes first. Refused if the draft changed meanwhile."""
+    with transaction.atomic():
+        row = ComponentData.objects.select_for_update().filter(name=args.name).first()
+        if row is None or not row.draft_data:
+            raise ToolError('conflict', 'This block has no draft to publish.')
+        if digest(row.draft_data) != args.draft_version:
+            raise ToolError('conflict', 'The draft was changed by someone since you read it. Read it again and show the user the current text.')
+        before = row.data
+        previous = next((v for v in row.revisions.all()[:50] if v.data == before), None)
+        ctx.call(DraftPublishView, method='POST', data={'components': [args.name], 'hosts': []})
+        row.refresh_from_db()
+        if row.draft_data or digest(row.data) != args.draft_version:
+            raise ToolError('internal_error', 'The change could not be confirmed as published.')
+    return Outcome(data={'name': args.name, 'published': row.data}, resource=f'content:{args.name}', changes=changes_between(before, row.data),
+                   recovery=(f'restore_content_revision with revision_id {previous.pk} brings the earlier version back.' if previous else 'Edit the block again to go back.'),
+                   warnings=['Pages refresh within about a minute.'])
+
+
+class Discard(Args):
+    names: list[str] = Field(min_length=1, max_length=50, description='The blocks whose drafts to throw away')
+
+
+@capability('discard_drafts', scope='cms:write', title='Discard drafts', risk=WRITE)
+def discard_drafts(ctx, args: Discard):
+    """Throw away the drafts of the named blocks. The live website does not change. The text stays in the block's history."""
+    done = ctx.call(DraftDiscardView, method='POST', data={'components': args.names, 'hosts': []})
+    return Outcome(data=done, resource='content:' + ','.join(done['components'])[:150])
+
+
+@capability('get_content_history', scope='cms:read', title='History of a content block')
+def get_content_history(ctx, args: Block):
+    """Earlier versions of a block, newest first, with who saved each one."""
+    return ctx.call(ComponentHistoryView, name=args.name)
+
+
+class Restore(Block):
+    revision_id: int = Field(ge=1, description='id from get_content_history')
+
+
+@capability('restore_content_revision', scope='cms:publish', title='Restore an earlier version', risk=WRITE)
+def restore_content_revision(ctx, args: Restore):
+    """Put an earlier version of a block back on the LIVE website at once. The current version stays in the history."""
+    row = ComponentData.objects.filter(name=args.name).first()
+    before = row.data if row else {}
+    after = ctx.call(ComponentRevertView, method='POST', name=args.name, revision_id=args.revision_id)
+    return Outcome(data={'name': args.name, 'published': after}, resource=f'content:{args.name}', changes=changes_between(before, after),
+                   recovery='Every version stays in get_content_history and can be restored the same way.')
+
+
+# ---------------------------------------------------------------- CMS pages and articles made of sections
+
+class Host(Args):
+    kind: Literal['cms_page', 'article']
+    key: str = Field(min_length=1, max_length=255, description='sections_key from list_pages')
+
+
+@capability('get_page_sections', scope='cms:read', title='Read a page\'s sections')
+def get_page_sections(ctx, args: Host):
+    """The sections of a CMS page or article, in order, including drafts and hidden ones."""
+    sections = ctx.call(SECTION_VIEWS[args.kind][0], key=args.key)
+    if not sections:
+        raise ToolError('not_found', 'No sections found. Use sections_key and kind from list_pages; designed pages use list_content instead.')
+    return {'sections': sections, 'draft_version': _drafts_version(_page_drafts(ctx, args))}
+
+
+@capability('get_section_types', scope='cms:read', title='Section types')
+def get_section_types(ctx, args: Args):
+    """Which section types exist and which fields each one has."""
+    return ctx.call(SectionSchemaView)
+
+
+class DraftSection(Host):
+    section_id: int = Field(ge=1)
+    changes: dict[str, Any] = Field(min_length=1, description='Only the fields to change. Nested objects are merged; a list replaces the whole list.')
+
+
+def _sections(ctx, args):
+    """The page's own sections, found through the page, so an id from another page is refused."""
+    ids = [s['id'] for s in ctx.call(SECTION_VIEWS[args.kind][0], key=args.key)]
+    return {s.pk: s for s in DynamicSection.objects.filter(pk__in=ids).order_by('order')}
+
+
+def _section(ctx, args):
+    row = _sections(ctx, args).get(args.section_id)
+    if row is None:
+        raise ToolError('not_found', 'There is no such section on this page.')
+    return row
+
+
+def _page_drafts(ctx, args):
+    return [s for s in _sections(ctx, args).values() if s.draft_content is not None]
+
+
+def _drafts_version(drafts):
+    return digest({str(s.pk): s.draft_content for s in drafts}) if drafts else None
+
+
+@capability('update_section_draft', scope='cms:write', title='Change a section (draft)', risk=DRAFT)
+def update_section_draft(ctx, args: DraftSection):
+    """Save changes to one section as a DRAFT. Visitors see nothing until publish_page_drafts."""
+    row = _section(ctx, args)
+    base = row.draft_content if row.draft_content is not None else row.content
+    unknown = sorted(set(args.changes) - set(base or {}))
+    if unknown:
+        raise ToolError('invalid_input', f'This section has no field called {", ".join(unknown)}. Its fields: {", ".join(sorted(base or {}))}.')
+    # The view replaces a section's content as a whole, so send the merged result.
+    merged = deep_merge(base or {}, args.changes)
+    ctx.call(SECTION_VIEWS[args.kind][1], method='PATCH', query={'mode': 'draft'}, data={'content': merged}, key=args.key, pk=args.section_id)
+    return Outcome(data={'section_id': args.section_id, 'draft': merged, 'draft_version': _drafts_version(_page_drafts(ctx, args))}, resource=f'{args.kind}:{args.key}#{args.section_id}', changes=changes_between(row.content, merged))
+
+
+class PublishPage(Host):
+    draft_version: str = Field(min_length=64, max_length=64, description='From get_page_sections or the last update_section_draft')
+
+
+@capability('publish_page_drafts', scope='cms:publish', title='Publish a page\'s drafts', risk=WRITE)
+def publish_page_drafts(ctx, args: PublishPage):
+    """Put every drafted section of ONE page or article on the live website. Show the user the changes first.
+    Refused if a draft changed meanwhile."""
+    with transaction.atomic():
+        drafts = _page_drafts(ctx, args)
+        list(DynamicSection.objects.select_for_update().filter(pk__in=[s.pk for s in drafts]))
+        drafts = _page_drafts(ctx, args)
+        if not drafts:
+            raise ToolError('conflict', 'This page has no drafts to publish.')
+        if _drafts_version(drafts) != args.draft_version:
+            raise ToolError('conflict', 'A draft changed since you read it. Read the page again and show the user the current text.')
+        changes = [c for s in drafts for c in changes_between(s.content, s.draft_content, f'section {s.pk}')]
+        done = ctx.call(DraftPublishView, method='POST', data={'components': [], 'hosts': [{'kind': 'blog' if args.kind == 'article' else 'content', 'key': args.key}]})
+    return Outcome(data=done, resource=f'{args.kind}:{args.key}', changes=changes,
+                   warnings=['Sections have no version history: the previous text is only in the changes listed here.', 'Pages refresh within about a minute.'])
+
+
+class SectionVisible(Host):
+    section_id: int = Field(ge=1)
+    visible: bool
+
+
+@capability('set_section_visibility', scope='cms:publish', title='Show or hide a section', risk=WRITE)
+def set_section_visibility(ctx, args: SectionVisible):
+    """Show or hide one section on the LIVE website at once. Its content is kept."""
+    before = _section(ctx, args).status
+    after = ctx.call(SECTION_VIEWS[args.kind][1], method='PATCH', data={'status': 'published' if args.visible else 'draft'}, key=args.key, pk=args.section_id)
+    return Outcome(data=after, resource=f'{args.kind}:{args.key}#{args.section_id}', changes=[Change(field='status', before=before, after=after['status'])],
+                   recovery='Call it again with the opposite value.')
+
+
+class Order(Host):
+    section_ids: list[int] = Field(min_length=1, max_length=200, description='Every section id of the page, in the new order')
+
+
+@capability('reorder_sections', scope='cms:publish', title='Reorder a page\'s sections', risk=WRITE)
+def reorder_sections(ctx, args: Order):
+    """Change the order of a page's sections on the LIVE website at once."""
+    before = list(_sections(ctx, args))
+    after = ctx.call(SECTION_VIEWS[args.kind][2], method='POST', data={'order': args.section_ids}, key=args.key)
+    return Outcome(data={'order': [s['id'] for s in after]}, resource=f'{args.kind}:{args.key}', changes=[Change(field='order', before=before, after=args.section_ids)])
+
+
+# ---------------------------------------------------------------- collections
+
+SLUG = r'^[a-z0-9]+(?:-[a-z0-9]+)*$'
+
+
+class Collection(Args):
+    collection: str = Field(pattern=r'^[-\w]+$', description='key from list_collections')
+
+
+@capability('list_entries', scope='cms:read', title='List entries of a collection')
+def list_entries(ctx, args: Collection):
+    """The entries of one collection, newest first, including unpublished ones."""
+    return ctx.call(CollectionEntriesView, key=args.collection)
+
+
+class NewEntry(OnceArgs, Collection):
+    title: str = Field(min_length=3, max_length=200)
+    slug: str = Field('', max_length=200, pattern=r'^$|' + SLUG)
+
+
+@capability('create_entry', scope='cms:write', title='Create an entry (unpublished)', risk=WRITE)
+def create_entry(ctx, args: NewEntry):
+    """Create a new, UNPUBLISHED entry (article, service, …) from the collection's template. Fill it with update_section_draft."""
+    made = ctx.call(CollectionEntriesView, method='POST', data={'title': args.title, **({'slug': args.slug} if args.slug else {})}, key=args.collection)
+    return Outcome(data=made, resource=f'{args.collection}:{args.title}'[:200])
+
+
+class EntryStatus(Collection):
+    slug: str = Field(max_length=200, pattern=SLUG)
+    published: bool
+
+
+@capability('set_entry_published', scope='cms:publish', title='Publish or unpublish an entry', risk=WRITE)
+def set_entry_published(ctx, args: EntryStatus):
+    """Put an entry on the live website or take it off. Refused while required images are missing."""
+    after = ctx.call(CollectionEntryDetailView, method='PATCH', data={'status': 'published' if args.published else 'draft'}, key=args.collection, slug=args.slug)
+    return Outcome(data=after, resource=f'{args.collection}:{args.slug}', recovery='Call it again with the opposite value.')

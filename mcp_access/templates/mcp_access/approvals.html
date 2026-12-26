@@ -1,0 +1,3 @@
+{% extends "mcp_access/base.html" %}{% block title %}Approvals{% endblock %}{% block content %}<h1>Requests from AI assistants</h1><div class="card scroll">
+{% if rows %}<table><thead><tr><th>Request</th><th>Asked by</th><th>Status</th></tr></thead><tbody>{% for r in rows %}<tr><td><a href="{% url 'mcp-approval' r.pk %}">{{ r.summary }}</a></td><td>{{ r.user }}</td><td>{{ r.state|capfirst }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>No requests yet. Sensitive actions an assistant prepares will appear here.</p>{% endif %}</div><p><a href="{% url 'mcp-connections' %}">Connections</a></p>{% endblock %}

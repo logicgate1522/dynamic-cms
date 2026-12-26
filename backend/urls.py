@@ -24,6 +24,8 @@ urlpatterns = [
 
     # Mount all API routes under /api/ — the entire backend, including
     # admin login (api/auth/login/), lives in the one portable `api` app.
+    # AI access: OAuth, the tool gateway and its staff pages. Before api/, which it shares a prefix with.
+    path('', include('mcp_access.urls')),
     path('api/', include('api.urls')),
 ]
 

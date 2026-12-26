@@ -1,0 +1,5 @@
+{% extends "mcp_access/base.html" %}{% block title %}Staff sign in{% endblock %}{% block content %}<div class="card"><h1>Staff sign in</h1>
+<form method="post">{% csrf_token %}{% for e in form.non_field_errors %}<p class="bad" role="alert">{{ e }}</p>{% endfor %}
+<label>{{ form.username.label }}<input type="text" name="username" autocomplete="username" autofocus required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<input type="hidden" name="next" value="{{ next }}"><div class="row"><button class="go">Sign in</button></div></form></div>{% endblock %}
