@@ -30,8 +30,30 @@ def _identity(view):
     return getattr(view, 'view_class', None) or getattr(view, 'cls', None) or inspect.unwrap(view)
 
 
+def changes_data(callback):
+    """Whether a route accepts POST, PUT, PATCH or DELETE. Unknown counts as yes, so it gets a decision."""
+    writes = {'post', 'put', 'patch', 'delete'}
+    actions = getattr(callback, 'actions', None)
+    if actions:
+        return bool(writes & set(actions))
+    cls = getattr(callback, 'view_class', None) or getattr(callback, 'cls', None)
+    if cls:
+        return any(hasattr(cls, m) for m in writes)
+    stack, seen = [callback], set()
+    while stack:  # through the decorators, down to @require_GET or @require_http_methods([...])
+        fn = stack.pop()
+        if not inspect.isfunction(fn) or fn in seen:
+            continue
+        seen.add(fn)
+        cells = dict(zip(fn.__code__.co_freevars, (c.cell_contents for c in fn.__closure__ or ())))
+        if 'request_method_list' in cells:
+            return bool(writes & {m.lower() for m in cells['request_method_list']})
+        stack += [getattr(fn, '__wrapped__', None), *cells.values()]
+    return True
+
+
 def routes():
-    """[(route, view)] for every URL except the ones this app adds."""
+    """[(route, view, accepts changes)] for every URL except the ones this app adds."""
     out, own = [], (*OWN, *(u.lstrip('/') for u in (settings.MEDIA_URL, settings.STATIC_URL) if u and u.lstrip('/')))
 
     def walk(patterns, prefix):
@@ -40,7 +62,7 @@ def routes():
             if hasattr(p, 'url_patterns'):
                 walk(p.url_patterns, route)
             elif not route.startswith(own) and '<drf_format_suffix' not in route and '(?P<format>' not in route:
-                out.append((route.rstrip('$'), _identity(p.callback)))
+                out.append((route.rstrip('$'), _identity(p.callback), changes_data(p.callback)))
     walk(get_resolver().url_patterns, '')
     return out
 
@@ -78,21 +100,28 @@ def _calls(fn, views, seen):
 
 
 def matrix():
-    """[{route, tools, reason}] in URL order. No tools and no reason means: undecided."""
+    """[{route, tools, reason, partly}] in URL order.
+
+    Undecided: a route with no tool and no reason, or one that accepts changes while its tools only read and
+    mcp_project.json does not say under "partly" what stays with staff.
+    """
     table, project = routes(), project_file()
-    views, by_view = {v for _, v in table}, {}
+    views, by_view = {v for _, v, _ in table}, {}
     for c in registry.capabilities().values():
         for fn in filter(None, (c.run, c.preview)):
             for view in _calls(fn, views, set()):
                 by_view.setdefault(view, set()).add(c.name)
     known, extra = registry.capabilities(), project.get('covered_by', {})
     rows = []
-    for route, view in table:
+    for route, view, writes in table:
         tools = by_view.get(view, set()) | {t for t in extra.get(route, []) if t in known}
         reason = '' if tools else next((r for pattern, r in project.get('not_exposed', {}).items() if matches(route, pattern)), '')
-        rows.append({'route': route, 'tools': sorted(tools), 'reason': reason})
+        partly = next((r for pattern, r in project.get('partly', {}).items() if matches(route, pattern)), '') if tools else ''
+        only_reads = bool(tools) and all(known[t].risk == registry.READ for t in tools)
+        rows.append({'route': route, 'tools': sorted(tools), 'reason': reason, 'partly': partly,
+                     'undecided': not (tools or reason) or (writes and only_reads and not partly)})
     return rows
 
 
 def undecided():
-    return [r['route'] for r in matrix() if not r['tools'] and not r['reason']]
+    return [r['route'] for r in matrix() if r['undecided']]

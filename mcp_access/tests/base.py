@@ -9,19 +9,21 @@ import logging
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from oauth2_provider.models import get_access_token_model, get_application_model
 
-from mcp_access import gateway, tokens
+from mcp_access import coverage, gateway, tokens
 from mcp_access.conf import SCOPES
 from mcp_access.models import McpApproval
 
 SERVICE = 'test-service-token-' + 'x' * 32
 PUBLIC = 'https://mcp.example.test/mcp'
-ON = dict(MCP_ENABLED=True, MCP_SERVICE_TOKEN=SERVICE, MCP_PUBLIC_URL=PUBLIC, MCP_ISSUER_URL='https://testserver')
+ON = dict(MCP_ENABLED=True, MCP_SERVICE_TOKEN=SERVICE, MCP_PUBLIC_URL=PUBLIC, MCP_ISSUER_URL='https://testserver',
+          MCP_APPROVER='', MCP_LOGIN_CHECK='')  # a project's own hooks are tested in the project
 
 
 @override_settings(**ON)
@@ -49,6 +51,18 @@ class McpTestCase(TestCase):
         user.save()
         return user
 
+    def browse_as(self, user, client=None):
+        """Sign a browser in as the project does it: some keep staff in a cookie of their own."""
+        client = client or self.client
+        client.force_login(user)
+        for name in getattr(settings, 'MCP_TEST_STAFF_COOKIES', ()):
+            client.cookies[name] = client.cookies[settings.SESSION_COOKIE_NAME].value
+
+    def cms_url(self, path):
+        """The CMS API may be mounted anywhere (/api/, /cms/api/)."""
+        route = next(r for r, *_ in coverage.routes() if r.endswith('api/images/'))
+        return '/' + route.removesuffix('images/') + path
+
     def make_token(self, user=None, scopes=None, resource=PUBLIC, minutes=10):
         raw = secrets.token_urlsafe(24)
         row = get_access_token_model().objects.create(
@@ -74,7 +88,7 @@ class McpTestCase(TestCase):
     def approve(self, result, by=None):
         """What the approval page does when a person clicks Approve."""
         self.assertEqual(result['status'], 'approval_required', result)
-        self.client.force_login(by or self.staff)
+        self.browse_as(by or self.staff)
         return self.client.post(f'/mcp-admin/approvals/{result["approval"]["id"]}/', {'decision': 'approve'})
 
     def approved(self, tool, arguments, **kw):

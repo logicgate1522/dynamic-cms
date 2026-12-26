@@ -34,7 +34,7 @@ def _list(name, default):
     return [x.strip() for x in raw.split(',') if x.strip()] or list(default)
 
 
-def configure(g, *, project, capability_modules=(), extra_scopes=None, approver='', login_check=''):
+def configure(g, *, project, capability_modules=(), extra_scopes=None, approver='', login_check='', staff_cookies=()):
     """Add the MCP settings to a settings module's globals. MCP stays off until MCP_ENABLED=1."""
     g['INSTALLED_APPS'] = [*g['INSTALLED_APPS'], 'oauth2_provider', 'mcp_access']
     issuer = os.environ.get('MCP_ISSUER_URL', 'http://localhost:8000').rstrip('/')
@@ -48,6 +48,7 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         MCP_SCOPES={**SCOPES, **(extra_scopes or {})},
         MCP_APPROVER=approver,
         MCP_LOGIN_CHECK=login_check,
+        MCP_TEST_STAFF_COOKIES=staff_cookies,  # extra cookies that hold the staff session, for the tests only
         MCP_CALLS_PER_MINUTE=int(os.environ.get('MCP_CALLS_PER_MINUTE', '120')),
         MCP_WRITES_PER_MINUTE=int(os.environ.get('MCP_WRITES_PER_MINUTE', '30')),
         MCP_APPROVAL_MINUTES=int(os.environ.get('MCP_APPROVAL_MINUTES', '30')),

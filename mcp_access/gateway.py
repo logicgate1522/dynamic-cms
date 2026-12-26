@@ -25,7 +25,7 @@ from .models import McpApproval, McpCall, McpControl, McpOnce
 from .results import ApprovalInfo, ErrorInfo, Outcome, Result, ToolError
 
 log = logging.getLogger('mcp')
-# Sent after every call: capability, call. A project can copy it into its own audit trail.
+# Sent after every call: capability, call. A project can copy it into its own audit trail. A failing receiver changes nothing.
 tool_called = Signal()
 
 MAX_RESULT = 250_000
@@ -97,7 +97,7 @@ def invoke(tool, arguments, assertion):
         call.status, call.error_code = result.status, result.error.code if result.error else ''
         call.resource, call.duration_ms = result.resource[:200], int((time.monotonic() - started) * 1000)
         call.save(update_fields=['status', 'error_code', 'resource', 'duration_ms', 'approval'])
-        tool_called.send(sender=McpCall, capability=cap, call=call)
+        tool_called.send_robust(sender=McpCall, capability=cap, call=call)
     log.info('mcp tool=%s user=%s status=%s error=%s ms=%s request=%s', tool, call.user_id if call else None, result.status,
              result.error.code if result.error else '', call.duration_ms if call else 0, result.request_id)
     out = plain(result.model_dump())
@@ -172,7 +172,8 @@ def current_status(row):
 def _ask(cap, args, ctx, call):
     preview = cap.preview(ctx, args)
     row = McpApproval.objects.create(
-        tool=cap.name, arguments=args.model_dump(mode='json'), state_hash=tokens.digest(plain(preview.state)),
+        # Only what was really sent: a field left out must not come back as null, which would mean "clear it".
+        tool=cap.name, arguments=args.model_dump(mode='json', exclude_unset=True), state_hash=tokens.digest(plain(preview.state)),
         summary=preview.summary, changes=plain([c.model_dump() for c in preview.changes]), warnings=preview.warnings,
         user=ctx.user, client_name=ctx.client_name, expires_at=timezone.now() + timedelta(minutes=settings.MCP_APPROVAL_MINUTES))
     call.approval = row
@@ -225,17 +226,21 @@ def apply(ctx, approval_id):
         with transaction.atomic():
             args = cap.args.model_validate(row.arguments)
             run = Context(ctx.user, client_name=ctx.client_name, locking=True)
-            if tokens.digest(plain(cap.preview(run, args).state)) != row.state_hash:
+            stale = ''
+            try:
+                if tokens.digest(plain(cap.preview(run, args).state)) != row.state_hash:
+                    stale = 'The data changed after the approval.'
+            except ToolError as exc:  # it was possible when the person approved it, so something changed since
+                stale = f'This is no longer possible: {exc.message}'
+            if stale:
                 close(row.Status.STALE)
-                stale = True
             else:
-                stale = False
                 result = _finish(cap, _outcome(cap.run(run, args)))
     except Exception:
         close(row.Status.FAILED)
         raise
     if stale:
-        raise ToolError('conflict', 'The data changed after the approval. Prepare the action again so the user sees the current values.')
+        raise ToolError('conflict', f'{stale} Prepare the action again so the user sees the current values.')
     result.approval = approval_info(row).model_copy(update={'status': 'done'})
     close(row.Status.DONE, plain(result.model_dump()))
     return result

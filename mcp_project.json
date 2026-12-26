@@ -1,12 +1,25 @@
 {
   "framework": "1.0.0",
   "covered_by": {
-    "api/images/": ["list_images", "create_image_upload_link"],
-    "api/seo/": ["list_pages"],
-    "api/content/pages/": ["list_pages"],
-    "api/blog/": ["list_pages"],
-    "api/home/<slug:name>/publish/": ["publish_content"],
-    "api/forms/<slug:name>/submissions/": ["list_form_messages"]
+    "api/images/": [
+      "list_images",
+      "create_image_upload_link"
+    ],
+    "api/seo/": [
+      "list_pages"
+    ],
+    "api/content/pages/": [
+      "list_pages"
+    ],
+    "api/blog/": [
+      "list_pages"
+    ],
+    "api/home/<slug:name>/publish/": [
+      "publish_content"
+    ],
+    "api/forms/<slug:name>/submissions/": [
+      "list_form_messages"
+    ]
   },
   "not_exposed": {
     "admin/*": "Django's own admin: raw tables without business rules.",
@@ -35,5 +48,11 @@
     "api/tracking/*": "Setting up tracking needs a real browser on the site and the owner's tool accounts: Site tools, Tracking.",
     "api/events/*": "Public: visitors' consented events.",
     "api/contacts/*": "Personal details, consent and erasure stay with staff in Site tools, Contacts (R33)."
+  },
+  "partly": {
+    "api/seo/analyze/<path:path>/": "Saving the audit score is the dashboard's own bookkeeping.",
+    "api/content/pages/": "Creating a one-off page stays with staff: it needs a design. create_entry adds collection entries.",
+    "api/tracking/plan/": "Changing the tracking plan needs a real browser check: Site tools, Tracking.",
+    "api/blog/": "New articles are made with create_entry."
   }
 }

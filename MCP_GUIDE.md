@@ -76,7 +76,8 @@ configure_mcp(
 ```
 
 Optional: `approver='path.to.function'` — `(user, approval) -> bool`, who may approve (default: the person who asked, or a
-superuser); `login_check='path.to.function'` — `(user) -> str`, a reason to refuse a sign-in, or `''`.
+superuser); `login_check='path.to.function'` — `(user) -> str`, a reason to refuse a sign-in, or `''`;
+`staff_cookies=('name',)` — for a project that keeps staff sessions in their own cookie, so the framework's tests can sign in.
 
 **3. URLs**, at the site root, before the project's other routes:
 
@@ -132,12 +133,20 @@ def update_price(ctx, args: NewPrice):
 
 - Must it not happen twice, and does it not need approval? Base the input on `OnceArgs`.
 - Does the result hold text from customers? `untrusted=True`.
+- **Find out what the view does with a field you leave out.** Many "save" views reset it. Then read the full row under a lock,
+  change the named fields and send all of it back.
+- **Preview by trying.** For a view that changes only the database: call it inside `transaction.atomic()`, read the result, then
+  `transaction.set_rollback(True)`. The person sees exactly what will happen, and what the view refuses never reaches them. Never
+  do this with a view that calls a payment provider or sends a message at once.
+- Put only what the decision depends on into `state`. A stock count in the state of a price change makes every sale cancel it.
+- **Read what a view returns before exposing it.** Choose the fields (allow-list) where it holds bank or login data.
 - Inside a `preview`, `ctx.locking` is true when the approved action runs: lock the rows you read (`select_for_update`).
 - A `SENSITIVE` action runs in one database transaction. If it also calls an outside service (a payment provider), that call
   cannot be rolled back: use a view that is safe to repeat (its own idempotency key).
 
 **5. Coverage.** `manage.py mcp coverage` compares the URL table with the tools. Give everything that stays without a tool a
-reason in `mcp_project.json` (start from this repo's file). A test fails while something is undecided.
+reason in `mcp_project.json` (start from this repo's file). A route that accepts changes while its tools only read needs a line under
+`partly` saying what stays with staff. A test fails while something is undecided.
 
 **6. Migrate and test**
 

@@ -111,15 +111,15 @@ class Pages(McpTestCase):
 
     def test_consent_is_for_staff_and_for_this_address(self):
         self.assertIn('/mcp-admin/login/', self.authorize().headers['Location'])
-        self.client.force_login(self.make_user('customer'))
+        self.browse_as(self.make_user('customer'))
         self.assertEqual(self.authorize().status_code, 403)
-        self.client.force_login(self.staff)
+        self.browse_as(self.staff)
         self.assertContains(self.authorize(), 'Test client')
         self.assertEqual(self.authorize(resource='https://other.example/mcp').status_code, 400)
         self.assertEqual(self.authorize(resource=None).status_code, 400)
 
     def test_a_client_that_names_no_permission_is_offered_all(self):
-        self.client.force_login(self.staff)
+        self.browse_as(self.staff)
         page = self.authorize(scope=None)
         self.assertContains(page, 'value="cms:read" checked')
         self.assertContains(page, 'value="settings:manage" checked')
@@ -127,13 +127,13 @@ class Pages(McpTestCase):
     def test_a_program_on_the_staff_members_computer_may_use_any_port(self):
         self.app.redirect_uris = 'http://localhost/callback http://127.0.0.1/callback'
         self.app.save()
-        self.client.force_login(self.staff)
+        self.browse_as(self.staff)
         for uri in ('http://localhost:3118/callback', 'http://127.0.0.1:51234/callback'):
             self.assertContains(self.authorize(redirect_uri=uri), 'name="allow"')
         self.assertNotContains(self.authorize(redirect_uri='http://localhost:3118/other'), 'name="allow"', status_code=400)
 
     def test_weak_or_foreign_requests_never_reach_consent(self):
-        self.client.force_login(self.staff)
+        self.browse_as(self.staff)
         for bad in ({'code_challenge': None}, {'code_challenge_method': 'plain'}, {'response_type': 'token'}, {'redirect_uri': 'https://evil.example/cb'}, {'client_id': 'nobody'}):
             with self.subTest(bad=bad):
                 r = self.authorize(**bad)
@@ -143,11 +143,11 @@ class Pages(McpTestCase):
     def test_consent_cannot_be_posted_from_another_site(self):
         from django.test import Client
         client = Client(enforce_csrf_checks=True)
-        client.force_login(self.staff)
+        self.browse_as(self.staff, client)
         self.assertEqual(client.post('/oauth/authorize/', {**self.QUERY, 'allow': 'True'}, secure=True).status_code, 403)
 
     def test_library_pages_that_customers_could_use_are_not_mounted(self):
-        self.client.force_login(self.make_user('customer'))
+        self.browse_as(self.make_user('customer'))
         for path in ('/oauth/applications/', '/oauth/applications/register/', '/oauth/authorized_tokens/', '/oauth/introspect/', '/oauth/register/'):
             self.assertIn(self.client.get(path, secure=True).status_code, (404, 405), path)
         self.assertEqual(self.client.post('/oauth/register/', '{}', content_type='application/json', secure=True).status_code, 404)
@@ -156,12 +156,12 @@ class Pages(McpTestCase):
         for path in ('/mcp-admin/', '/mcp-admin/approvals/'):
             self.client.logout()
             self.assertEqual(self.client.get(path).status_code, 302)
-            self.client.force_login(self.make_user('c' + path.replace('/', ''),))
+            self.browse_as(self.make_user('c' + path.replace('/', ''),))
             self.assertEqual(self.client.get(path).status_code, 403)
-            self.client.force_login(self.staff)
+            self.browse_as(self.staff)
             self.assertEqual(self.client.get(path).status_code, 200)
         self.assertEqual(self.client.post('/mcp-admin/', {'action': 'off'}).status_code, 403)
-        self.client.force_login(self.make_user('owner', is_staff=True, is_superuser=True))
+        self.browse_as(self.make_user('owner', is_staff=True, is_superuser=True))
         self.client.post('/mcp-admin/', {'action': 'off'})
         self.assertFalse(McpControl.load().enabled)
 
@@ -193,11 +193,20 @@ class Coverage(SimpleTestCase):
         from mcp_access import coverage
         self.assertEqual(coverage.undecided(), [], 'Add a tool, or a reason in mcp_project.json')
 
+    def test_a_route_that_accepts_changes_is_not_covered_by_a_tool_that_only_reads(self):
+        from unittest.mock import patch
+        from mcp_access import coverage
+        with patch.object(coverage, 'project_file', return_value={**coverage.project_file(), 'partly': {}}):
+            rows = {r['route']: r for r in coverage.matrix()}
+        partly = [r for r in rows.values() if any(coverage.matches(r['route'], p) for p in coverage.project_file().get('partly', {}))]
+        self.assertTrue(partly)
+        self.assertTrue(any(r['undecided'] for r in partly))
+
     def test_the_project_file_names_only_real_tools_and_routes(self):
         from mcp_access import coverage
-        project, table = coverage.project_file(), [r for r, _ in coverage.routes()]
+        project, table = coverage.project_file(), [r for r, *_ in coverage.routes()]
         for route, tools in project.get('covered_by', {}).items():
             self.assertIn(route, table)
             self.assertFalse(set(tools) - set(registry.capabilities()), route)
-        for pattern in project.get('not_exposed', {}):
+        for pattern in [*project.get('not_exposed', {}), *project.get('partly', {})]:
             self.assertTrue(any(coverage.matches(r, pattern) for r in table), f'{pattern} matches nothing any more')

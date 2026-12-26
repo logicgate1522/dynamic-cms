@@ -44,11 +44,13 @@ class Command(BaseCommand):
         rows = coverage.matrix()
         if as_json:
             return self.stdout.write(json.dumps(rows, indent=1))
-        self.stdout.write('| Part of the application | AI tools | If none, why |\n|---|---|---|')
+        self.stdout.write('| Part of the application | AI tools | What stays with staff, and why |\n|---|---|---|')
         for r in rows:
-            self.stdout.write(f"| `{r['route']}` | {', '.join(f'`{t}`' for t in r['tools']) or '–'} | {r['reason'] or ('' if r['tools'] else '**UNDECIDED**')} |")
-        covered, open_ = sum(bool(r['tools']) for r in rows), sum(not r['tools'] and not r['reason'] for r in rows)
-        self.stdout.write(f'\n{covered} routes covered, {len(rows) - covered - open_} left out with a reason, {open_} undecided.')
+            self.stdout.write(f"| `{r['route']}` | {', '.join(f'`{t}`' for t in r['tools']) or '–'} | {'**UNDECIDED**' if r['undecided'] else r['reason'] or r['partly']} |")
+        open_ = sum(r['undecided'] for r in rows)
+        partly = sum(bool(r['tools'] and r['partly']) for r in rows)
+        covered = sum(bool(r['tools']) and not r['undecided'] for r in rows)
+        self.stdout.write(f'\n{covered} routes covered ({partly} of them partly), {len(rows) - covered - open_} left out with a reason, {open_} undecided.')
 
     def _switch(self, on):
         control = McpControl.load()

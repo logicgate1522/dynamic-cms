@@ -1,6 +1,7 @@
 """What the universal tools do to the CMS, and what they refuse to do."""
 import io
 import json
+from dataclasses import replace
 from datetime import timedelta
 from unittest import mock
 
@@ -8,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from api.models import BlogPost, ComponentData, ContentPage, DynamicSection, FormSubmission, PageSEO, Redirect, SiteSettings, UploadedImage
+from mcp_access import registry
 from mcp_access.models import McpApproval, McpOnce
 
 from .base import McpTestCase
@@ -19,7 +21,7 @@ class Content(McpTestCase):
         self.hero = ComponentData.objects.create(name='hero', data={'heading': 'Old', 'cta': {'label': 'Buy', 'href': '/shop'}, 'items': [1, 2]})
 
     def live(self, name='hero'):
-        return self.client.get(f'/api/home/{name}/').json()
+        return self.client.get(self.cms_url(f'home/{name}/')).json()
 
     def test_draft_publish_restore(self):
         draft = self.ok('update_content_draft', {'name': 'hero', 'changes': {'cta': {'label': 'Order'}}})
@@ -84,7 +86,7 @@ class Content(McpTestCase):
         page = ContentPage.objects.create(path='services/a', title='A', status='published')
         host = {'kind': 'cms_page', 'key': 'services/a'}
         made = self.ok('add_section', {**host, 'section_type': 'banner', 'content': {'text': 'Hi'}, 'idempotency_key': 'section-1'})['data']
-        self.assertEqual(self.client.get('/api/content/services/a/sections/').json(), [])
+        self.assertEqual(self.client.get(self.cms_url('content/services/a/sections/')).json(), [])
         row = DynamicSection.objects.get(pk=made['id'])
         self.assertEqual((row.host, row.status), (page, 'draft'))
         image = UploadedImage.objects.create(category='x', alt_text='A')
@@ -185,15 +187,32 @@ class Approvals(McpTestCase):
         self.assertEqual(self.pending(asked).status, 'stale')
         self.assertEqual(self.phone(), 'changed meanwhile')
 
+    def test_an_action_that_became_impossible_is_void_not_an_input_error(self):
+        from mcp_access.results import ToolError
+        asked = self.run_tool('update_business_details', self.ask)
+        self.approve(asked)
+        cap = registry.capabilities()['update_business_details']
+
+        def refuse(ctx, args):
+            raise ToolError('invalid_input', 'The order was cancelled.')
+        with mock.patch.dict(registry.capabilities(), {cap.name: replace(cap, preview=refuse)}):
+            result = self.refused('conflict', 'apply_approved_action', {'approval_id': asked['approval']['id']})
+        self.assertIn('The order was cancelled.', result['error']['message'])
+        self.assertEqual(self.pending(asked).status, 'stale')
+
+    def test_a_field_left_out_is_not_stored_as_cleared(self):
+        asked = self.run_tool('update_business_details', self.ask)
+        self.assertEqual(self.pending(asked).arguments, self.ask)
+
     def test_rejected_expired_and_other_peoples_approvals(self):
         asked = self.run_tool('update_business_details', self.ask)
         aid = {'approval_id': asked['approval']['id']}
         colleague = self.make_user('colleague', is_staff=True)
-        self.client.force_login(colleague)
+        self.browse_as(colleague)
         url = f'/mcp-admin/approvals/{aid["approval_id"]}/'
         self.assertEqual((self.client.get(url).status_code, self.client.post(url, {'decision': 'approve'}).status_code), (404, 404))
         self.refused('not_found', 'apply_approved_action', aid, user=colleague)
-        self.client.force_login(self.staff)
+        self.browse_as(self.staff)
         self.client.post(url, {'decision': 'reject'})
         self.refused('conflict', 'apply_approved_action', aid)
         self.client.post(url, {'decision': 'approve'})
@@ -226,7 +245,7 @@ class Approvals(McpTestCase):
 
     def test_the_approval_page_escapes_what_the_ai_wrote(self):
         asked = self.run_tool('update_business_details', {'business_name': '<script>alert(1)</script>'})
-        self.client.force_login(self.staff)
+        self.browse_as(self.staff)
         page = self.client.get(f'/mcp-admin/approvals/{asked["approval"]["id"]}/')
         self.assertNotContains(page, '<script>alert')
         self.assertContains(page, '&lt;script&gt;alert')
