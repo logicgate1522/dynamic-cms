@@ -2762,3 +2762,33 @@ class SettingsSetupTests(APITestCase):
     def test_setup_is_admin_only(self):
         self.client.force_authenticate(user=None)
         self.assertIn(self.client.get("/api/settings/setup/").status_code, (401, 403))
+
+
+class OriginalContentIsKeptTests(APITestCase):
+    """Issue CMS-001: text that came from a migration or seed had no revision, so its first change lost it for good."""
+
+    def setUp(self):
+        self.client.force_authenticate(get_user_model().objects.create_user(username="orig", email="orig@example.com", password="x", is_staff=True))
+        self.row = ComponentData.objects.create(name="seeded", data={"heading": "Original"})
+
+    def assert_original_restorable(self):
+        found = [h for h in self.client.get("/api/home/seeded/history/").data if h["data"] == {"heading": "Original"}]
+        self.assertEqual(len(found), 1)
+        self.client.post(f"/api/home/seeded/revert/{found[0]['id']}/")
+        self.assertEqual(self.client.get("/api/home/seeded/").data, {"heading": "Original"})
+
+    def test_every_way_to_change_live_content_keeps_the_original(self):
+        draft = lambda: self.client.patch("/api/home/seeded/?mode=draft", {"heading": "New"}, format="json")  # noqa: E731
+        ways = {
+            "edit": lambda: self.client.patch("/api/home/seeded/", {"heading": "New"}, format="json"),
+            "replace": lambda: self.client.put("/api/home/seeded/", {"heading": "New"}, format="json"),
+            "publish": lambda: (draft(), self.client.post("/api/home/seeded/publish/")),
+            "publish all": lambda: (draft(), self.client.post("/api/drafts/publish/", {}, format="json")),
+        }
+        for name, change in ways.items():
+            with self.subTest(way=name):
+                self.row.revisions.all().delete()
+                ComponentData.objects.filter(pk=self.row.pk).update(data={"heading": "Original"}, draft_data={})
+                change()
+                self.assertEqual(self.client.get("/api/home/seeded/").data, {"heading": "New"})
+                self.assert_original_restorable()

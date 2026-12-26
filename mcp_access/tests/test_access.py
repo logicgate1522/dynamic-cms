@@ -1,0 +1,174 @@
+"""Who gets in, and what stops them."""
+import json
+from datetime import timedelta
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
+from oauth2_provider.models import get_refresh_token_model
+
+from mcp_access import gateway, registry, tokens
+from mcp_access.models import McpCall, McpControl
+
+from .base import PUBLIC, SERVICE, McpTestCase
+
+
+class Doors(McpTestCase):
+    def post(self, path, body, service=SERVICE):
+        return self.client.post(f'/api/mcp/v1/{path}/', json.dumps(body), content_type='application/json',
+                                **({'HTTP_AUTHORIZATION': f'Bearer {service}'} if service else {}))
+
+    def active(self, token):
+        return self.post('introspect', {'token': token.raw}).json()['active']
+
+    def test_service_doors_need_the_service_credential(self):
+        raw = self.make_token().raw
+        for path in ('introspect', 'catalogue', 'delegate', 'tools/get_site_info'):
+            for wrong in (None, '', 'wrong', raw):
+                with self.subTest(path=path, wrong=wrong):
+                    self.assertEqual(self.post(path, {'token': raw}, service=wrong).status_code, 401)
+        with override_settings(MCP_SERVICE_TOKEN=''):
+            self.assertEqual(self.post('introspect', {'token': raw}, service='').status_code, 401)
+
+    def test_only_a_live_staff_token_for_this_address_works(self):
+        self.assertTrue(self.active(self.make_token()))
+        self.assertFalse(self.active(self.make_token(resource='https://other.example/mcp')))
+        self.assertFalse(self.active(self.make_token(resource=None)))
+        self.assertFalse(self.active(self.make_token(minutes=-1)))
+        self.assertFalse(self.active(self.make_token(user=self.make_user('customer'))))
+        self.assertFalse(self.active(self.make_token(user=self.make_user('left', is_staff=True, is_active=False))))
+
+    def test_removing_staff_rights_ends_access_at_once(self):
+        token = self.make_token()
+        assertion = tokens.delegate(token, 'get_site_info', {})
+        get_user_model().objects.filter(pk=self.staff.pk).update(is_staff=False)
+        self.assertFalse(self.active(token))
+        self.assertEqual(gateway.invoke('get_site_info', {}, assertion)['error']['code'], 'authentication_required')
+
+    def test_disconnecting_deletes_tokens_and_blocks_renewal(self):
+        token = self.make_token()
+        refresh = get_refresh_token_model().objects.create(user=self.staff, application=self.app, token='r', access_token=token)
+        tokens.revoke_user(self.staff)
+        self.assertFalse(self.active(token))
+        refresh.refresh_from_db()
+        self.assertIsNotNone(refresh.revoked)
+
+    def test_a_delegation_expires_and_cannot_be_forged_or_reused(self):
+        token = self.make_token()
+        good = tokens.delegate(token, 'get_site_info', {})
+        self.assertEqual(gateway.invoke('get_site_info', {}, good)['status'], 'completed')
+        self.assertEqual(gateway.invoke('get_site_info', {}, good)['error']['code'], 'conflict')
+        for bad in (None, '', 'x', good + 'x', {'jti': 1}):
+            self.assertEqual(gateway.invoke('get_site_info', {}, bad)['error']['code'], 'authentication_required')
+        later = tokens.delegate(token, 'get_site_info', {})
+        with mock.patch('django.core.signing.time.time', return_value=timezone.now().timestamp() + 61):
+            self.assertEqual(gateway.invoke('get_site_info', {}, later)['error']['code'], 'authentication_required')
+
+    def test_the_off_switches(self):
+        token = self.make_token()
+        McpControl(enabled=False).save()
+        self.assertFalse(self.active(token))
+        self.refused('authentication_required', 'get_site_info')
+        McpControl(enabled=True, disabled_tools=['list_pages']).save()
+        self.refused('not_found', 'list_pages')
+        self.assertNotIn('list_pages', [c.name for c in gateway.allowed({'cms:read'})])
+        self.ok('get_site_info')
+
+    def test_scopes_decide_what_is_offered_and_what_runs(self):
+        offered = {t['name'] for t in self.post('catalogue', {'token': self.make_token(scopes=['cms:read']).raw}).json()['tools']}
+        self.assertIn('get_content', offered)
+        self.assertNotIn('publish_content', offered)
+        self.refused('permission_denied', 'list_form_messages', {'form': 'contact'}, scopes=['cms:read'])
+
+    def test_limits(self):
+        with override_settings(MCP_CALLS_PER_MINUTE=2):
+            self.ok('get_site_info'), self.ok('get_site_info')
+            self.refused('rate_limited', 'get_site_info')
+
+    def test_the_log_keeps_changes_but_not_searches_or_secrets(self):
+        self.ok('list_pages', {'search': 'someone@example.com'})
+        self.assertEqual(McpCall.objects.first().arguments, {'fields': ['search']})
+        self.assertEqual(gateway.redact({'a': {'api_key': 'x', 'ok': 'y'}}), {'a': {'api_key': '[hidden]', 'ok': 'y'}})
+
+    def test_a_crash_tells_the_client_nothing(self):
+        with mock.patch('mcp_access.capabilities.site.SiteSettings.objects') as broken, self.assertLogs('mcp', 'ERROR'):
+            broken.filter.side_effect = RuntimeError('password=hunter2')
+            result = self.refused('internal_error', 'get_site_info')
+        self.assertNotIn('hunter2', json.dumps(result))
+
+    def test_an_answer_that_is_too_large_is_refused(self):
+        with mock.patch.object(gateway, 'MAX_RESULT', 50):
+            self.refused('too_large', 'get_site_info')
+
+
+class Pages(McpTestCase):
+    QUERY = {'response_type': 'code', 'client_id': 'test-client', 'redirect_uri': 'https://client.example/cb', 'scope': 'cms:read cms:write',
+             'code_challenge': 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', 'code_challenge_method': 'S256', 'state': 's', 'resource': PUBLIC}
+
+    def authorize(self, **changes):
+        return self.client.get('/oauth/authorize/', {k: v for k, v in {**self.QUERY, **changes}.items() if v is not None}, secure=True)
+
+    def test_consent_is_for_staff_and_for_this_address(self):
+        self.assertIn('/mcp-admin/login/', self.authorize().headers['Location'])
+        self.client.force_login(self.make_user('customer'))
+        self.assertEqual(self.authorize().status_code, 403)
+        self.client.force_login(self.staff)
+        self.assertContains(self.authorize(), 'Test client')
+        self.assertEqual(self.authorize(resource='https://other.example/mcp').status_code, 400)
+        self.assertEqual(self.authorize(resource=None).status_code, 400)
+
+    def test_weak_or_foreign_requests_never_reach_consent(self):
+        self.client.force_login(self.staff)
+        for bad in ({'code_challenge': None}, {'code_challenge_method': 'plain'}, {'response_type': 'token'}, {'redirect_uri': 'https://evil.example/cb'}, {'client_id': 'nobody'}):
+            with self.subTest(bad=bad):
+                r = self.authorize(**bad)
+                self.assertNotContains(r, 'name="allow"', status_code=r.status_code)
+                self.assertNotIn('evil.example', r.headers.get('Location', ''))
+
+    def test_consent_cannot_be_posted_from_another_site(self):
+        from django.test import Client
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        self.assertEqual(client.post('/oauth/authorize/', {**self.QUERY, 'allow': 'True'}, secure=True).status_code, 403)
+
+    def test_library_pages_that_customers_could_use_are_not_mounted(self):
+        self.client.force_login(self.make_user('customer'))
+        for path in ('/oauth/applications/', '/oauth/applications/register/', '/oauth/authorized_tokens/', '/oauth/introspect/', '/oauth/register/'):
+            self.assertIn(self.client.get(path, secure=True).status_code, (404, 405), path)
+        self.assertEqual(self.client.post('/oauth/register/', '{}', content_type='application/json', secure=True).status_code, 404)
+
+    def test_staff_pages_refuse_customers_and_only_the_owner_has_the_switch(self):
+        for path in ('/mcp-admin/', '/mcp-admin/approvals/'):
+            self.client.logout()
+            self.assertEqual(self.client.get(path).status_code, 302)
+            self.client.force_login(self.make_user('c' + path.replace('/', ''),))
+            self.assertEqual(self.client.get(path).status_code, 403)
+            self.client.force_login(self.staff)
+            self.assertEqual(self.client.get(path).status_code, 200)
+        self.assertEqual(self.client.post('/mcp-admin/', {'action': 'off'}).status_code, 403)
+        self.client.force_login(self.make_user('owner', is_staff=True, is_superuser=True))
+        self.client.post('/mcp-admin/', {'action': 'off'})
+        self.assertFalse(McpControl.load().enabled)
+
+    def test_sign_in_attempts_are_limited(self):
+        for _ in range(10):
+            self.client.post('/mcp-admin/login/', {'username': 'mcp-staff', 'password': 'no'})
+        self.assertEqual(self.client.post('/mcp-admin/login/', {'username': 'mcp-staff', 'password': 'pw-for-tests'}).status_code, 429)
+
+
+class Registry(SimpleTestCase):
+    def test_every_capability_states_its_limits(self):
+        for name, c in registry.capabilities().items():
+            with self.subTest(tool=name):
+                self.assertFalse(c.args.model_config.get('extra') != 'forbid', 'unknown input must be refused')
+                self.assertLess(len(c.full_description()), 1024, 'some clients cut longer descriptions')
+                if c.risk == registry.READ:
+                    self.assertFalse(c.scope.endswith((':write', ':publish', ':manage')), 'a read needs only a read scope')
+                elif name != 'apply_approved_action':
+                    self.assertFalse(c.scope.endswith(':read'), 'a change must never run on a read scope')
+
+    def test_the_schema_offers_nothing_that_runs_code_queries_or_addresses(self):
+        for name, c in registry.capabilities().items():
+            words = set(json.dumps(c.args.model_json_schema().get('properties', {})).lower().replace('"', ' ').split())
+            self.assertFalse(words & {'sql', 'query_string', 'shell', 'command', 'url', 'callback_url', 'headers'}, name)

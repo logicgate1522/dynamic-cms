@@ -1,0 +1,65 @@
+"""manage.py mcp status|tools|on|off|disconnect <username>|cleanup — for the server's operator."""
+import json
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
+
+from mcp_access import registry, tokens
+from mcp_access.conf import FRAMEWORK_VERSION
+from mcp_access.models import McpCall, McpControl, McpOnce, McpUpload
+
+
+class Command(BaseCommand):
+    help = __doc__
+
+    def add_arguments(self, parser):
+        parser.add_argument('action', choices=['status', 'tools', 'on', 'off', 'disconnect', 'cleanup'])
+        parser.add_argument('username', nargs='?')
+        parser.add_argument('--json', action='store_true')
+        parser.add_argument('--days', type=int, default=365, help='cleanup: how long to keep the activity log')
+
+    def handle(self, *args, action, username, json: bool, days, **options):
+        return getattr(self, action)(username=username, as_json=json, days=days)
+
+    def status(self, **_):
+        control = McpControl.load()
+        self.stdout.write(f'{settings.MCP_PROJECT}, framework {FRAMEWORK_VERSION}: {"on" if tokens.is_on() else "OFF"} '
+                          f'(MCP_ENABLED={int(settings.MCP_ENABLED)}, switch={"on" if control.enabled else "off"})')
+        self.stdout.write(f'Connect to {settings.MCP_PUBLIC_URL}\nSign-in  {settings.MCP_ISSUER_URL}\nTools    {len(registry.capabilities())}')
+
+    def tools(self, as_json, **_):
+        rows = [c.manifest() for c in registry.capabilities().values()]
+        if as_json:
+            return self.stdout.write(json.dumps(rows, indent=1))
+        self.stdout.write('| Tool | What it does | Permission | Risk |\n|---|---|---|---|')
+        for r in sorted(rows, key=lambda r: (r['group'], r['name'])):
+            self.stdout.write(f'| `{r["name"]}` | {r["title"]} | `{r["scope"]}` | {r["risk"]} |')
+
+    def _switch(self, on):
+        control = McpControl.load()
+        control.enabled = on
+        control.save()
+        self.status()
+
+    def on(self, **_): self._switch(True)
+    def off(self, **_): self._switch(False)
+
+    def disconnect(self, username, **_):
+        User = get_user_model()
+        user = User.objects.filter(**{User.USERNAME_FIELD: username}).first() if username else None
+        if user is None:
+            raise CommandError('Give the username of the person to disconnect.')
+        tokens.revoke_user(user)
+        self.stdout.write(f'Disconnected every AI connection of {username}. Their website sign-in still works.')
+
+    def cleanup(self, days, **_):
+        now = timezone.now()
+        old = McpCall.objects.filter(created_at__lt=now - timedelta(days=days)).delete()[0]
+        McpUpload.objects.filter(expires_at__lt=now - timedelta(days=1)).delete()
+        McpOnce.objects.filter(created_at__lt=now - timedelta(days=30), result__isnull=False).delete()
+        call_command('cleartokens')
+        self.stdout.write(f'Removed {old} old activity rows and expired tokens. Approvals are kept.')

@@ -140,6 +140,9 @@ class Consent(AuthorizationView):
         source = request.POST.get('resource', '').split() if request.method == 'POST' else request.GET.getlist('resource')
         if request.user.is_authenticated and not (source and all(is_our_resource(r) for r in source)):
             return page(request, 'mcp_access/message.html', {'title': 'This request is not for this website', 'text': f'The app must ask for access to {settings.MCP_PUBLIC_URL}.'}, status=400)
+        given = request.POST if request.method == 'POST' else request.GET
+        if request.user.is_authenticated and not (given.get('code_challenge') and given.get('code_challenge_method') == 'S256'):
+            return page(request, 'mcp_access/message.html', {'title': 'This app does not support secure sign-in', 'text': 'It must use PKCE with S256.'}, status=400)
         return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):

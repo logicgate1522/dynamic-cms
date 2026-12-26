@@ -113,11 +113,11 @@ def publish_content(ctx, args: PublishBlock):
         if digest(row.draft_data) != args.draft_version:
             raise ToolError('conflict', 'The draft was changed by someone since you read it. Read it again and show the user the current text.')
         before = row.data
-        previous = next((v for v in row.revisions.all()[:50] if v.data == before), None)
         ctx.call(DraftPublishView, method='POST', data={'components': [args.name], 'hosts': []})
         row.refresh_from_db()
         if row.draft_data or digest(row.data) != args.draft_version:
             raise ToolError('internal_error', 'The change could not be confirmed as published.')
+        previous = row.revisions.filter(data=before).first() if before else None
     return Outcome(data={'name': args.name, 'published': row.data}, resource=f'content:{args.name}', changes=changes_between(before, row.data),
                    recovery=(f'restore_content_revision with revision_id {previous.pk} brings the earlier version back.' if previous else 'Edit the block again to go back.'),
                    warnings=['Pages refresh within about a minute.'])

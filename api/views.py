@@ -188,6 +188,7 @@ class ComponentDataView(APIView):
                 component.draft_data = merged
                 component.status = "draft"
             else:
+                self.keep_original(component)
                 component.data = merged
             component.updated_by = request.user if request.user.is_authenticated else None
             component.save()
@@ -203,6 +204,9 @@ class ComponentDataView(APIView):
     def put(self, request, *args, **kwargs):
         payload = request.data if isinstance(request.data, dict) else {}
         with transaction.atomic():
+            current = ComponentData.objects.select_for_update().filter(name=self._name()).first()
+            if current is not None:
+                self.keep_original(current)
             component, _ = ComponentData.objects.update_or_create(
                 name=self._name(), defaults={"data": payload}
             )
@@ -223,6 +227,13 @@ class ComponentDataView(APIView):
             saved_by=user if getattr(user, "is_authenticated", False) else None,
             note=note,
         )
+
+    @staticmethod
+    def keep_original(component):
+        """Call before overwriting live content. Text that arrived by migration, seed or import has no revision,
+        so its first change through the CMS would otherwise lose it for good."""
+        if component.pk and component.data and not component.revisions.filter(data=component.data).exists():
+            ComponentRevision.objects.create(component=component, data=component.data, saved_by=None, note="original")
 
 
 class ComponentSchemaListView(ListAPIView):
@@ -257,6 +268,7 @@ class ComponentPublishView(APIView):
             if component is None:
                 return Response({"detail": "No such component."}, status=status.HTTP_404_NOT_FOUND)
             if component.draft_data:
+                ComponentDataView.keep_original(component)
                 component.data = component.draft_data
             component.status = "published"
             component.updated_by = request.user if request.user.is_authenticated else None
@@ -280,6 +292,7 @@ class ComponentRevertView(APIView):
             revision = component.revisions.filter(pk=kwargs.get("revision_id")).first()
             if revision is None:
                 return Response({"detail": "No such revision."}, status=status.HTTP_404_NOT_FOUND)
+            ComponentDataView.keep_original(component)
             component.data = revision.data
             component.updated_by = request.user if request.user.is_authenticated else None
             component.save()

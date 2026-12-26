@@ -25,7 +25,8 @@ SCOPES = {
 # Hosts whose published client document (CIMD) may ask staff for access.
 DEFAULT_CLIENT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'openai.com']
 UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabilities.content',
-                          'mcp_access.capabilities.approvals']
+                          'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
+                          'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals']
 
 
 def _list(name, default):

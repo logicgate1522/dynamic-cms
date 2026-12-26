@@ -117,7 +117,7 @@ async def scenarios():
 
     check('a customer cannot sign in here', sign_in(httpx.Client(), 'customer').status_code == 200)
     check('staff can sign in', sign_in(web, 'boss').status_code == 302)
-    everything = ['cms:read', 'cms:write', 'cms:publish']
+    everything = ['cms:read', 'cms:write', 'cms:publish', 'seo:read', 'seo:write', 'media:read', 'media:manage']
     check('a request for another address is refused', connect(web, everything, 'https://other.example/mcp').status_code == 400)
     check('a request without an address is refused', connect(web, everything, None).status_code == 400)
     grant = connect(web, everything)
@@ -148,6 +148,16 @@ async def scenarios():
     check("someone else's draft was not published", httpx.get(public.replace('e2e-hero', 'e2e-other')).json() == {'text': 'a'})
     history = await call(tok, 'get_content_history', {'name': 'e2e-hero'})
     check('the change is in the history', any(h.get('note') == 'publish' for h in history['data']), history)
+
+    asked = await call(tok, 'create_redirect', {'source': '/e2e-old', 'destination': '/e2e-page'})
+    aid, link = asked['approval']['id'], asked['approval']['url']
+    early = await call(tok, 'apply_approved_action', {'approval_id': aid})
+    check('a sensitive action waits for a person', asked['status'] == 'approval_required' and early['error']['code'] == 'requires_approval', (asked, early))
+    csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', web.get(link).text)[1]
+    web.post(link, data={'decision': 'approve', 'csrfmiddlewaretoken': csrf}, headers={'Referer': DJ + '/'})
+    done, twice = await call(tok, 'apply_approved_action', {'approval_id': aid}), await call(tok, 'apply_approved_action', {'approval_id': aid})
+    found = await call(tok, 'list_redirects', {'search': 'e2e-old'})
+    check('after approval in the browser it runs, once', done['status'] == twice['status'] == 'completed' and len(found['data']['redirects']) == 1, (done, twice, found))
 
     few = connect(web, everything, keep=['cms:read']).json()['access_token']
     names = await tools(few)
@@ -198,11 +208,16 @@ with tempfile.TemporaryDirectory() as tmp:
     dj = [opt.django_python, str(manage)]
     env['DJANGO_SETTINGS_MODULE'] = 'e2e_settings'
     run = dict(cwd=manage.parent, env=env)
-    subprocess.run([*dj, 'migrate', '-v0'], check=True, **run)
-    subprocess.run([*dj, 'shell', '-c', SEED.format(pw=PASSWORD, cb=CALLBACK)], check=True, stdout=subprocess.DEVNULL, **run)
     logs = open(Path(tmp) / 'log', 'w+')
-    procs = [subprocess.Popen([*dj, 'runserver', '8471', '--noreload'], stdout=logs, stderr=logs, **run),
-             subprocess.Popen([sys.executable, str(ROOT / 'mcp_server/server.py')], stdout=logs, stderr=logs, env={k: v for k, v in env.items() if k != 'PYTHONPATH'})]
+    # The MCP service needs no database, so it starts while Django prepares its own.
+    mcp = subprocess.Popen([sys.executable, str(ROOT / 'mcp_server/server.py')], stdout=logs, stderr=logs, env={k: v for k, v in env.items() if k != 'PYTHONPATH'})
+    try:
+        subprocess.run([*dj, 'migrate', '-v0', '--skip-checks'], check=True, **run)
+        subprocess.run([*dj, 'shell', '-c', SEED.format(pw=PASSWORD, cb=CALLBACK)], check=True, stdout=subprocess.DEVNULL, **run)
+    except BaseException:
+        mcp.terminate()
+        raise
+    procs = [subprocess.Popen([*dj, 'runserver', '8471', '--noreload', '--skip-checks'], stdout=logs, stderr=logs, **run), mcp]
     try:
         wait(DJ + '/mcp-admin/login/'); wait(MC + '/healthz')
         check('the MCP service reaches Django', httpx.get(MC + '/readyz').status_code == 200)

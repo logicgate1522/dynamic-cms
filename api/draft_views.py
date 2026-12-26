@@ -97,6 +97,7 @@ class DraftPublishView(APIView):
         published_sections = 0
         with transaction.atomic():
             for component in _pending_components(names).select_for_update():
+                ComponentDataView.keep_original(component)
                 component.data = component.draft_data
                 component.draft_data = {}
                 component.status = "published"

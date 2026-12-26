@@ -1,0 +1,78 @@
+"""Helpers any project can use to test its own capabilities:
+
+    class OrderTools(McpTestCase):
+        def test_x(self):
+            result = self.run_tool('get_order', {'number': 'A1'})
+"""
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from oauth2_provider.models import get_access_token_model, get_application_model
+
+from mcp_access import gateway, tokens
+from mcp_access.conf import SCOPES
+from mcp_access.models import McpApproval
+
+SERVICE = 'test-service-token-' + 'x' * 32
+PUBLIC = 'https://mcp.example.test/mcp'
+ON = dict(MCP_ENABLED=True, MCP_SERVICE_TOKEN=SERVICE, MCP_PUBLIC_URL=PUBLIC, MCP_ISSUER_URL='https://testserver')
+
+
+@override_settings(**ON)
+class McpTestCase(TestCase):
+    scopes = tuple(SCOPES)
+
+    def setUp(self):
+        cache.clear()
+        self.staff = self.make_user('mcp-staff', is_staff=True)
+        self.app = get_application_model().objects.create(client_id='test-client', name='Test client', client_type='public',
+                                                          authorization_grant_type='authorization-code', redirect_uris='https://client.example/cb')
+
+    def make_user(self, name, **flags):
+        User = get_user_model()
+        fields = {f.name for f in User._meta.get_fields()}
+        user = User(**{User.USERNAME_FIELD: name, **({'email': f'{name}@example.com'} if 'email' in fields else {}), **flags})
+        user.set_password('pw-for-tests')
+        user.save()
+        return user
+
+    def make_token(self, user=None, scopes=None, resource=PUBLIC, minutes=10):
+        raw = secrets.token_urlsafe(24)
+        row = get_access_token_model().objects.create(
+            user=user or self.staff, application=self.app, token=raw, token_checksum=hashlib.sha256(raw.encode()).hexdigest(),
+            expires=timezone.now() + timedelta(minutes=minutes), scope=' '.join(self.scopes if scopes is None else scopes), resource=[resource] if resource else [])
+        row.raw = raw
+        return row
+
+    def run_tool(self, tool, arguments=None, *, user=None, scopes=None, token=None):
+        arguments = arguments or {}
+        return gateway.invoke(tool, arguments, tokens.delegate(token or self.make_token(user, scopes), tool, arguments))
+
+    def ok(self, tool, arguments=None, **kw):
+        result = self.run_tool(tool, arguments, **kw)
+        self.assertEqual(result['status'], 'completed', result)
+        return result
+
+    def refused(self, code, tool, arguments=None, **kw):
+        result = self.run_tool(tool, arguments, **kw)
+        self.assertEqual((result['status'], (result['error'] or {}).get('code')), ('error', code), result)
+        return result
+
+    def approve(self, result, by=None):
+        """What the approval page does when a person clicks Approve."""
+        self.assertEqual(result['status'], 'approval_required', result)
+        self.client.force_login(by or self.staff)
+        return self.client.post(f'/mcp-admin/approvals/{result["approval"]["id"]}/', {'decision': 'approve'})
+
+    def approved(self, tool, arguments, **kw):
+        asked = self.run_tool(tool, arguments, **kw)
+        self.approve(asked)
+        return self.ok('apply_approved_action', {'approval_id': asked['approval']['id']}, **kw)
+
+    def pending(self, result):
+        return McpApproval.objects.get(pk=result['approval']['id'])
