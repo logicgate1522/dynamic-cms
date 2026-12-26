@@ -146,7 +146,7 @@ def update_price(ctx, args: NewPrice):
 
 **5. Coverage.** `manage.py mcp coverage` compares the URL table with the tools. Give everything that stays without a tool a
 reason in `mcp_project.json` (start from this repo's file). A route that accepts changes while its tools only read needs a line under
-`partly` saying what stays with staff. A test fails while something is undecided.
+`partly` saying what stays with staff (mark views that only read with `@require_GET`). A test fails while something is undecided.
 
 **6. Migrate and test**
 

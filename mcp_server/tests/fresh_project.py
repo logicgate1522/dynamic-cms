@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (shop / 'views.py').write_text('''from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_GET
 import json
 
 from .models import Product
@@ -55,6 +56,7 @@ def row(p):
 
 
 @staff_member_required
+@require_GET
 def products(request):
     return JsonResponse({'products': [row(p) for p in Product.objects.all()]})
 
@@ -112,6 +114,7 @@ class ShopTools(McpTestCase):
     # The CMS lives at another address here, and this project has no public robots/sitemap routes.
     move = lambda route: re.sub(r'^api/', 'cms/api/', route)  # noqa: E731
     (app / 'mcp_project.json').write_text(json.dumps({'covered_by': {move(k): v for k, v in project['covered_by'].items()},
+                                                      'partly': {move(k): v for k, v in project['partly'].items()},
                                                       'not_exposed': {move(k): v for k, v in project['not_exposed'].items() if not k.startswith(('robots', 'sitemap'))}}))
     run(py, 'manage.py', 'makemigrations', 'shop')
     # The two proofs do not depend on each other.

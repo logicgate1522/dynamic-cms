@@ -194,13 +194,31 @@ class Coverage(SimpleTestCase):
         self.assertEqual(coverage.undecided(), [], 'Add a tool, or a reason in mcp_project.json')
 
     def test_a_route_that_accepts_changes_is_not_covered_by_a_tool_that_only_reads(self):
-        from unittest.mock import patch
+        from django.contrib.admin.views.decorators import staff_member_required
+        from django.views import View
+        from django.views.decorators.cache import never_cache
+        from django.views.decorators.http import require_GET, require_http_methods
         from mcp_access import coverage
-        with patch.object(coverage, 'project_file', return_value={**coverage.project_file(), 'partly': {}}):
-            rows = {r['route']: r for r in coverage.matrix()}
-        partly = [r for r in rows.values() if any(coverage.matches(r['route'], p) for p in coverage.project_file().get('partly', {}))]
-        self.assertTrue(partly)
-        self.assertTrue(any(r['undecided'] for r in partly))
+
+        def view(request):
+            return None
+
+        class Reads(View):
+            def get(self, request):
+                return None
+
+        class Writes(Reads):
+            patch = Reads.get
+        self.assertFalse(coverage.changes_data(never_cache(staff_member_required(require_GET(view)))))
+        self.assertFalse(coverage.changes_data(Reads.as_view()))
+        for writes in (never_cache(require_http_methods(['GET', 'PATCH'])(view)), Writes.as_view(), view):  # a bare view accepts anything
+            self.assertTrue(coverage.changes_data(writes))
+        reads = next(n for n, c in registry.capabilities().items() if c.risk == 'read')
+        with mock.patch.object(coverage, 'routes', return_value=[('a/', view, True), ('b/', view, False)]), \
+                mock.patch.object(coverage, 'project_file', return_value={'covered_by': {'a/': [reads], 'b/': [reads]}}) as project:
+            self.assertEqual(coverage.undecided(), ['a/'])
+            project.return_value['partly'] = {'a/': 'Editing stays with staff.'}
+            self.assertEqual(coverage.undecided(), [])
 
     def test_the_project_file_names_only_real_tools_and_routes(self):
         from mcp_access import coverage
