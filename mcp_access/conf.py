@@ -24,6 +24,8 @@ SCOPES = {
 
 # Hosts whose published client document (CIMD) may ask staff for access.
 DEFAULT_CLIENT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'openai.com']
+# Where chat apps keep the files of a conversation. A picture is fetched from these hosts only (a leading dot: any subdomain).
+DEFAULT_FILE_HOSTS = ['.oaiusercontent.com']
 UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabilities.content',
                           'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
                           'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals']
@@ -49,6 +51,7 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         MCP_APPROVER=approver,
         MCP_LOGIN_CHECK=login_check,
         MCP_TEST_STAFF_COOKIES=staff_cookies,  # extra cookies that hold the staff session, for the tests only
+        MCP_FILE_HOSTS=[h.lower() for h in _list('MCP_FILE_HOSTS', DEFAULT_FILE_HOSTS)],
         MCP_CALLS_PER_MINUTE=int(os.environ.get('MCP_CALLS_PER_MINUTE', '120')),
         MCP_WRITES_PER_MINUTE=int(os.environ.get('MCP_WRITES_PER_MINUTE', '30')),
         MCP_APPROVAL_MINUTES=int(os.environ.get('MCP_APPROVAL_MINUTES', '30')),

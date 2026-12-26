@@ -3,6 +3,7 @@
 It has no database, no business rules and no permission of its own. Tools are defined in Django (mcp_access), so
 this file is identical in every project.
 """
+import json
 import logging
 import os
 import sys
@@ -13,7 +14,7 @@ from fastmcp.server.auth.auth import AccessToken
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.providers.base import Provider
 from fastmcp.tools.base import Tool, ToolResult
-from mcp_types import ToolAnnotations
+from mcp_types import ImageContent, TextContent, ToolAnnotations
 from pydantic import AnyHttpUrl
 from starlette.responses import JSONResponse
 
@@ -49,6 +50,10 @@ class GatewayTool(Tool):
             result = await backend.run(_token(), self.name, arguments)
         except BackendError as exc:
             result = {'status': 'error', 'tool': self.name, 'error': {'code': exc.code, 'message': exc.message}}
+        image = result.pop('image', None)
+        if image:  # the picture goes beside the answer, for the model to look at
+            return ToolResult(content=[TextContent(type='text', text=json.dumps(result)), ImageContent(type='image', data=image['data'], mimeType=image['mime_type'])],
+                              structured_content=result)
         return ToolResult(structured_content=result, is_error=result['status'] == 'error')
 
 
@@ -70,6 +75,8 @@ class Catalogue(Provider):
 def _tool(t, output_schema):
     read = t['risk'] == 'read'
     return GatewayTool(name=t['name'], title=t['title'], description=t['description'], parameters=t['input_schema'], output_schema=output_schema,
+                       # ChatGPT hands a file of the conversation to the fields named here.
+                       meta={'openai/fileParams': [t['file_input']]} if t.get('file_input') else None,
                        annotations=ToolAnnotations(title=t['title'], read_only_hint=read, destructive_hint=t['risk'] in ('write', 'sensitive'),
                                                    idempotent_hint=t['idempotent'], open_world_hint=False))
 

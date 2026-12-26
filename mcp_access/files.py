@@ -1,0 +1,106 @@
+"""Pictures in and out of a conversation.
+
+Out: a small copy the model can look at. In: a file the chat app holds, fetched from that app's own file host and
+nowhere else, so an address in a tool call can never be used to reach something else.
+"""
+import base64
+import io
+import urllib.error
+import urllib.request
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .results import ToolError
+
+MAX_BYTES = 10 * 1024 * 1024
+MAX_PIXELS = 50_000_000
+
+
+class ChatFile(BaseModel):
+    """A picture from this conversation. The chat app fills it in; never write the address yourself."""
+    model_config = ConfigDict(extra='ignore')
+    download_url: str = Field(max_length=4000)
+    file_id: str = Field('', max_length=300)
+    mime_type: str | None = None
+    file_name: str | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def given_by_the_app(cls, value):
+        if not isinstance(value, dict) or not value.get('download_url'):
+            raise ValueError('this app did not hand over the file itself. Use create_image_upload_link and give the link to the user')
+        return value
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _get(url):
+    # No proxy and no redirect: the address that was checked is the address that is read.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+    try:
+        with opener.open(urllib.request.Request(url, headers={'User-Agent': 'mcp-access'}), timeout=20) as answer:
+            data = answer.read(MAX_BYTES + 1)
+    except (urllib.error.URLError, OSError, ValueError):
+        raise ToolError('external_service_unavailable', 'The picture could not be fetched. The link may have expired: attach or make the picture again.') from None
+    if len(data) > MAX_BYTES:
+        raise ToolError('invalid_input', 'The picture is larger than 10 MB.')
+    return data
+
+
+def from_chat(file):
+    """The bytes of a picture held by the chat app."""
+    try:
+        url = urlsplit(file.download_url)
+        host, port = (url.hostname or '').lower(), url.port
+    except ValueError:
+        host, port, url = '', None, None
+    ours = any(host == h or (h.startswith('.') and host.endswith(h)) for h in settings.MCP_FILE_HOSTS)
+    if not ours or url.scheme != 'https' or port not in (None, 443) or url.username or url.password:
+        raise ToolError('permission_denied', 'Pictures are only taken from the chat app itself, never from another web address. Use create_image_upload_link instead.')
+    return _get(file.download_url)
+
+
+def from_site(origin, path):
+    """The bytes of a picture that ships with the website (a path such as /images/x.png)."""
+    if not path.startswith('/') or path.startswith('//') or '\\' in path or '..' in path:
+        raise ToolError('not_found', 'This picture has no address on the website.')
+    return _get(origin.rstrip('/') + urllib.request.quote(path, safe='/%'))
+
+
+def _open(data):
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.width * image.height > MAX_PIXELS:
+            raise ToolError('invalid_input', 'The picture has too many pixels.')
+        image.load()
+        return image
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
+        raise ToolError('invalid_input', 'This file is not a picture that can be opened.') from None
+
+
+def extension(data):
+    """jpg, png or webp, read from the file itself."""
+    kind = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}.get(_open(data).format)
+    if not kind:
+        raise ToolError('invalid_input', 'Use a JPG, PNG or WebP picture.')
+    return kind
+
+
+def for_the_model(data):
+    """A copy small enough for every chat app: at most 1024 pixels, on white where it was transparent."""
+    image = ImageOps.exif_transpose(_open(data))
+    image.thumbnail((1024, 1024))
+    if image.mode != 'RGB':
+        image = image.convert('RGBA')
+        white = Image.new('RGBA', image.size, 'white')
+        white.alpha_composite(image)
+        image = white.convert('RGB')
+    out = io.BytesIO()
+    image.save(out, 'JPEG', quality=80, optimize=True)
+    return {'data': base64.b64encode(out.getvalue()).decode(), 'mime_type': 'image/jpeg'}

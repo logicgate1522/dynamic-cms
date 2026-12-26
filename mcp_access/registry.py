@@ -47,6 +47,7 @@ class Capability:
     preview: typing.Callable | None = None
     untrusted: bool = False
     module: str = ''
+    file_input: str = ''  # the ChatFile field, if the tool takes a picture from the conversation
 
     @property
     def group(self):
@@ -60,7 +61,7 @@ class Capability:
         return {
             'name': self.name, 'title': self.title, 'description': self.full_description(), 'group': self.group,
             'scope': self.scope, 'risk': self.risk, 'approval': self.risk == SENSITIVE, 'idempotent': self.risk in (READ, DRAFT) or self.once,
-            'input_schema': self.args.model_json_schema(),
+            'input_schema': self.args.model_json_schema(), 'file_input': self.file_input,
         }
 
     def full_description(self):
@@ -76,7 +77,7 @@ class Capability:
 _found = {}
 
 
-def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False):
+def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, file_input=''):
     def register(fn):
         hints = typing.get_type_hints(fn)
         params = list(inspect.signature(fn).parameters)
@@ -94,9 +95,11 @@ def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False):
             problem = 'needs a docstring: it is the description the AI reads'
         elif not (isinstance(args, type) and issubclass(args, Args)):
             problem = 'the second parameter must be annotated with an Args model'
+        elif file_input and file_input not in args.model_fields:
+            problem = f'file_input names no field: {file_input}'
         if problem:
             raise RegistryError(f'MCP capability "{name}" ({fn.__module__}): {problem}.')
-        _found[name] = Capability(name, title, ' '.join(inspect.getdoc(fn).split()), scope, risk, args, fn, preview, untrusted, fn.__module__)
+        _found[name] = Capability(name, title, ' '.join(inspect.getdoc(fn).split()), scope, risk, args, fn, preview, untrusted, fn.__module__, file_input)
         return fn
     return register
 

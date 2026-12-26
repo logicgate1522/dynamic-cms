@@ -1,4 +1,5 @@
 """What the universal tools do to the CMS, and what they refuse to do."""
+import base64
 import io
 import json
 from dataclasses import replace
@@ -7,10 +8,11 @@ from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from PIL import Image
 
 from api.models import BlogPost, ComponentData, ContentPage, DynamicSection, FormSubmission, PageSEO, Redirect, SiteSettings, UploadedImage
-from mcp_access import registry
-from mcp_access.models import McpApproval, McpOnce
+from mcp_access import files, registry
+from mcp_access.models import McpApproval, McpCall, McpOnce
 
 from .base import McpTestCase
 
@@ -285,3 +287,49 @@ class MediaAndForms(McpTestCase):
         for tool in ('get_tracking_health', 'get_tracking_plan', 'check_launch_readiness', 'list_forms', 'get_section_types', 'get_content_schemas', 'list_redirects', 'list_approval_requests'):
             with self.subTest(tool=tool):
                 self.ok(tool)
+
+
+class ChatPictures(McpTestCase):
+    """A picture out of a conversation into the library, and one shown to the model."""
+    HERE = 'https://files.oaiusercontent.com/file-1?sig=private'
+
+    def picture(self, size=(1600, 900), mode='RGBA', kind='PNG'):
+        out = io.BytesIO()
+        Image.new(mode, size).save(out, kind)
+        return out.getvalue()
+
+    def save(self, url=HERE, data=None, **kw):
+        with mock.patch('mcp_access.files._get', return_value=self.picture() if data is None else data) as self.fetch:
+            return self.run_tool('save_chat_image', {'image': {'download_url': url, 'file_id': 'file-1', 'extra': 1}, 'alt_text': 'The clock from the left'}, **kw)
+
+    def test_saved_then_seen(self):
+        saved = self.save()
+        self.assertEqual(saved['status'], 'completed', saved)
+        self.assertEqual(self.fetch.call_args.args, (self.HERE,))
+        seen = self.ok('view_image', {'image_id': saved['data']['image_id']})
+        shown = Image.open(io.BytesIO(base64.b64decode(seen['image']['data'])))
+        self.assertEqual((shown.size, shown.format, shown.mode), ((1024, 576), 'JPEG', 'RGB'))
+        self.assertEqual(shown.getpixel((5, 5)), (255, 255, 255))  # transparent becomes white, not black
+        self.assertNotIn('private', json.dumps([c.arguments for c in McpCall.objects.all()]))  # the signed address is not kept
+
+    def test_only_the_chat_apps_own_files_are_fetched(self):
+        for url in ('http://files.oaiusercontent.com/x', 'https://example.com/x.png', 'https://oaiusercontent.com.evil.test/x', 'https://evil-oaiusercontent.com/x',
+                    'https://files.oaiusercontent.com@evil.test/x', 'https://a:b@files.oaiusercontent.com/x', 'https://files.oaiusercontent.com:8000/x',
+                    'https://127.0.0.1/x', 'https://169.254.169.254/latest/meta-data/', 'file:///etc/passwd', 'https://[bad/x'):
+            with self.subTest(url):
+                self.assertEqual(self.save(url)['error']['code'], 'permission_denied')
+                self.fetch.assert_not_called()
+
+    def test_what_is_not_a_picture_is_refused(self):
+        self.assertEqual(self.save(data=b'<svg onload=alert(1)>')['error']['code'], 'invalid_input')
+        self.assertEqual(self.save(data=self.picture(mode='RGB', kind='GIF'))['error']['code'], 'invalid_input')
+        self.assertEqual(self.save(scopes=['media:read'])['error']['code'], 'permission_denied')
+        self.assertFalse(UploadedImage.objects.exists())
+
+    def test_an_app_that_sends_only_a_name_is_told_what_to_do(self):
+        for image in ('file-1', {'file_id': 'file-1'}):
+            self.assertIn('create_image_upload_link', self.refused('invalid_input', 'save_chat_image', {'image': image, 'alt_text': 'A clock'})['error']['message'])
+
+    def test_redirects_are_not_followed(self):
+        self.assertIsNone(files._NoRedirect().redirect_request(None, None, 302, '', {}, 'http://127.0.0.1/'))
+

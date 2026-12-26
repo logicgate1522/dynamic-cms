@@ -1,16 +1,19 @@
-"""Images. The AI never sends a web address to fetch: a person or coding client uploads through a one-time link."""
+"""Images. The AI cannot make the server fetch a web address: a picture comes from the chat app's own file host, or through a
+one-time upload link."""
 import hashlib
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 from pydantic import Field
 
 from api.models import UploadedImage
-from api.views import ImageUsageView, RetrieveImage
+from api.views import ImageUsageView, RetrieveImage, UploadedImageViewSet
 
+from .. import files
 from ..models import McpUpload
 from ..registry import SENSITIVE, WRITE, Args, capability
 from ..results import Change, Outcome, Preview, ToolError
@@ -49,6 +52,31 @@ def get_image(ctx, args: OneImage):
     """One image with its details and where the website uses it."""
     image = ctx.call(RetrieveImage, pk=args.image_id)
     return {**{k: image.get(k) for k in SHOWN}, 'usage': ctx.call(ImageUsageView, pk=args.image_id)['usage']}
+
+
+@capability('view_image', scope='media:read', title='Look at an image')
+def view_image(ctx, args: OneImage):
+    """Shows you the picture itself, so you can describe it or make a new one from it. For its text and use, call get_image."""
+    image = ctx.call(RetrieveImage, pk=args.image_id)
+    with UploadedImage.objects.get(pk=args.image_id).image.open('rb') as f:
+        picture = files.for_the_model(f.read())
+    return Outcome(data={k: image.get(k) for k in SHOWN}, image=picture)
+
+
+class ChatImage(Args):
+    image: files.ChatFile
+    alt_text: str = Field(min_length=3, max_length=255, description='What the image shows, for people who cannot see it and for search engines')
+    category: str = Field('general', max_length=60, pattern=r'^[-\w ]+$')
+
+
+@capability('save_chat_image', scope='media:manage', title='Save an image from this chat', risk=WRITE, file_input='image')
+def save_chat_image(ctx, args: ChatImage):
+    """Puts one picture from this conversation (attached, or one you made) into the image library and returns its image_id. It shows nowhere
+    until it is used. If the app cannot hand over the file, use create_image_upload_link."""
+    data = files.from_chat(args.image)
+    upload = SimpleUploadedFile(f'chat-{secrets.token_hex(6)}.{(kind := files.extension(data))}', data, content_type=f'image/{"jpeg" if kind == "jpg" else kind}')
+    saved = ctx.call(UploadedImageViewSet, method='POST', data={'category': args.category, 'alt_text': args.alt_text}, files={'image': upload})
+    return Outcome(data={'image_id': saved['id'], 'image_url': saved.get('image_url')}, resource=f'image:{saved["id"]}', recovery='Delete it with delete_image.')
 
 
 class UploadLink(Args):

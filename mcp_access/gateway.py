@@ -29,7 +29,7 @@ log = logging.getLogger('mcp')
 tool_called = Signal()
 
 MAX_RESULT = 250_000
-SECRET_WORDS = ('password', 'secret', 'token', 'apikey', 'api_key', 'credential', 'authorization', 'private_key')
+SECRET_WORDS = ('password', 'secret', 'token', 'apikey', 'api_key', 'credential', 'authorization', 'private_key', 'download_url')
 
 
 def redact(value):
@@ -107,6 +107,8 @@ def invoke(tool, arguments, assertion):
             out['error'] = {'code': 'too_large', 'message': 'The answer is too large. Use a filter, a smaller page, or ask for one item.', 'fields': None}
         else:
             out['warnings'].append('The change was made, but its details are too large to show.')
+    elif result._image:
+        out['image'] = result._image
     return out
 
 
@@ -129,7 +131,9 @@ def _run(cap, tool, arguments, token, call):
 
 
 def _finish(cap, outcome):
-    return Result(status='completed', tool=cap.name, untrusted_content=cap.untrusted, **outcome.model_dump())
+    result = Result(status='completed', tool=cap.name, untrusted_content=cap.untrusted, **outcome.model_dump(exclude={'image'}))
+    result._image = outcome.image
+    return result
 
 
 def _run_once(cap, args, arguments, ctx):
