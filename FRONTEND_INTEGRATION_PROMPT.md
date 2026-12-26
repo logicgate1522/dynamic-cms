@@ -1537,6 +1537,7 @@ returns 403.
 | POST | `ai/keyword-prompt/` | admin | Body `{path, page_text?, <brief>}` → `{prompt}` |
 | POST | `ai/normalize/` | admin | Body `{kind: section\|page_assist\|seo\|keywords\|page, raw, current?, path?}` |
 | POST | `ai/assistants/` | admin | Body `{path?, about?: [{type, id, label?}], drafts?}` → `{enabled, project, connect_url, assistants: [{id, name, link, connected}], prompt, marker, no_request}`. Behind "Ask ChatGPT / Claude" (`AskAssistant.jsx`): the kit puts the admin's words in place of `marker` and opens `link` + the encoded prompt. Ids only, never content or personal data |
+| POST | `content/built-in/` | admin | Body `{path, blocks: [{name, label, data}]}` → `{saved}`. `AdminProvider` sends each block's defaults once per page, so AI access can read and edit blocks nobody has saved yet and the first publish keeps an `original` revision. Never shown to visitors. See `MCP_GUIDE.md` step 6 |
 | GET | `ai/copy-structure-prompt/` | admin | Copy-structure prompt |
 
 `<brief>` = `keyword, intent, location, audience, supporting, cta`.

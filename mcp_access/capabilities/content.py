@@ -5,7 +5,8 @@ from pydantic import Field
 
 from api.collection_views import CollectionEntriesView, CollectionEntryDetailView
 from api.draft_views import DraftDiscardView, DraftListView, DraftPublishView
-from api.models import ComponentData, DynamicSection
+from api.builtin_content import original, shown
+from api.models import BuiltInContent, ComponentData, DynamicSection
 from api.section_views import (BlogSectionAddView, BlogSectionDetailView, BlogSectionMediaUploadView, BlogSectionListView, BlogSectionReorderView, SectionAddView, SectionDetailView,
                                SectionListView, SectionMediaUploadView, SectionReorderView, SectionSchemaView)
 from api.utils import deep_merge
@@ -30,20 +31,44 @@ def changes_between(before, after, path=''):
     return [] if before == after else [Change(field=path, before=before, after=after)]
 
 
+def _fits(before, after, path):
+    """A design expects the kind of value it has: text for text, a list of cards for a list of cards. Anything else could break the page."""
+    kind = lambda v: 'number' if isinstance(v, (int, float)) and not isinstance(v, bool) else type(v).__name__  # noqa: E731
+    if before is None or after is None:
+        return
+    if kind(before) != kind(after):
+        names = {'str': 'text', 'dict': 'a group of fields', 'list': 'a list', 'bool': 'true or false', 'number': 'a number'}
+        raise ToolError('invalid_input', f'{path} must stay {names.get(kind(before), kind(before))}. Use the shape get_content returned.')
+    if isinstance(before, dict):
+        for key in set(before) & set(after):
+            _fits(before[key], after[key], f'{path}.{key}')
+    elif isinstance(before, list) and before:
+        for n, item in enumerate(after):
+            _fits(before[min(n, len(before) - 1)], item, f'{path}.{n}')
+
+
 class Search(Args):
     search: str = Field('', max_length=120, description='Words to look for in names and text')
+    page: str = Field('', max_length=255, description='Only the blocks on this page, for example /about')
 
 
 @capability('list_content', scope='cms:read', title='List editable content')
 def list_content(ctx, args: Search):
     """The editable blocks of the designed pages (hero, footer, …). Search by name or by words visible on the website.
-    A block appears here once it has been edited at least once; until then the site shows the text built into its design."""
-    needle, out = args.search.lower(), []
-    for c in ComponentData.objects.order_by('name'):
-        live = c.draft_data or c.data
-        if needle and needle not in c.name.lower() and needle not in str(live).lower():
+    A block missing here was never opened in the website's editor: ask the user to open its page once while signed in."""
+    needle, page, out = args.search.lower(), args.page.rstrip('/') or args.page, []
+    design = {b.name: b for b in BuiltInContent.objects.all()}
+    saved = {c.name: c for c in ComponentData.objects.all()}
+    for name in sorted({*design, *saved}):
+        b, c = design.get(name), saved.get(name)
+        live = deep_merge(b.data if b else {}, (c.draft_data or c.data) if c else {})
+        label, pages = (b.label, b.paths) if b else ('', [])
+        if page and page not in [p.rstrip('/') or p for p in pages]:
             continue
-        out.append({'name': c.name, 'has_draft': bool(c.draft_data), 'fields': sorted(live)[:40], 'updated_at': c.updated_at})
+        if needle and needle not in f'{name} {label}'.lower() and needle not in str(live).lower():
+            continue
+        out.append({'name': name, 'label': label, 'pages': pages[:5], 'on_pages': len(pages), 'edited': bool(c and (c.data or c.draft_data)),
+                    'has_draft': bool(c and c.draft_data), 'fields': sorted(live)[:40], 'updated_at': c.updated_at if c else None})
     return {'count': len(out), 'blocks': out[:200], 'more': max(0, len(out) - 200)}
 
 
@@ -51,13 +76,21 @@ class Block(Args):
     name: str = NAME
 
 
+def _block(name):
+    """The stored block, or an empty one that shows the text built into the design."""
+    row = ComponentData.objects.filter(name=name).first()
+    if row is None and BuiltInContent.objects.filter(name=name).exists():
+        row = ComponentData(name=name)
+    if row is None:
+        raise ToolError('not_found', f'No block is called "{name}". Use list_content. A new block is known once its page was opened in the website\'s editor.')
+    return row
+
+
 @capability('get_content', scope='cms:read', title='Read a content block')
 def get_content(ctx, args: Block):
     """One block: what visitors see now, the draft if there is one, and the draft_version that publish_content needs."""
-    row = ComponentData.objects.filter(name=args.name).first()
-    if row is None:
-        raise ToolError('not_found', f'No saved block is called "{args.name}". Use list_content. A block that was never edited has no saved content yet.')
-    return {'name': row.name, 'published': row.data, 'draft': row.draft_data or None, 'schema_key': row.schema_key,
+    row = _block(args.name)
+    return {'name': row.name, 'published': shown(row.name, row.data), 'draft': shown(row.name, row.draft_data) if row.draft_data else None, 'schema_key': row.schema_key,
             'draft_version': digest(row.draft_data) if row.draft_data else None}
 
 
@@ -76,25 +109,25 @@ class DraftBlock(Block):
 @capability('update_content_draft', scope='cms:write', title='Change content (draft)', risk=DRAFT)
 def update_content_draft(ctx, args: DraftBlock):
     """Save changes to a content block as a DRAFT. Visitors see nothing until publish_content. Read the block first."""
-    row = ComponentData.objects.filter(name=args.name).first()
-    if row is None:
-        raise ToolError('not_found', f'No saved block is called "{args.name}". Edit it once on the website first, so its fields are known.')
+    row = _block(args.name)
     if 'schema_key' in args.changes:
         raise ToolError('invalid_input', 'schema_key cannot be changed here.')
-    current = row.draft_data or row.data
+    current = shown(row.name, row.draft_data or row.data)
     unknown = sorted(set(args.changes) - set(current))
     if unknown and not args.allow_new_fields:
         raise ToolError('invalid_input', f'This block has no field called {", ".join(unknown)}. Its fields: {", ".join(sorted(current))}.')
+    for key in set(args.changes) & set(current):
+        _fits(current[key], args.changes[key], key)
     draft = ctx.call(ComponentDataView, method='PATCH', query={'mode': 'draft'}, data=args.changes, name=args.name)
-    return Outcome(data={'name': args.name, 'draft': draft, 'draft_version': digest(draft)}, resource=f'content:{args.name}',
-                   changes=changes_between(row.data, draft), recovery='discard_drafts removes this draft.')
+    return Outcome(data={'name': args.name, 'draft': shown(args.name, draft), 'draft_version': digest(draft)}, resource=f'content:{args.name}',
+                   changes=changes_between(shown(row.name, row.data), shown(row.name, draft)), recovery='discard_drafts removes this draft.')
 
 
 @capability('list_drafts', scope='cms:read', title='List unpublished changes')
 def list_drafts(ctx, args: Args):
     """Everything waiting to be published, with the exact differences from what visitors see."""
     out = ctx.call(DraftListView)
-    out['differences'] = {c.name: [x.model_dump() for x in changes_between(c.data, c.draft_data)]
+    out['differences'] = {c.name: [x.model_dump() for x in changes_between(shown(c.name, c.data), shown(c.name, c.draft_data))]
                           for c in ComponentData.objects.filter(status='draft').exclude(draft_data={})[:50]}
     return out
 
@@ -117,8 +150,8 @@ def publish_content(ctx, args: PublishBlock):
         row.refresh_from_db()
         if row.draft_data or digest(row.data) != args.draft_version:
             raise ToolError('internal_error', 'The change could not be confirmed as published.')
-        previous = row.revisions.filter(data=before).first() if before else None
-    return Outcome(data={'name': args.name, 'published': row.data}, resource=f'content:{args.name}', changes=changes_between(before, row.data),
+        previous = row.revisions.filter(data=before or original(row.name)).first()
+    return Outcome(data={'name': args.name, 'published': shown(row.name, row.data)}, resource=f'content:{args.name}', changes=changes_between(shown(row.name, before), shown(row.name, row.data)),
                    recovery=(f'restore_content_revision with revision_id {previous.pk} brings the earlier version back.' if previous else 'Edit the block again to go back.'),
                    warnings=['Pages refresh within about a minute.'])
 

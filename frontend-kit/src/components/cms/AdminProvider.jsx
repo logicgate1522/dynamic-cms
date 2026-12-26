@@ -143,6 +143,26 @@ export function AdminProvider({ children }) {
         };
     }, []);
 
+    // Tell the server the text built into this page's blocks (once each), so AI access knows blocks nobody has saved yet.
+    const toldRef = useRef(new Set());
+    useEffect(() => {
+        if (!isAdmin) return undefined;
+        const timer = setTimeout(() => {
+            const path = window.location.pathname;
+            const fresh = Object.values(editablesRef.current).filter((e) => e.defaults && !toldRef.current.has(`${path} ${e.name}`));
+            if (!fresh.length) return;
+            fresh.forEach((e) => toldRef.current.add(`${path} ${e.name}`));
+            let blocks;
+            try {
+                blocks = JSON.parse(JSON.stringify(fresh.map((e) => ({ name: e.name, label: e.label, data: e.defaults }))));
+            } catch {
+                return;
+            }
+            apiRequest("content/built-in/", { method: "POST", body: { path, blocks } }).catch(() => {});
+        }, 2500);
+        return () => clearTimeout(timer);
+    }, [isAdmin, editables]);
+
     const addFlusher = useCallback((fn) => {
         flushersRef.current.add(fn);
         return () => flushersRef.current.delete(fn);

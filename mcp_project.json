@@ -22,6 +22,7 @@
     ]
   },
   "not_exposed": {
+    "api/content/built-in/": "The editor records the design's own text by itself; get_content and list_content read it.",
     "admin/*": "Django's own admin: raw tables without business rules.",
     "robots.txt": "Public page, generated.",
     "sitemap*": "Public page, generated. get_sitemap_report shows what is in it.",

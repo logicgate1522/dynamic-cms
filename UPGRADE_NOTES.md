@@ -1,3 +1,11 @@
+# Upgrade Notes — AI access knows every block, also those nobody has edited
+
+- **Action needed:** `migrate` (`api` 0013, a new table), take the kit's `AdminProvider.jsx`, then `MCP_GUIDE.md` step 6 (collect the words
+  once, load them on release). Without step 6 a block becomes known when staff open its page.
+- `list_content` also takes `page`; `update_content_draft` refuses a value of another kind (a group where the design has text).
+- **The first publish of a block keeps the design's own text** as revision `original`, in the editor too.
+- **Contacts:** names are found in fields like `fullName`; the site facts list a form's required consent tick.
+
 # Upgrade Notes — Pictures through AI access, "Ask ChatGPT / Claude"
 
 - **Action needed:** `migrate` (`mcp_access` 0002, one new column with a default).

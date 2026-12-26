@@ -3,6 +3,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .builtin_content import BuiltInContentView
 from . import link_views
 from .collection_views import (
     CollectionEntriesView,
@@ -146,6 +147,7 @@ urlpatterns = [
     path('settings/setup/', SettingsSetupView.as_view(), name='settings-setup'),
     path('ai/seo-prompt/', SeoPromptView.as_view(), name='ai-seo-prompt'),
     path('ai/keyword-prompt/', KeywordPromptView.as_view(), name='ai-keyword-prompt'),
+    path('content/built-in/', BuiltInContentView.as_view(), name='built-in-content'),
     path('ai/assistants/', AssistantsView.as_view(), name='ai-assistants'),
     path('ai/normalize/', NormalizeView.as_view(), name='ai-normalize'),
     path('content/paste-to-build/', PasteToBuildView.as_view(), name='paste-to-build'),

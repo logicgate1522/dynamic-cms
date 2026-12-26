@@ -232,8 +232,10 @@ class ComponentDataView(APIView):
     def keep_original(component):
         """Call before overwriting live content. Text that arrived by migration, seed or import has no revision,
         so its first change through the CMS would otherwise lose it for good."""
-        if component.pk and component.data and not component.revisions.filter(data=component.data).exists():
-            ComponentRevision.objects.create(component=component, data=component.data, saved_by=None, note="original")
+        from .builtin_content import original
+        data = component.data or original(component.name)
+        if component.pk and data and not component.revisions.filter(data=data).exists():
+            ComponentRevision.objects.create(component=component, data=data, saved_by=None, note="original")
 
 
 class ComponentSchemaListView(ListAPIView):

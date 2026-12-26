@@ -54,6 +54,7 @@ that is safe, because the message asks the assistant to look first and change no
 | A tool is missing | You unticked its permission, or the operator switched it off. Reconnect and tick it. |
 | "The draft was changed by someone" | Ask the assistant to read it again. This protects a colleague's work. |
 | "Pictures are only taken from the chat app itself" | The app stores files somewhere new. The log names the host; add it to `MCP_FILE_HOSTS` only if it belongs to that app. |
+| "No block is called …" | That page was never opened in the editor. Open it once while signed in, or do step 6. |
 | "The approval expired" | Ask for the action again. Approvals last 30 minutes. |
 | It asks to sign in again | Normal after 30 days without use, or after *Disconnect all my assistants*. |
 
@@ -163,7 +164,12 @@ def update_price(ctx, args: NewPrice):
 reason in `mcp_project.json` (start from this repo's file). A route that accepts changes while its tools only read needs a line under
 `partly` saying what stays with staff (mark views that only read with `@require_GET`). A test fails while something is undecided.
 
-**6. Migrate and test**
+**6. Teach it the website's own words.** A block's first text is part of the design, so the server does not have it. The editor sends it
+whenever staff open a page. To have all of it from the first minute, with the site running:
+`CMS_USER=… CMS_PASSWORD=… node frontend-kit/acceptance/built-in-content.mjs`, then `manage.py builtin_content save builtin-content.json`.
+Keep the file with the backend and run `manage.py builtin_content load builtin-content.json` on every release. Refresh it when the design changes.
+
+**7. Migrate and test**
 
 ```bash
 python manage.py migrate

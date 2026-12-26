@@ -938,6 +938,33 @@ class FormSubmitTests(AdminAuthMixin, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
+class BuiltInContentTests(AdminAuthMixin, APITestCase):
+    URL = "/api/content/built-in/"
+
+    def test_staff_only_and_only_well_formed_blocks(self):
+        from .models import BuiltInContent
+        body = {"path": "/about?x=1", "blocks": [{"name": "about-hero", "label": "About", "data": {"title": "Hi"}}, {"name": "../x", "data": {"a": 1}},
+                                              {"name": "huge", "data": {"a": "x" * 200_000}}, {"name": "empty", "data": {}}, "nonsense"]}
+        self.assertIn(self.client.post(self.URL, body, format="json").status_code, (401, 403))
+        self.assertEqual(self.admin_client.post(self.URL, body, format="json").json(), {"saved": 1})
+        self.assertEqual(self.admin_client.post(self.URL, body, format="json").json(), {"saved": 0})
+        self.assertEqual(self.admin_client.post(self.URL, [1], format="json").json(), {"saved": 0})
+        self.assertEqual(list(BuiltInContent.objects.values_list("name", "paths")), [("about-hero", ["/about"])])
+
+    def test_the_words_travel_to_another_copy(self):
+        import os
+        import tempfile
+        from django.core.management import call_command
+        from .builtin_content import original, save_blocks
+        from .models import BuiltInContent
+        save_blocks([{"name": "hero", "label": "Hero", "data": {"title": "Hi"}, "paths": ["/", "/b"]}])
+        path = os.path.join(tempfile.mkdtemp(), "words.json")
+        call_command("builtin_content", "save", path, stdout=open(os.devnull, "w"))
+        BuiltInContent.objects.all().delete()
+        call_command("builtin_content", "load", path, stdout=open(os.devnull, "w"))
+        self.assertEqual((original("hero"), BuiltInContent.objects.get().paths), ({"title": "Hi"}, ["/", "/b"]))
+
+
 class PermissionAuditTests(APITestCase):
     """Iterate the whole API URLconf and assert every write method is either
     admin-gated or on the tiny explicit public-write allowlist. This is the

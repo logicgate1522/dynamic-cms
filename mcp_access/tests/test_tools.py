@@ -10,6 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from PIL import Image
 
+from api.builtin_content import save_blocks
 from api.models import BlogPost, ComponentData, ContentPage, DynamicSection, FormSubmission, PageSEO, Redirect, SiteSettings, UploadedImage
 from mcp_access import files, registry
 from mcp_access.models import McpApproval, McpCall, McpOnce
@@ -56,6 +57,25 @@ class Content(McpTestCase):
         self.refused('invalid_input', 'update_content_draft', {'name': '../settings/site', 'changes': {'a': 1}})
         self.refused('not_found', 'update_content_draft', {'name': 'nothing', 'changes': {'a': 1}})
         self.assertFalse(ComponentData.objects.filter(name='nothing').exists())
+
+    def test_text_nobody_has_edited_yet(self):
+        words = {'heading': 'As designed', 'note': 'Small print', 'cards': [{'title': 'One', 'text': 'a'}]}
+        save_blocks([{'name': 'about-hero', 'label': 'About hero', 'data': words}], '/about')
+        listed = self.ok('list_content', {'page': '/about/'})['data']['blocks']
+        self.assertEqual([(b['name'], b['label'], b['edited'], b['fields']) for b in listed], [('about-hero', 'About hero', False, ['cards', 'heading', 'note'])])
+        self.assertEqual(self.ok('get_content', {'name': 'about-hero'})['data']['published'], words)
+        self.refused('invalid_input', 'update_content_draft', {'name': 'about-hero', 'changes': {'heading': {'text': 'x'}}})
+        self.refused('invalid_input', 'update_content_draft', {'name': 'about-hero', 'changes': {'cards': ['One']}})
+        draft = self.ok('update_content_draft', {'name': 'about-hero', 'changes': {'heading': 'Clearer'}})
+        self.assertEqual(draft['changes'], [{'field': 'heading', 'before': 'As designed', 'after': 'Clearer'}])
+        self.assertEqual(draft['data']['draft']['note'], 'Small print')
+        self.assertEqual(self.live('about-hero'), {})
+        done = self.ok('publish_content', {'name': 'about-hero', 'draft_version': draft['data']['draft_version']})
+        self.assertEqual(self.live('about-hero'), {'heading': 'Clearer'})   # the rest keeps following the design
+        old = next(h for h in self.ok('get_content_history', {'name': 'about-hero'})['data'] if h['note'] == 'original')
+        self.assertIn(str(old['id']), done['recovery'])
+        self.ok('restore_content_revision', {'name': 'about-hero', 'revision_id': old['id']})
+        self.assertEqual(self.live('about-hero'), words)
 
     def test_discard(self):
         self.ok('update_content_draft', {'name': 'hero', 'changes': {'heading': 'New'}})

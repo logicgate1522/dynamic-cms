@@ -45,6 +45,18 @@ class ComponentData(models.Model):
         return self.name
 
 
+class BuiltInContent(models.Model):
+    """The text a block shows before anyone edits it. It is part of the design (frontend); see builtin_content.py."""
+    name = models.CharField(max_length=255, unique=True)
+    label = models.CharField(max_length=255, blank=True)
+    data = models.JSONField(default=dict)
+    paths = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+
 class ComponentRevision(models.Model):
     """Immutable snapshot of a ComponentData payload, written on every admin
     PATCH / publish / revert. Revert restores one as a *new* revision."""
