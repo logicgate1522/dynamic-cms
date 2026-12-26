@@ -137,7 +137,8 @@ def update_price(ctx, args: NewPrice):
   change the named fields and send all of it back.
 - **Preview by trying.** For a view that changes only the database: call it inside `transaction.atomic()`, read the result, then
   `transaction.set_rollback(True)`. The person sees exactly what will happen, and what the view refuses never reaches them. Never
-  do this with a view that calls a payment provider or sends a message at once.
+  do this with a view that calls a payment provider or sends a message at once. When `ctx.locking` is true, lock the rows **before**
+  the trial: undoing it also releases the locks it took, and someone could change the row before the real run.
 - Put only what the decision depends on into `state`. A stock count in the state of a price change makes every sale cancel it.
 - **Read what a view returns before exposing it.** Choose the fields (allow-list) where it holds bank or login data.
 - Inside a `preview`, `ctx.locking` is true when the approved action runs: lock the rows you read (`select_for_update`).
@@ -168,7 +169,8 @@ Claude and ChatGPT connect from their own servers.
 2. Generate one secret. Put the same `MCP_SERVICE_TOKEN`, `MCP_PUBLIC_URL` and `MCP_ISSUER_URL` into Django's environment and into
    `mcp.env` (`mcp_server/deploy/mcp.env.example`). Never into the repository.
 3. Compose: `mcp_server/deploy/docker-compose.mcp.yml`. Nginx: `mcp_server/deploy/nginx.conf.template`, **both parts**.
-4. `migrate`, start the container, then set `MCP_ENABLED=1` and restart Django. `manage.py check` refuses a weak secret or `http://`.
+4. `migrate`, start the container, then set `MCP_ENABLED=1` and recreate the Django container (`docker compose up -d backend`; `restart`
+   does not read the env file again). `manage.py check` refuses a weak secret or `http://`.
 5. Check from outside:
    ```bash
    curl -s https://mcp.example.com/.well-known/oauth-protected-resource/mcp        # names both addresses
@@ -187,7 +189,7 @@ Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site dep
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
 | Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; upgrade; run the tests above |
-| Change the secret | New `MCP_SERVICE_TOKEN` in both places, restart both. Connections survive |
+| Change the secret | New `MCP_SERVICE_TOKEN` in both places, recreate both containers (`up -d`, not `restart`). Connections survive |
 
 Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's own port.
 

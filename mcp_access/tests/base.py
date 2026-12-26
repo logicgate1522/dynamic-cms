@@ -26,8 +26,8 @@ ON = dict(MCP_ENABLED=True, MCP_SERVICE_TOKEN=SERVICE, MCP_PUBLIC_URL=PUBLIC, MC
           MCP_APPROVER='', MCP_LOGIN_CHECK='')  # a project's own hooks are tested in the project
 
 
-@override_settings(**ON)
-class McpTestCase(TestCase):
+class McpTools:
+    """The helpers without a base class, so that TransactionTestCase can use them too."""
     scopes = tuple(SCOPES)
 
     @classmethod
@@ -98,3 +98,8 @@ class McpTestCase(TestCase):
 
     def pending(self, result):
         return McpApproval.objects.get(pk=result['approval']['id'])
+
+
+@override_settings(**ON)
+class McpTestCase(McpTools, TestCase):
+    pass
