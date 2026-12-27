@@ -30,7 +30,7 @@ def jpeg(size):
 SEEN = {'path': '/about', 'device': 'phone', 'status': 200, 'title': 'About', 'description': 'D', 'finished_loading': True, 'width': 390, 'height': 3000, 'part': 0, 'parts': 4,
         'shows': {'y': 0, 'height': 3000}, 'notice_hidden': True, 'kept_in': {'sends_data': ['x/api/track']}, 'blocks': [{'name': 'about-hero', 'x': 0, 'y': 0, 'width': 390, 'height': 500}], 'more': False,
         'images': [{'address': 'https://x/a.png', 'alt': 'A', 'blocks': ['about-hero'], 'x': 0, 'y': 5, 'width': 10, 'height': 10, 'state': 'broken'}], 'wide': {'over': 0, 'by': []},
-        'script_errors': [], 'failed_requests': [], 'pictures': {'shown': 1, 'not_shown': [], 'without_alt_text': [], 'on_other_hosts_not_checked': 0}, 'cut_off': [], 'h1': ['About'], 'language': 'en',
+        'script_errors': [], 'failed_requests': [{'address': 'https://x/me', 'what': 'fetch', 'why': 'answered 401'}], 'pictures': {'shown': 1, 'not_shown': [], 'without_alt_text': [], 'on_other_hosts_not_checked': 0}, 'cut_off': [], 'h1': ['About'], 'language': 'en',
         'hidden_from_search': False, 'links': {'checked': 3, 'broken': [], 'not_checked': 1, 'to_other_websites_not_checked': 0, 'dead_anchors': []}, 'found': 'visible', 'times_looked': 1, 'seconds': 1.0}
 
 

@@ -42,6 +42,8 @@ PAGES = {
                   <a href="/r/CODE">r</a><a href="https://other.example/">o</a><a href="#nowhere">n</a>
                   <div style="width:60px;height:20px;overflow:hidden;white-space:nowrap">A long line that does not fit in its box</div>
                   <script>fetch('/api/track', {method: 'POST'}).catch(() => {}); undefinedThing();</script>''',
+    '/slow': '''<p>Top</p><img src="/wide-screens-only.svg" loading="lazy" style="display:none" alt="Hidden here"><div style="height:3000px"></div>
+                <img src="/slow.svg" loading="lazy" width="300" height="300" alt="Late"><script>fetch('/me')</script>''',
     '/loop': '<p>Before</p><script>while (true) {}</script>',
     '/long': '<div style="height:300000px">Long</div>',
     '/cookies': '<p id="c"></p><script>document.getElementById("c").textContent = "cookies:" + document.cookie + " store:" + localStorage.length; document.cookie = "a=1"; localStorage.a = 1;</script>',
@@ -85,13 +87,16 @@ class Web(BaseHTTPRequestHandler):
         if path == '/news':
             site.news += self.command == 'GET'
             body = PAGE.format(title='News', body=f'<p data-track-block="news">{"Fresh words" if site.news > 2 else "Old words"}</p>')
+        elif path == '/slow.svg':
+            time.sleep(3.5)
+            body = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300"/></svg>'
         elif path == '/ok.svg':
             body = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>'
         else:
             body = PAGE.format(title='Test ' + path, body=PAGES[path]) if path in PAGES else None
         data = (body or 'nothing here').encode()
-        self.send_response(200 if body else 404)
-        self.send_header('Content-Type', 'image/svg+xml' if path == '/ok.svg' else 'text/html')
+        self.send_response(200 if body else 401 if path == '/me' else 404)
+        self.send_header('Content-Type', 'image/svg+xml' if path.endswith('.svg') else 'text/html')
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
         if self.command != 'HEAD':
@@ -259,6 +264,11 @@ class Limits(unittest.TestCase):
         clean = self.ok('check', '/')
         self.assertEqual((clean['script_errors'], clean['failed_requests'], clean['wide']['over'], clean['links']['broken']), ([], [], 0, []))
         self.assertEqual(self.ok('check', '/nothing')['status'], 404)
+
+    def test_waits_for_slow_pictures_and_leaves_hidden_ones_out(self):
+        got = self.ok('view', '/slow')
+        self.assertEqual([(i['alt'], i['state']) for i in got['images']], [('Late', 'ok')])
+        self.assertEqual(self.ok('check', '/slow')['pictures']['not_shown'], [])
 
     def test_waits_for_words(self):
         self.web.news = 0

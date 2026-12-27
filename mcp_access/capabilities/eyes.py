@@ -160,7 +160,8 @@ def check_page(ctx, args: Shown):
     if not seen['finished_loading']:
         fault('The page does not finish loading in time', [{'path': seen['path']}])
     fault('Errors in the page\'s own scripts', seen['script_errors'])
-    fault('Requests that fail', seen['failed_requests'])
+    signed_out = [r for r in seen['failed_requests'] if r['why'] == 'answered 401']   # a page asking "who is signed in?" gets this for every visitor
+    fault('Requests that fail', [r for r in seen['failed_requests'] if r not in signed_out])
     fault('Pictures that are not shown', pictures['not_shown'])
     fault('Links that lead nowhere', links['broken'])
     fault('Links to a place on this page that does not exist', links['dead_anchors'])
@@ -173,6 +174,7 @@ def check_page(ctx, args: Shown):
         faults.append({'fault': 'The page has no title', 'found': []})
     return {**{k: seen[k] for k in ('path', 'device', 'status', 'title', 'description', 'h1', 'height', 'hidden_from_search')}, 'redirected': seen.get('redirected', []), 'faults': faults,
             'checked': {'pictures': pictures['shown'], 'links': links['checked']},
+            'normal_for_a_visitor_who_is_not_signed_in': sorted({r['address'] for r in signed_out}),
             'not_checked': {'links': links['not_checked'], 'links_to_other_websites': links['to_other_websites_not_checked'], 'pictures_on_other_hosts': pictures['on_other_hosts_not_checked'],
                             'not_loaded_on_purpose': _kept_in(seen['kept_in']), 'note': 'Forms, buttons and signing in are never tried.'}}
 

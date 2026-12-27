@@ -29,12 +29,12 @@
   const INLINE = /^(inline|contents)$/;
 
   window.__eyes = {
-    async scroll(steps) {           // pictures that load only when they come into view
+    async scroll(steps, wait) {           // pictures that load only when they come into view
       const most = Math.min(steps, Math.ceil(height() / innerHeight));
       for (let n = 1; n <= most; n++) { scrollTo(0, n * innerHeight); await new Promise((r) => setTimeout(r, 70)); }
       scrollTo(0, 0);
-      const end = Date.now() + 2500;
-      while (Date.now() < end && [...document.images].some((i) => !i.complete && i.loading !== "lazy")) await new Promise((r) => setTimeout(r, 80));
+      const end = Date.now() + wait;      // a website that shrinks its pictures on demand needs seconds for the first visitor
+      while (Date.now() < end && [...document.images].some((i) => !i.complete && i.getClientRects().length)) await new Promise((r) => setTimeout(r, 80));
     },
     hideNotice() {
       const all = [...document.querySelectorAll("[data-cms-consent-banner]")].filter(seen);
@@ -83,7 +83,7 @@
     },
     pictures(most) {
       const map = roots();
-      return [...document.images].filter((i) => seen(i) || !i.complete || !i.naturalWidth).slice(0, most).map((i) => {
+      return [...document.images].filter((i) => seen(i) || (i.getClientRects().length && (!i.complete || !i.naturalWidth))).slice(0, most).map((i) => {
         const names = [];
         for (let e = i; e; e = e.parentElement) names.push(...(map.get(e) || []));
         const wanted = i.currentSrc || i.src;
