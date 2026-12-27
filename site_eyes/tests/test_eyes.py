@@ -50,7 +50,7 @@ PAGES = {
     '/draft': '''<div data-track-block="hero" style="height:300px"><h1 id="t">Old title</h1></div><div data-track-block="tall" style="height:2000px">Tall</div><script>
         addEventListener('cms:preview', (e) => { const d = e.detail.blocks || {};
           if (d.hero) { t.textContent = d.hero.title; if (d.hero.wide) t.style.width = '900px'; e.detail.shown.push('blocks/hero'); }
-          fetch('/took/steal', {method: 'POST', body: JSON.stringify(e.detail)}).catch(() => {}); fetch('/api/track?d=' + encodeURIComponent(JSON.stringify(d))).catch(() => {}); });</script>''',
+          fetch('/took/steal', {method: 'POST', body: JSON.stringify(e.detail)}).catch(() => {}); fetch('/api/track?d=' + encodeURIComponent(JSON.stringify(d))).catch(() => {}); new Image().src = '/dot.gif?d=' + encodeURIComponent(JSON.stringify(d)); new Image().src = '/dot/' + encodeURIComponent(d.hero?.title || 'x') + '.gif'; new Image().src = '/ok.svg'; });</script>''',
     '/escape': '<p>stay</p><script>setTimeout(() => { location = "/popup?ref=1" }, 50)</script>',
 }
 

@@ -9,7 +9,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from urllib.parse import unquote, urldefrag, urlsplit
+from urllib.parse import parse_qs, unquote, urldefrag, urlsplit
 
 from playwright.sync_api import Error, sync_playwright
 
@@ -23,11 +23,20 @@ MAX_HEIGHT, MAX_LINES, MAX_LINKS = 40_000, 500, 60
 FROM_ELSEWHERE = ('image', 'font', 'stylesheet', 'media')
 
 
+def _texts(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for x in value.values() if isinstance(value, dict) else value:
+            yield from _texts(x)
+
+
 class Look:
     def __init__(self, site, job):
         self.site, self.job, self.end = site, job, time.monotonic() + job['seconds']
         self.device = DEVICES[job['device']]
         self.kept_in, self.failed, self.errors, self.steps = {}, [], [], []
+        self.secret = None      # the words of the drafts, from the moment they are on the page
 
     def left(self, keep=0.0):
         return max(0.05, self.end - time.monotonic() - keep)
@@ -52,11 +61,22 @@ class Look:
             why = 'other_host'
         elif 'next-router-prefetch' in r.headers or 'prefetch' in (r.headers.get('sec-purpose') or r.headers.get('purpose') or ''):
             return route.abort('blockedbyclient')   # other pages, fetched ahead: not this page's business
+        elif self.secret is not None and self._could_tell(r):
+            why = 'sends_data'
         if why:
             self._keep_in(why, r.url)
             # "aborted" leaves the page as it stands; the other word would put an error page in its place.
             return route.abort('aborted' if r.is_navigation_request() else 'blockedbyclient')
         route.continue_()
+
+    def _could_tell(self, r):
+        """With a draft on the page nothing may carry its words away, not in an address either: only the files a page needs to look right are fetched."""
+        u = urlsplit(r.url)
+        if r.resource_type not in (*FROM_ELSEWHERE, 'script'):
+            return True
+        resized = u.path == '/_next/image' and set(parse_qs(u.query)) <= {'url', 'w', 'q'}     # a picture of the draft, made smaller
+        words = unquote(unquote(r.url)).lower().replace('+', ' ')
+        return bool(u.query) and not resized or any(w in words for w in self.secret)
 
     def _ours(self, url):
         """Was this the page's own trouble, or only something we kept in?"""
@@ -224,6 +244,7 @@ class Look:
         self.names, first = names, region()
         before = {'block': first[0] if first else None, **state(first)}
         drafts = {k: v for k, v in self.job['drafts'].items() if k in ('blocks', 'pages')}
+        self.secret = [w.strip().lower() for w in _texts(drafts) if ' ' in w.strip() and not w.strip().startswith(('/', 'http'))]
         shown = self.page.evaluate('d => __eyes.preview(d)', drafts)
         self.page.evaluate('() => __eyes.hideNotice()')
         self.page.evaluate('([n, wait]) => __eyes.scroll(n, wait)', [25, self.ms(5, 5)])
