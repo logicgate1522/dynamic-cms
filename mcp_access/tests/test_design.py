@@ -35,7 +35,7 @@ class TheLook(McpTestCase):
         made = self.ok('change_design', {'colours': {'ink': '#00102e'}, 'fonts': {'headings': 'Book'}, 'blocks': [{'block': 'hero', 'headline': 'larger', 'screens': 'wide'}, {'block': 'hero', 'space': 'roomy'}]})
         self.assertEqual({c['field']: (c['before'], c['after']) for c in made['changes']}['colours.ink'], ('#101010', '#00102E'))
         self.assertEqual(ComponentData.objects.get(name='site-look').data, {}, 'only a draft')
-        self.check_actions(self.ok('get_design')['data']['actions'], {'change_design': {'colours': {'ink': '#000000'}}, 'restore_content_revision': {'revision_id': 1}})
+        self.check_actions(self.ok('get_design')['data']['actions'], {'change_design': {'colours': {'ink': '#000000'}}, 'restore_content_revision': {'revision_id': getattr(ComponentData.objects.get(name='site-look').revisions.first(), 'pk', 1)}})
         self.ok('publish_content', {'name': 'site-look', 'draft_version': made['data']['draft_version']})
         now = self.ok('get_design')['data']
         self.assertEqual((now['colours']['ink']['now'], now['fonts']['headings']['now']), ('#00102E', 'Book'))
