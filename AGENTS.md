@@ -181,6 +181,7 @@ and add one entry to `ISSUE_REGISTRY.md`. Read that file before an audit.
     Long jobs: `mcp_access/jobs.py` (engine and rules), `capabilities/jobs.py`
     (tools, ready jobs), `manage.py mcp_worker`. Change them only with
     `tests/test_jobs.py` on PostgreSQL: SQLite skips the two-worker tests.
+  - Texts against the shop: `api/product_facts.py` (`PRODUCT_FACTS`). Write no price, discount or delivery date into a text; point to the page's own.
   - Launch readiness: `api/launch_check.py` (`GET launch-check/`). Anything
     that silently hurts a live site belongs here as a blocker or warning,
     and any owner step it asks for is explained in `LAUNCH_GUIDE.md`.

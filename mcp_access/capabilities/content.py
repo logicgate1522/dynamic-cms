@@ -3,10 +3,11 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from api import site_collections
+from api import product_facts, site_collections
 from api.collection_views import CollectionEntriesView, CollectionEntryDetailView
 from api.draft_views import DraftDiscardView, DraftListView, DraftPublishView
 from api.builtin_content import original, shown
+from api.launch_check import _strings
 from api.models import BuiltInContent, ComponentData, DynamicSection, PageSEO
 from api.section_views import (BlogSectionAddView, BlogSectionDetailView, BlogSectionMediaUploadView, BlogSectionListView, BlogSectionReorderView, SectionAddView, SectionDetailView,
                                SectionListView, SectionMediaUploadView, SectionReorderView, SectionSchemaView, _get_host, publish_blocking_reason)
@@ -160,6 +161,12 @@ def _half_a_headline(row, changes):
     return said
 
 
+def _not_the_shops(changes):
+    facts = product_facts.current()
+    wrong = [w for c in changes for _, text in _strings(c.after) for w in product_facts.contradictions(text, facts)] if facts else []
+    return [f'This contradicts the shop: {", ".join(wrong)}. Ask the user, or write it without the number: the page shows the real price and date.'] if wrong else []
+
+
 def all_blocks():
     """Every editable block of the designed pages: built into the design, saved, or both. `edited`: visitors or a draft have other words
     than the design. A block that was changed and put back is not edited."""
@@ -273,7 +280,7 @@ def update_content_draft(ctx, args: DraftBlock):
         _fits(current[key], args.changes[key], key)
     draft = ctx.call(ComponentDataView, method='PATCH', query={'mode': 'draft'}, data=args.changes, name=args.name)
     return Outcome(data={'name': args.name, 'draft': shown(args.name, draft), 'draft_version': digest(draft)}, resource=f'content:{args.name}',
-                   changes=(changes := changes_between(shown(row.name, row.data), shown(row.name, draft))), warnings=_half_a_headline(row, changes), recovery='discard_drafts removes this draft.')
+                   changes=(changes := changes_between(shown(row.name, row.data), shown(row.name, draft))), warnings=[*_half_a_headline(row, changes), *_not_the_shops(changes)], recovery='discard_drafts removes this draft.')
 
 
 @capability('list_drafts', scope='cms:read', title='List unpublished changes')

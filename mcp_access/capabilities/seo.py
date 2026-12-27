@@ -1,6 +1,7 @@
 """Search settings, audits, internal links and redirects. These have no draft step in the CMS, so descriptions say LIVE."""
 from pydantic import Field, model_validator
 
+from api import product_facts
 from api.link_views import LinkAuditView
 from api.models import PageSEO, Redirect
 from api.sitemaps import SitemapReportView
@@ -98,7 +99,8 @@ def audit_site_seo(ctx, args: Args):
     """SEO score of every page, worst first, with what to fix on each. Pages hidden from search on purpose come last and need nothing.
     To solve them: take one page, use audit_page_seo, propose the new text, change it with update_page_seo, audit again.
     It does not measure rankings or traffic."""
-    return ctx.call(SEOAuditRollupView)
+    stale = product_facts.report()
+    return Outcome(data=ctx.call(SEOAuditRollupView), warnings=[f'{len(stale)} texts name a price, discount or date the shop does not have: check_launch_readiness lists them.'] if stale else [])
 
 
 @capability('get_internal_links', scope='seo:read', title='Internal link report')

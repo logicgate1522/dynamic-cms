@@ -81,35 +81,41 @@ def claim_hits():
     return hits
 
 
-def published_hits(pattern, whole=False):
-    """Matches of `pattern` in anything visitors can see (published data only).
-    `whole` reports the full string (trimmed) instead of just the match."""
+def published_texts():
+    """(where, text) of everything visitors can see that is stored in the CMS (published data only)."""
     from .models import BlogPost, ComponentData, ContentPage, DynamicSection, PageSEO, SiteSettings
-    hits = []
 
     def scan(where, blob):
         for path, text in _strings(blob):
-            match = pattern.search(text)
-            if match:
-                shown = (text if len(text) <= 90 else text[:87] + "…") if whole else match.group(0)
-                hits.append({"where": f"{where} → {path}" if path else where, "text": shown})
+            yield f"{where} → {path}" if path else where, text
 
     for row in ComponentData.objects.all():
         if not (row.name or "").startswith("form-"):
-            scan(f"block “{row.name}”", row.data)
+            yield from scan(f"block “{row.name}”", row.data)
     site = SiteSettings.objects.filter(pk=1).first()
     if site:
-        scan("site settings", {k: v for k, v in (site.data or {}).items() if k not in ("ai", "collections")})
+        yield from scan("site settings", {k: v for k, v in (site.data or {}).items() if k not in ("ai", "collections")})
     for row in PageSEO.objects.all():
-        scan(f"SEO /{row.path}", {k: (row.data or {}).get(k) for k in ("seoTitle", "metaDescription", "social")})
+        yield from scan(f"SEO /{row.path}", {k: (row.data or {}).get(k) for k in ("seoTitle", "metaDescription", "social")})
     live_pages = {p.pk for p in ContentPage.objects.filter(status="published")}
     live_posts = {p.pk for p in BlogPost.objects.filter(status="published")}
     for section in DynamicSection.objects.filter(status="published").select_related("content_type"):
         model = section.content_type.model
         if (model == "contentpage" and section.object_id in live_pages) or (model == "blogpost" and section.object_id in live_posts):
-            scan(f"{model} #{section.object_id} section {section.order + 1} ({section.section_type})", section.content)
+            yield from scan(f"{model} #{section.object_id} section {section.order + 1} ({section.section_type})", section.content)
     for post in BlogPost.objects.filter(status="published"):
-        scan(f"article “{post.slug}”", {"title": post.title, "excerpt": post.excerpt})
+        yield from scan(f"article “{post.slug}”", {"title": post.title, "excerpt": post.excerpt})
+
+
+def published_hits(pattern, whole=False):
+    """Matches of `pattern` in anything visitors can see.
+    `whole` reports the full string (trimmed) instead of just the match."""
+    hits = []
+    for where, text in published_texts():
+        match = pattern.search(text)
+        if match:
+            shown = (text if len(text) <= 90 else text[:87] + "…") if whole else match.group(0)
+            hits.append({"where": where, "text": shown})
     return hits
 
 
@@ -206,6 +212,14 @@ def run_launch_check():
             "; ".join(f"“{h['text']}” in {h['where']}" for h in claims[:8]) + (" …" if len(claims) > 8 else ""),
             "Keep only numbers, ratings, credentials, prices and reviews the business can prove; hide or reword the rest.",
             where=claims)
+
+    # 5b2. Prices, discounts and delivery dates in texts that the shop no longer has (CMS-041).
+    from .product_facts import report
+    stale = report()
+    if stale:
+        add("stale-facts", "warning", f"Texts contradict the shop ({len(stale)})",
+            "; ".join(f"{', '.join(h['wrong'])} in {h['where']}" for h in stale[:8]) + (" …" if len(stale) > 8 else ""),
+            "Correct them, best without a number: let the text point to the price and date the page shows from the shop.", where=stale)
 
     # 5c. Article categories: the site's own list, used by every article (R28).
     from .site_collections import category_issues

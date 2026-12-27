@@ -1,3 +1,10 @@
+# Upgrade Notes — Texts that contradict the shop
+
+- New optional setting `PRODUCT_FACTS = 'app.module.function'` (`api/product_facts.py`): which prices, discounts and delivery dates are true now. Launch check, `check_page`,
+  `audit_site_seo` and the answer to `update_content_draft` then name texts that say something else. Empty: nothing changes.
+- `manage.py cms_replace change.json [--by <staff> --apply | --undo]`: a correction prepared beforehand. It refuses when other words stand there now.
+- `site_eyes` sends the words of a checked page along: release it together with the backend.
+
 # Upgrade Notes — The person decides about their own picture
 
 - Take `mcp_access/`, then **refresh the tool list in every connected app**. No migration.

@@ -190,8 +190,8 @@ class Look:
         return {**out, 'title': about['title'], 'description': about['description'], 'height': about['height'], 'h1': facts['h1'], 'language': facts['language'], 'hidden_from_search': facts['noindex'],
                 'script_errors': self.errors[:20], 'failed_requests': self.failed[:30], 'pictures': {'shown': len(images), 'not_shown': trouble[:20], 'without_alt_text': [
                     i['address'] for i in images if i['alt'] is None][:20], 'on_other_hosts_not_checked': len(other)},
-                'wide': self.page.evaluate('() => __eyes.wide()'), 'cut_off': [{k: t[k] for k in ('text', 'blocks', 'y')} for t in text if t.get('cut_off')][:20],
-                'links': {**self._links(facts['links']), 'dead_anchors': facts['dead_anchors']}, 'kept_in': self._kept_in()}
+                'wide': self.page.evaluate('() => __eyes.wide()'), 'cut_off': [{k: t[k] for k in ('text', 'blocks', 'y')} for t in text if t.get('cut_off')][:20], 'words': [t['text'] for t in text],
+                'shown_blocks': sorted({b['name'] for b in about['blocks']}), 'links': {**self._links(facts['links']), 'dead_anchors': facts['dead_anchors']}, 'kept_in': self._kept_in()}
 
     def preview(self, path):
         """The page as it is, then the same page with the drafts laid over it in this browser only. The website never holds or serves them."""
