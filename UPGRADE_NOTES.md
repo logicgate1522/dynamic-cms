@@ -1,3 +1,9 @@
+# Upgrade Notes — The SEO audit judges what visitors get
+
+- `seo/analyze/`: scores rise where the site fills in share texts, share image or structured data by itself. Pages hidden from search no
+  longer count; new fields `hidden_from_search`, `indexable`, `to_fix`. No migration.
+- `list_content` finds a sentence as it is seen on the page, also when the design stores it in pieces, and names its fields.
+
 # Upgrade Notes — ChatGPT and Claude can connect with their published documents
 
 - **Action needed:** take the new `mcp_access/` (one new file, `clients.py`; no migration). Without it both apps are refused at sign-in with

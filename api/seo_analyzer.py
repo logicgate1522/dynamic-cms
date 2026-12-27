@@ -193,9 +193,12 @@ def _metadata_checks(d):
                       "Set robots.index true unless this page must be hidden."))
 
     sitemap = d.get("sitemap") or {}
+    # A page kept out of search on purpose belongs outside the sitemap too.
+    listed = sitemap.get("include", True)
     out.append(_check("sitemap-include", TECHNICAL, "Included in sitemap",
-                      sitemap.get("include", True),
-                      "Page is included in the sitemap." if sitemap.get("include", True)
+                      listed or noindex,
+                      "Page is included in the sitemap." if listed
+                      else "Page is hidden from search, so it is not in the sitemap." if noindex
                       else "Page is excluded from the sitemap.",
                       "Set sitemap.include true."))
 
@@ -385,12 +388,30 @@ def _duplicate_checks(d, path):
     return out
 
 
+def _as_visitors_get_it(d, path):
+    """The page's SEO data with what the site fills in by itself: share texts from the title and description, the site's
+    share image, an article's own title, structured data. Judging only what was typed in reports things as missing that
+    every visitor and search engine gets, and sends people off to type them twice."""
+    from .seo_resolve import resolve_seo
+    final = resolve_seo(path)
+    out = {**d, "social": {**final["social"], **{k: v for k, v in (d.get("social") or {}).items() if v}},
+           "focusKeyword": d.get("focusKeyword") or (d.get("keywords") or {}).get("primary") or ""}
+    if path.startswith("blog/"):
+        out["seoTitle"] = d.get("seoTitle") or final["title"]
+        out["metaDescription"] = d.get("metaDescription") or final["description"]
+    schema = d.get("schema") or {}
+    if final["jsonLd"].get("@graph") and not schema.get("data"):
+        out["schema"] = {**schema, "data": final["jsonLd"]}
+    return out
+
+
 def analyze_page(path, html=None, url=None):
     from .models import PageSEO
 
     path = (path or "").strip("/")
     row = PageSEO.objects.filter(path=path).first()
-    d = (row.data if row else {}) or {}
+    d = _as_visitors_get_it((row.data if row else {}) or {}, path)
+    indexable = (d.get("robots") or {}).get("index") is not False
 
     min_words = DEFAULT_MIN_WORDS
     if path.startswith("blog/"):
@@ -423,6 +444,7 @@ def analyze_page(path, html=None, url=None):
     overall = round(sum(scores.values()) / 4)
     return {
         "path": path,
+        "indexable": indexable,
         "overall": overall,
         "score": overall,
         "technical_score": scores[TECHNICAL],

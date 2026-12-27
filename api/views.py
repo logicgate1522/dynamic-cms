@@ -585,13 +585,18 @@ class SEOAuditRollupView(APIView):
                 "metadata_score": r["metadata_score"],
                 "schema_score": r["schema_score"],
                 "issue_count": len(r["issues"]),
+                "indexable": r["indexable"],
+                "to_fix": [c["label"] for c in r["issues"]] if r["indexable"] else [],
             })
-        rows.sort(key=lambda x: x["overall"])
-        grades = Counter(_grade(r["overall"]) for r in rows)
-        avg = round(sum(r["overall"] for r in rows) / len(rows)) if rows else 0
+        # Pages kept out of search on purpose (sign-in, account) come last and do not lower the site's score.
+        rows.sort(key=lambda x: (not x["indexable"], x["overall"]))
+        scored = [r for r in rows if r["indexable"]]
+        grades = Counter(_grade(r["overall"]) for r in scored)
+        avg = round(sum(r["overall"] for r in scored) / len(scored)) if scored else 0
         return Response({
             "average_score": avg,
             "count_by_grade": dict(grades),
+            "hidden_from_search": len(rows) - len(scored),
             "pages": rows,
         })
 

@@ -1519,7 +1519,7 @@ returns 403.
 | GET | `settings/site/schema/organization/` | public | Organization + WebSite JSON-LD |
 | GET | `seo/` · GET/PATCH `seo/<path>/` | public / admin | Per-page SEO blob (home = `seo/home/`) |
 | GET | `seo/resolve/` · `seo/resolve/<path>/` | public | Fully resolved metadata + JSON-LD (root = home) |
-| GET/POST | `seo/analyze/<path>/` · GET `seo/analyze/` | admin | SEO audits |
+| GET/POST | `seo/analyze/<path>/` · GET `seo/analyze/` | admin | SEO audits, judged on what visitors get (defaults included); the roll-up lists `to_fix` per page and leaves pages hidden from search out of the score |
 | GET · POST | `seo/links/` · `seo/links/analyze/` | admin | Internal-link audit (R34) of the last stored site scan (`tracking/scan/` stores each page's internal links, H1 and main text) · analyse a posted scan without storing it (site-audit) → `{summary, pages, issues: [{id, level: fail\|warn, path, text, fix}], suggestions: [{from, to, anchor, reason}]}` |
 | POST | `seo/validate-schema/` | admin | Validate pasted JSON-LD |
 | GET | `seo/<path>/history/` · POST `…/revert/<id>/` | admin | SEO history |

@@ -47,16 +47,46 @@ def _fits(before, after, path):
             _fits(before[min(n, len(before) - 1)], item, f'{path}.{n}')
 
 
+def _squash(text):
+    return ''.join(str(text).lower().replace('’', "'").replace('“', '"').replace('”', '"').split())
+
+
+def _texts(value, path=''):
+    if isinstance(value, dict):
+        for key, v in value.items():
+            yield from _texts(v, f'{path}.{key}' if path else str(key))
+    elif isinstance(value, list):
+        for n, v in enumerate(value):
+            yield from _texts(v, f'{path}.{n}')
+    elif isinstance(value, str):
+        yield path, _squash(value)
+
+
+def find_words(value, needle):
+    """The fields that hold these words. A sentence on the page is often stored in pieces ("Every day" + "matters."), so
+    neighbouring fields are read as one text, without regard to spaces and capitals."""
+    needle, whole, spans = _squash(needle), '', []
+    for path, text in _texts(value):
+        spans.append((len(whole), len(whole) + len(text), path))
+        whole += text
+    at, found = whole.find(needle) if needle else -1, []
+    while at >= 0 and len(found) < 20:
+        found += [p for start, end, p in spans if start < at + len(needle) and end > at and p not in found]
+        at = whole.find(needle, at + 1)
+    return found
+
+
 class Search(Args):
-    search: str = Field('', max_length=120, description='Words to look for in names and text')
+    search: str = Field('', max_length=300, description='Words seen on the website, copied as they are, or part of a block name')
     page: str = Field('', max_length=255, description='Only the blocks on this page, for example /about')
 
 
 @capability('list_content', scope='cms:read', title='List editable content')
 def list_content(ctx, args: Search):
-    """The editable blocks of the designed pages (hero, footer, …). Search by name or by words visible on the website.
+    """Find where a text on the website lives: search with the words the user sees, and `found_in` names the block and its fields.
+    Without a search: the editable blocks of the designed pages (hero, footer, …).
     A block missing here was never opened in the website's editor: ask the user to open its page once while signed in."""
-    needle, page, out = args.search.lower(), args.page.rstrip('/') or args.page, []
+    needle, page, out = args.search.lower().strip(), args.page.rstrip('/') or args.page, []
     design = {b.name: b for b in BuiltInContent.objects.all()}
     saved = {c.name: c for c in ComponentData.objects.all()}
     for name in sorted({*design, *saved}):
@@ -65,9 +95,10 @@ def list_content(ctx, args: Search):
         label, pages = (b.label, b.paths) if b else ('', [])
         if page and page not in [p.rstrip('/') or p for p in pages]:
             continue
-        if needle and needle not in f'{name} {label}'.lower() and needle not in str(live).lower():
+        found = find_words(live, needle)
+        if needle and needle not in f'{name} {label}'.lower() and not found:
             continue
-        out.append({'name': name, 'label': label, 'pages': pages[:5], 'on_pages': len(pages), 'edited': bool(c and (c.data or c.draft_data)),
+        out.append({'name': name, 'label': label, 'pages': pages[:5], 'on_pages': len(pages), **({'found_in': found} if needle else {}), 'edited': bool(c and (c.data or c.draft_data)),
                     'has_draft': bool(c and c.draft_data), 'fields': sorted(live)[:40], 'updated_at': c.updated_at if c else None})
     return {'count': len(out), 'blocks': out[:200], 'more': max(0, len(out) - 200)}
 

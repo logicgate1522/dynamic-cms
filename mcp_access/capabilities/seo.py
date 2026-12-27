@@ -91,13 +91,15 @@ def restore_page_seo(ctx, args: RestoreSeo):
 
 @capability('audit_page_seo', scope='seo:read', title='Audit a page')
 def audit_page_seo(ctx, args: Page):
-    """Check one page against the CMS's SEO rules: scores and what to fix. Based on saved content; it does not measure rankings or traffic."""
+    """Check one page against the CMS's SEO rules: scores and what to fix, judged on what visitors and search engines get. It does not measure rankings or traffic."""
     return ctx.call(SEOAuditView, path=_row(args.path).path)
 
 
 @capability('audit_site_seo', scope='seo:read', title='Audit the whole site')
 def audit_site_seo(ctx, args: Args):
-    """SEO score of every page, worst first. Based on saved content; it does not measure rankings or traffic."""
+    """SEO score of every page, worst first, with what to fix on each. Pages hidden from search on purpose come last and need nothing.
+    To solve them: take one page, use audit_page_seo, propose the new text, change it with update_page_seo, audit again.
+    It does not measure rankings or traffic."""
     return ctx.call(SEOAuditRollupView)
 
 

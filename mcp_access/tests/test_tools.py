@@ -58,6 +58,14 @@ class Content(McpTestCase):
         self.refused('not_found', 'update_content_draft', {'name': 'nothing', 'changes': {'a': 1}})
         self.assertFalse(ComponentData.objects.filter(name='nothing').exists())
 
+    def test_words_seen_on_the_page_lead_to_their_fields(self):
+        ComponentData.objects.create(name='closing', data={'copy': {'t1': 'A more meaningful ', 't2': 'everyday.', 't3': 'It’s simple'}, 'items': [{'q': 'Open late?'}]})
+        find = lambda words: {b['name']: b['found_in'] for b in self.run_tool('list_content', {'search': words})['data']['blocks']}  # noqa: E731
+        self.assertEqual(find('A more meaningful everyday.')['closing'], ['copy.t1', 'copy.t2'])
+        self.assertEqual(find("it's SIMPLE")['closing'], ['copy.t3'])
+        self.assertEqual(find('open late?')['closing'], ['items.0.q'])
+        self.assertEqual(find('nowhere to be seen'), {})
+
     def test_text_nobody_has_edited_yet(self):
         words = {'heading': 'As designed', 'note': 'Small print', 'cards': [{'title': 'One', 'text': 'a'}]}
         save_blocks([{'name': 'about-hero', 'label': 'About hero', 'data': words}], '/about')

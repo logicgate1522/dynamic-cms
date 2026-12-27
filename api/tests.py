@@ -581,6 +581,29 @@ class SEOAuditTests(AdminAuthMixin, APITestCase):
         from .models import SEOAuditResult
         self.assertEqual(SEOAuditResult.objects.count(), 1)
 
+    def test_audit_judges_what_visitors_get_not_only_what_was_typed(self):
+        SiteSettings.objects.update_or_create(pk=1, defaults={"data": {
+            "siteUrl": "https://site.example", "organization": {"name": "Site"},
+            "seoDefaults": {"defaultOgImage": "https://site.example/share.png", "defaultOgImageAlt": "Site"}}})
+        PageSEO.objects.create(path="about", data={"seoTitle": "About the site", "metaDescription": "Who we are.", "keywords": {"primary": "site"}})
+        ids = {c["id"]: c["passed"] for c in self.admin_client.get("/api/seo/analyze/about/").data["checks"]}
+        for filled_in in ("og-ogtitle", "og-ogdescription", "og-ogimage", "og-ogimagealt", "schema-present", "focus-keyword"):
+            self.assertTrue(ids[filled_in], filled_in)
+        self.assertFalse(ids["desc-length"], "a real problem still shows")
+        SiteSettings.objects.filter(pk=1).update(data={})
+        ids = {c["id"]: c["passed"] for c in self.admin_client.get("/api/seo/analyze/about/").data["checks"]}
+        self.assertFalse(ids["og-ogimage"], "nothing fills it in, so it is missing")
+
+    def test_a_page_hidden_on_purpose_does_not_lower_the_sites_score(self):
+        PageSEO.objects.create(path="about", data={"seoTitle": "About"})
+        alone = self.admin_client.get("/api/seo/analyze/").data
+        PageSEO.objects.create(path="login", data={"robots": {"index": False}, "sitemap": {"include": False}})
+        both = self.admin_client.get("/api/seo/analyze/").data
+        self.assertEqual((both["average_score"], both["hidden_from_search"]), (alone["average_score"], 1))
+        self.assertEqual([p["path"] for p in both["pages"]], ["about", "login"])
+        self.assertIn("Meta description", both["pages"][0]["to_fix"])
+        self.assertEqual(both["pages"][1]["to_fix"], [])
+
     def test_audit_requires_admin(self):
         PageSEO.objects.create(path="x", data={})
         self.assertEqual(self.client.get("/api/seo/analyze/x/").status_code, 401)
