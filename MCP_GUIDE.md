@@ -265,6 +265,12 @@ that a component writes out as a hex value does not follow the look: use the CSS
 **What may be said.** `/mcp-admin/brand/` holds sentences about the business with their source. An assistant can propose, only a person approves, and an approved
 sentence is never edited: a new wording replaces it after its own approval. Assistants read `get_brand_facts` before they write.
 
+**Panels in the chat.** With `MCP_PANELS=1`, apps that support MCP Apps (ChatGPT, Claude) show some answers as a small page; all others get the same text as before.
+Every action that needs approval comes with a card and a button to the approval page. A project gives its own reading tools a panel with `panel=` (`mcp_access/panels.py`):
+a function from the tool's data to a `View`. A panel has no code of the project, loads nothing from any address, and its buttons can only put a sentence into the chat, run a
+reading tool, or open a page of this server. It cannot approve. Test: `python mcp_server/tests/panel.py` (needs playwright). After switching it on, refresh the
+connector in each app: the link between a tool and its panel is part of the tool list.
+
 **Real product pictures.** Image generators redraw products. `place_product_on_scene` puts the real cut-out (transparent PNG or WebP) onto a scene without the product. A
 project whose products are not in the image library can call `brand.placed()` with its own picture, as `place_product_on_scene` does.
 

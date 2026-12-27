@@ -170,6 +170,14 @@ async def scenarios():
     asked = await call(tok, 'create_redirect', {'source': '/e2e-old', 'destination': '/e2e-page'})
     aid, link = asked['approval']['id'], asked['approval']['url']
     early = await call(tok, 'apply_approved_action', {'approval_id': aid})
+    async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
+        ui = (listed['create_redirect'].meta or {}).get('ui', {})
+        card = await c.call_tool('get_approval_request', {'approval_id': aid})
+        page = await c.read_resource(ui.get('resourceUri', 'ui://none'))
+    view = (card.meta or {}).get('view') or {}
+    check('a panel comes with the action: a page without any address of its own, and the only button opens the approval page', page[0].mime_type == 'text/html;profile=mcp-app' and 'src=' not in page[0].text
+          and [b.get('open') for b in view.get('buttons', [])] == [link] and 'view' not in card.structured_content, (ui, view))
+    check('a panel may call reading tools only', ui.get('visibility') == ['model'] and all((t.meta or {}).get('ui', {}).get('visibility') == ['model'] for t in listed.values() if not t.annotations.read_only_hint))
     check('a sensitive action waits for a person', asked['status'] == 'approval_required' and early['error']['code'] == 'requires_approval', (asked, early))
     csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', web.get(link).text)[1]
     web.post(link, data={'decision': 'approve', 'csrfmiddlewaretoken': csrf}, headers={'Referer': DJ + '/'})
@@ -256,7 +264,7 @@ def start_worker():
 SERVICE = secrets.token_urlsafe(40)
 with tempfile.TemporaryDirectory() as tmp:
     manage = Path(opt.manage).resolve()
-    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
+    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_PANELS': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
            'MCP_SERVICE_TOKEN': SERVICE, 'DJANGO_INTERNAL_URL': DJ, 'MCP_PORT': str(opt.port + 1), 'PYTHONPATH': tmp, 'STRIPE_SECRET_KEY': '', 'RESEND_API_KEY': ''}
     module = re.search(r"DJANGO_SETTINGS_MODULE['\"], ['\"]([\w.]+)", manage.read_text())[1]
     # The project's own settings, on a database of its own: the developer's data is never touched.

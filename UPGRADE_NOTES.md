@@ -6,6 +6,11 @@
 - `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
+# Upgrade Notes — Panels in the chat
+
+- `MCP_PANELS=1` in the backend's environment (default off; no migration). Release the backend and `mcp_server` together: the panel page (`panel.html`) is in the service's image.
+- Tools that change something now carry `visibility: ["model"]`: a panel cannot call them. Nothing else changes for apps without panels.
+
 # Upgrade Notes — Brand facts and real product pictures
 
 - Migration `api/0014_brand_facts` (one new table). **Brand facts:** staff or an assistant propose a sentence with its source; only a person approves it, on `/mcp-admin/brand/`
