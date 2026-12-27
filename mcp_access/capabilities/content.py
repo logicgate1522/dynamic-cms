@@ -12,6 +12,7 @@ from api.section_views import (BlogSectionAddView, BlogSectionDetailView, BlogSe
                                SectionListView, SectionMediaUploadView, SectionReorderView, SectionSchemaView, _get_host, publish_blocking_reason)
 from api.utils import deep_merge
 from api.views import ComponentDataView, ComponentHistoryView, ComponentRevertView, ComponentSchemaListView
+from django.core.cache import cache
 from django.db import transaction
 
 from .. import eyes
@@ -93,6 +94,72 @@ def find_in(index, needle):
     return found
 
 
+def fields_inside(index, text):
+    """The other way round: a line on the page that holds the whole text of fields, and words that are no field at all (written into the
+    design). Returns (fields, those other words)."""
+    (whole, spans), words = index, text.split()
+    squashed, at, covered, fields = _squash(text), 0, set(), []
+    for start, end, path in spans:
+        piece = whole[start:end]
+        found = squashed.find(piece, at) if len(piece) >= 3 else -1
+        if found >= 0:
+            at = found + len(piece)
+            covered |= set(range(found, at))
+            fields.append(path)
+    left, n = [], 0
+    for word in words:
+        size = len(_squash(word))
+        if not covered >= set(range(n, n + size)):
+            left.append(word)
+        n += size
+    return (fields, ' '.join(left)) if fields and len(covered) * 2 >= len(squashed) else ([], '')
+
+
+HEADLINES = 7 * 24 * 3600
+
+
+def _headlines_key(name, published):
+    return f'mcp-headlines:{name}:{digest(published)}'
+
+
+def headlines_of(block, published):
+    """The headlines visitors see in this block, each with ALL the fields that make it up. Looks at the page once per text; [] when that is not possible."""
+    key, page = _headlines_key(block, published), _page_of(block)
+    known = cache.get(key)
+    if known is None and eyes.is_on() and page:
+        try:
+            seen = eyes.look('read', page, device='desktop', block=block)
+        except ToolError:
+            return []
+        known = headlines(seen['text'], block, index_words(published))
+        cache.set(key, known, HEADLINES)
+    return known or []
+
+
+def headlines(lines, block, index):
+    whole = {t['headline']: t['whole'] for t in lines if t.get('whole') and block in t['blocks']}
+    out = []
+    for text in whole.values():
+        fields, fixed = find_in(index, text), ''
+        if not fields:
+            fields, fixed = fields_inside(index, text)
+        if fields:
+            out.append({'visitors_read': text, 'fields': fields, **({'words_fixed_in_the_design': fixed} if fixed else {})})
+    return out
+
+
+def _half_a_headline(row, changes):
+    """What to say when a change touches a part of a headline. Uses only what is known already."""
+    said = []
+    for h in cache.get(_headlines_key(row.name, shown(row.name, row.data))) or []:
+        touched = [f for f in h['fields'] if any(f == c.field or f.startswith(c.field + '.') for c in changes)]
+        rest = [f for f in h['fields'] if f not in touched]
+        if touched and (rest or h.get('words_fixed_in_the_design')):
+            other = f'the fields {", ".join(rest)}' if rest else f'the words "{h["words_fixed_in_the_design"]}", which are part of the design'
+            said.append(f'{", ".join(touched)} is only one part of a headline. Visitors read: "{h["visitors_read"]}". The rest comes from {other}. Read the whole headline again with preview_draft before publishing.')
+    return said
+
+
 def all_blocks():
     """Every editable block of the designed pages: built into the design, saved, or both. `edited`: visitors or a draft have other words
     than the design. A block that was changed and put back is not edited."""
@@ -166,7 +233,8 @@ def _block(name):
 
 @capability('get_content', scope='cms:read', title='Read a content block')
 def get_content(ctx, args: Block):
-    """One block: what visitors see now, the draft if there is one, the draft_version that publish_content needs, and what can be done now."""
+    """One block: what visitors see now, the draft if there is one, the draft_version that publish_content needs, and what can be done now.
+    `headlines`: a headline is often stored in several fields; change all of them together."""
     row = _block(args.name)
     version, name = digest(row.draft_data) if row.draft_data else None, {'name': row.name}
     actions = [Action(tool='update_content_draft', arguments=name, needs=['changes']),
@@ -176,7 +244,7 @@ def get_content(ctx, args: Block):
     if version:
         actions.append(Action(tool='discard_drafts', arguments={'names': [row.name]}))
     return {'actions': possible(ctx, *actions), 'name': row.name, 'published': shown(row.name, row.data), 'draft': shown(row.name, row.draft_data) if row.draft_data else None, 'schema_key': row.schema_key,
-            'draft_version': version}
+            'draft_version': version, 'headlines': headlines_of(row.name, shown(row.name, row.data))}
 
 
 @capability('get_content_schemas', scope='cms:read', title='Field rules for content')
@@ -205,7 +273,7 @@ def update_content_draft(ctx, args: DraftBlock):
         _fits(current[key], args.changes[key], key)
     draft = ctx.call(ComponentDataView, method='PATCH', query={'mode': 'draft'}, data=args.changes, name=args.name)
     return Outcome(data={'name': args.name, 'draft': shown(args.name, draft), 'draft_version': digest(draft)}, resource=f'content:{args.name}',
-                   changes=changes_between(shown(row.name, row.data), shown(row.name, draft)), recovery='discard_drafts removes this draft.')
+                   changes=(changes := changes_between(shown(row.name, row.data), shown(row.name, draft))), warnings=_half_a_headline(row, changes), recovery='discard_drafts removes this draft.')
 
 
 @capability('list_drafts', scope='cms:read', title='List unpublished changes')

@@ -134,7 +134,7 @@ class Look:
             finally:
                 self.browser.close()
 
-    # ------------------------------------------------------------ the four tasks
+    # ------------------------------------------------------------ the tasks
 
     def _region(self, block):
         if not block:
@@ -192,6 +192,40 @@ class Look:
                     i['address'] for i in images if i['alt'] is None][:20], 'on_other_hosts_not_checked': len(other)},
                 'wide': self.page.evaluate('() => __eyes.wide()'), 'cut_off': [{k: t[k] for k in ('text', 'blocks', 'y')} for t in text if t.get('cut_off')][:20],
                 'links': {**self._links(facts['links']), 'dead_anchors': facts['dead_anchors']}, 'kept_in': self._kept_in()}
+
+    def preview(self, path):
+        """The page as it is, then the same page with the drafts laid over it in this browser only. The website never holds or serves them."""
+        out, part = self.go(path), self.job['part'] or 1
+        self.page.evaluate('() => __eyes.hideNotice()')
+        names = [self.job['block']] if self.job['block'] else [*self.job['drafts'].get('blocks', {}), *self.job['drafts'].get('sections', [])]
+
+        def region():
+            found = [(n, r) for n in names if (r := self.page.evaluate('b => __eyes.region(b)', n))]
+            return min(found, key=lambda f: f[1]['y']) if found else None
+
+        def state(where):
+            """One picture of the changed place, and what is in it."""
+            seen = {'picture': None, 'text': [], 'wide': self.page.evaluate('() => __eyes.wide()'), 'height': self.page.evaluate('() => __eyes.overview()')['height']}
+            if where is None:
+                return seen
+            name, r = where
+            top, tall = max(0, r['y'] - 8), min(r['height'] + 16, MAX_HEIGHT)
+            parts = max(1, -(-tall // self.device['part']))
+            y = top + (min(part, parts) - 1) * self.device['part']
+            high = max(1, min(self.device['part'], top + tall - y, seen['height'] - y))
+            shot = self.page.screenshot(type='jpeg', quality=82, full_page=True, scale='device', animations='disabled', timeout=self.ms(8, .5), clip={'x': 0, 'y': y, 'width': self.device['width'], 'height': high})
+            inside = [t for t in self.page.evaluate('n => __eyes.text(n)', MAX_LINES) if name in t['blocks']]
+            images = [i for i in self.page.evaluate('n => __eyes.pictures(n)', 150) if name in i['blocks'] and i['state'] != 'ok']
+            return {**seen, 'picture': base64.b64encode(shot).decode(), 'parts': parts, 'text': inside[:120], 'pictures_not_shown': images[:20]}
+        self.names, first = names, region()
+        before = {'block': first[0] if first else None, **state(first)}
+        drafts = {k: v for k, v in self.job['drafts'].items() if k in ('blocks', 'pages')}
+        shown = self.page.evaluate('d => __eyes.preview(d)', drafts)
+        self.page.evaluate('() => __eyes.hideNotice()')
+        self.page.evaluate('([n, wait]) => __eyes.scroll(n, wait)', [25, self.ms(5, 5)])
+        second = (first[0], self.page.evaluate('b => __eyes.region(b)', first[0])) if first else region()
+        after = {'block': second[0] if second else None, **state(second if second and second[1] else None)}
+        return {**out, 'title': self.page.title(), 'part': part, 'shown': shown, 'before': before, 'after': after}
 
     def words(self, path):
         """Look again and again until the words are there: a published change needs a moment to reach the page."""

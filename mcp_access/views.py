@@ -157,13 +157,14 @@ class Consent(AuthorizationView):
         kwargs = super().get_form_kwargs()
         if self.request.method == 'POST':
             data = kwargs['data'].copy()
-            data['scope'] = ' '.join(data.getlist('scope'))  # the ticked permissions
+            useful = {*gateway.open_scopes(), 'offline_access'}
+            data['scope'] = ' '.join(s for s in ' '.join(data.getlist('scope')).split() if s in useful)  # the ticked permissions
             kwargs['data'] = data
         return kwargs
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        used = {c.scope for c in registry.capabilities().values()}
+        used = gateway.open_scopes()    # a permission whose tools are all closed is not asked for, so nobody gives it away unasked
         context['choices'] = [{'scope': s, 'text': settings.MCP_SCOPES[s], 'risky': not s.endswith(':read')}
                               for s in kwargs.get('scopes', []) if s in used]
         context['stay_connected'] = 'offline_access' in kwargs.get('scopes', [])

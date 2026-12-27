@@ -654,6 +654,19 @@ try {
         await publishPage();
         const back = await poll(async () => (await countIn(PAGE, needle)) >= before, { tries: 30, every: 700 });
         check("showing it again brings it back for visitors", !!back);
+        // A draft can be laid over the page in ONE browser (MCP preview_draft). The website itself never has it.
+        const live = (await admin(`home/${hiddenBlock.name}/`)).body || {};
+        const swap = (value) => JSON.parse(JSON.stringify(value), (k, v) => (typeof v === "string" && v.startsWith(needle) ? `${STAMP} preview` : v));
+        const guest = await (await browser.newContext()).newPage();
+        const asked = [];
+        guest.on("request", (r) => asked.push(r.url() + (r.postData() || "")));
+        await guest.goto(`${SITE}${PAGE}`, { waitUntil: "networkidle" });
+        const shown = await guest.evaluate((blocks) => { const detail = { blocks, shown: [] }; dispatchEvent(new CustomEvent("cms:preview", { detail })); return detail.shown; }, { [hiddenBlock.name]: swap(live) });
+        const over = await poll(async () => (await guest.evaluate(() => document.body.innerText)).toLowerCase().includes(`${STAMP} preview`.toLowerCase()), { tries: 10, every: 300 });
+        check("a draft can be looked at before publishing", !!over && shown.includes(`blocks/${hiddenBlock.name}`), `${hiddenBlock.name}: taken by ${shown.join(", ") || "nothing"}`);
+        await guest.reload();
+        check("a previewed draft exists only in that browser", !(await guest.content()).includes(`${STAMP} preview`) && !asked.some((a) => decodeURIComponent(a).includes(`${STAMP} preview`)) && (await countIn(PAGE, `${STAMP} preview`)) === 0);
+        await guest.context().close();
     }
     await ensureEditing(); // the publish above may have left editing off
     // List item: the first list field on the page that belongs to an object item.

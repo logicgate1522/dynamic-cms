@@ -71,10 +71,12 @@
         if (!text || r.width < 2 || r.height < 2 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0) continue;   // also text only for screen readers
         const names = [];
         for (let e = line; e; e = e.parentElement) names.push(...(map.get(e) || []));
+        const title = line.closest("h1,h2,h3,h4,h5,h6");       // a headline can stand in several lines, and its words in several fields
         const cut = /hidden|clip/.test(getComputedStyle(line).overflowX + getComputedStyle(line).overflowY) && (line.scrollWidth > line.clientWidth + 2 || line.scrollHeight > line.clientHeight + 4);
         out.push({
           text: text.slice(0, 1200), kind: (line.closest("h1,h2,h3,h4,h5,h6,button,a,li,label,p")?.tagName || line.tagName).toLowerCase(), blocks: names,
           ...box(r), size: Math.round(parseFloat(s.fontSize)), weight: s.fontWeight, colour: hex(s.color), on: behind(el), font: s.fontFamily.split(",")[0].replace(/["']/g, ""),
+          ...(title ? { headline: [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].indexOf(title), whole: title.innerText.replace(/\s+/g, " ").trim().slice(0, 600) } : {}),
           ...(cut ? { cut_off: true } : {}), ...(r.right > innerWidth + 2 ? { beyond_screen: true } : {}),
         });
         if (out.length >= most) break;
@@ -107,6 +109,12 @@
         if (out.length >= 10) break;
       }
       return { over, by: out.map(({ el, ...o }) => o) };
+    },
+    async preview(drafts) {              // the page's own components take the drafts; `shown` says which did
+      const detail = { ...drafts, shown: [] };
+      dispatchEvent(new CustomEvent("cms:preview", { detail }));
+      await new Promise((r) => setTimeout(r, 400));
+      return detail.shown;
     },
     facts() {
       const ids = (h) => document.getElementById(h) || document.getElementsByName(h)[0];

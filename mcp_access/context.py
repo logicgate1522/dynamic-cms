@@ -41,13 +41,16 @@ class Context:
     def call(self, view, *, method='GET', query=None, data=None, files=None, **kwargs):
         """Call a view FUNCTION (or class) directly. No URL is built from tool input, so input cannot reach another route."""
         view = view.as_view() if hasattr(view, 'as_view') else view
-        factory = RequestFactory(SERVER_NAME=urlsplit(settings.MCP_ISSUER_URL).hostname or 'localhost', HTTP_ACCEPT='application/json')
+        # The view builds addresses of pictures from its request: they must be the public ones, with https and port.
+        at = urlsplit(settings.MCP_ISSUER_URL)
+        factory = RequestFactory(SERVER_NAME=at.hostname or 'localhost', HTTP_ACCEPT='application/json')
+        public = {'secure': at.scheme == 'https', 'SERVER_PORT': str(at.port or (443 if at.scheme == 'https' else 80))}
         query = {k: v for k, v in (query or {}).items() if v is not None}
         if files:
-            request = factory.generic(method, '/', query_params=query) if method == 'GET' else factory.post('/', {**(data or {}), **files}, query_params=query)
+            request = factory.generic(method, '/', query_params=query, **public) if method == 'GET' else factory.post('/', {**(data or {}), **files}, query_params=query, **public)
         else:
             body = b'' if method == 'GET' else json.dumps(data or {}, cls=DjangoJSONEncoder).encode()
-            request = factory.generic(method, '/', body, content_type='application/json', query_params=query)
+            request = factory.generic(method, '/', body, content_type='application/json', query_params=query, **public)
         request.user = request._force_auth_user = self.user  # the second is how DRF accepts an already authenticated user
         request._dont_enforce_csrf_checks = True
         request.mcp_client = self.client_name

@@ -6,6 +6,16 @@
 - `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
+# Upgrade Notes — See a draft before publishing
+
+- **New tool `preview_draft`** (needs `cms:read`): before and after side by side on phone, tablet or desktop. Update together: `mcp_access/`, `site_eyes/` and the kit
+  (`lib/preview.js` is new; `lib/api.js`, `components/cms/useCms.jsx`, `components/dynamic/DynamicPageAdmin.jsx` changed).
+- **Joining spaces stay.** A headline built from pieces ("A Companion" + " for Every Day.") lost its space when a piece was edited. `mergeDefaults` keeps the space of the built-in
+  text, also for text that is already saved.
+- `read_page` and `get_content` answer `headlines`: a visible headline with all its fields. `get_content` can take a few seconds the first time.
+- The consent page offers only permissions with at least one open tool. If you open the first tool of a permission later, connect the app again.
+- Views called by tools see `https` and the port of `MCP_ISSUER_URL`, so picture addresses in answers are `https`.
+
 # Upgrade Notes — New tools can stay closed
 
 - Migration `mcp_access/0004_only_listed_tools`. **If you had closed any tool** (`McpControl.disabled_tools`), the safe mode is switched on: your closed tools stay closed, the framework's

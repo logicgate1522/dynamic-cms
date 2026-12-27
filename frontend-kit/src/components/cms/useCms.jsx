@@ -8,6 +8,7 @@ import Binder from "@/components/cms/Binder";
 import { FloatingTools, PLACE, useFloating } from "@/components/cms/floating";
 import { createInline } from "@/components/cms/inline";
 import { API, apiRequest, isEmpty, mergeDefaults, setPath } from "@/lib/api";
+import { usePreview } from "@/lib/preview";
 import { HIDDEN_KEY, isHidden, stripHidden } from "@/lib/visibility";
 
 /* =========================================
@@ -78,9 +79,11 @@ export function useCms(name, defaults, options = {}) {
         };
     }, [initial, name]);
 
+    const preview = usePreview("blocks", name);
+    const shown = preview ?? remote;
     const published = useMemo(
-        () => mergeDefaults(defaults, isEmpty(remote) ? undefined : remote),
-        [defaults, remote]
+        () => mergeDefaults(defaults, isEmpty(shown) ? undefined : shown),
+        [defaults, shown]
     );
 
     // Admins edit (and see) the latest draft.

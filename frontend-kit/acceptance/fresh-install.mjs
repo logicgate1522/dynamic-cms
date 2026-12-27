@@ -214,6 +214,14 @@ const wrong = [["other", "", "Asia/Singapore", "false true"], ["other", "granted
     ["other", "granted", "Asia/Nicosia", "false true"], ["us", "", "America/New_York", "true false"], ["us", "", "Europe/London", "false true"], ["uk_eu", "granted", "Asia/Singapore", "false true"],
 ].filter(([region, fallback, zone, expected]) => run(`TZ=${zone} node consent-probe.mjs ${region} "${fallback}"`).out.trim() !== expected);
 check("consent before a choice follows region, setting and time zone", wrong.length === 0, JSON.stringify(wrong));
+// A headline in pieces keeps the space between them when a piece is edited (CMS-037).
+writeFileSync(join(app, "api-probe.mjs"), `import { readFileSync } from "node:fs";
+const s = readFileSync("src/lib/api.js", "utf8");
+const from = s.indexOf("function isPlainObject"), to = s.indexOf('// "items.2.title"');
+const merge = new Function(s.slice(from, to).replace("export ", "") + "; return mergeDefaults;")();
+console.log(JSON.stringify([merge({ a: "A clock", b: " for you." }, { b: "Home." }).b, merge("with ", "near"), merge(" x", ", y"), merge(" x", ""), merge("x", "y")]));`);
+const joined = run("node api-probe.mjs").out.trim();
+check("an edited piece of a headline keeps its joining space", joined === '[" Home.","near ",", y","","y"]', joined);
 const build = run(`node ${JSON.stringify(join(resolve(NODE_MODULES), "next/dist/bin/next"))} build`);
 check("next build passes on a fresh install (backend unreachable is fine)", build.ok, build.ok ? "" : build.out.split("\n").filter((l) => /error|Error|Module not found|Can't resolve/.test(l)).slice(0, 4).join(" | "));
 

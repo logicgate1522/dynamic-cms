@@ -40,6 +40,12 @@ def redact(value):
     return value[:500] + '…' if isinstance(value, str) and len(value) > 500 else value
 
 
+def open_scopes():
+    """The permissions that open anything at all here: at least one of their tools is not closed by staff."""
+    control = McpControl.load()
+    return {c.scope for c in registry.capabilities().values() if control.allows(c.name)}
+
+
 def allowed(scopes):
     """The capabilities this connection may see."""
     control = McpControl.load()

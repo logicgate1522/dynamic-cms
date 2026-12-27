@@ -187,7 +187,16 @@ export function mergeDefaults(defaults, override) {
         }
         return out;
     }
-    return override;
+    return typeof defaults === "string" && typeof override === "string" ? keepJoin(defaults, override) : override;
+}
+
+// A headline is often built from pieces ("A Companion" + " for Every Day."), and the space between them lives at the
+// edge of one piece. Nobody sees it while editing, so an edit loses it and two words grow together. It belongs to the design.
+function keepJoin(before, text) {
+    if (!text.trim()) return text;
+    const start = /^\s/.test(before) && /^[\p{L}\p{N}("“‘]/u.test(text) ? " " : "";
+    const end = /\s$/.test(before) && /\S$/.test(text) ? " " : "";
+    return start + text + end;
 }
 
 // "items.2.title" -> value

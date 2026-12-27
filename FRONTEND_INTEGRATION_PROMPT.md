@@ -202,9 +202,12 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   section change — autosaves as a draft (`?mode=draft`). Visitors see only
   what was published from the admin bar's Publish menu.
 - **Never:** an editor that writes live data; a component with its own Save
-  button.
+  button; an address, parameter or cookie that shows a draft. A draft is
+  previewed by handing it to one browser as a `cms:preview` event
+  (`lib/preview.js`, used by MCP `preview_draft`).
 - **Proven by:** acceptance "public data unchanged before publish", "publish
-  copies the draft live", "discard drops the draft".
+  copies the draft live", "discard drops the draft", "a draft can be looked at
+  before publishing", "a previewed draft exists only in that browser".
 
 #### R4 — Session cookie + CSRF auth only
 - **Must:** `isAdmin` comes from `GET auth/session/`. Every admin fetch goes

@@ -245,14 +245,21 @@ Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site dep
 
 `site_eyes/` is a small browser of its own. With it the assistant sees a page as a new visitor does, on a phone, tablet or desktop
 (`view_page`), reads its words and knows the block and field of each (`read_page`), lists faults (`check_page`), and waits after publishing until
-the new words are really there (`wait_for_words`). The permission is `cms:read`, so nobody has to connect again; an app with a saved list of
-tools has to refresh it. Without this service the four tools say that it is not set up.
+the new words are really there (`wait_for_words`). `preview_draft` shows a draft beside the page as it is, before anything is published, one device per call. The permission is `cms:read`, so nobody has to connect again; an app with a saved list of
+tools has to refresh it. Without this service the five tools say that it is not set up.
 
 1. Compose: `site_eyes/deploy/docker-compose.eyes.yml`. It gets a network of its own, shared with Django and **not** with the database, and no port.
 2. `eyes.env` from `site_eyes/deploy/eyes.env.example`: the website's address, a new secret, and the paths that must stay closed: staff pages
    and **addresses that count something when they are read** (short links, referral links).
 3. In Django's environment: `MCP_EYES_URL=http://eyes:8110` and `MCP_EYES_TOKEN=<the same secret>`. Recreate Django.
 4. Ask the assistant: *"Look at the home page on a phone and tell me what you see."*
+
+**How a draft is previewed.** Django sends the draft to `site_eyes`, which opens the public page as a visitor and hands the draft to the page's own components
+(`cms:preview`, kit file `lib/preview.js`). The website never holds it, so there is no secret address that could leak. A page whose kit is older says so
+instead of showing a wrong picture. Update the kit, `mcp_access` and `site_eyes` together.
+
+**Headlines in pieces.** `read_page` and `get_content` list every headline as visitors read it, with all the fields it is made of and words that are part of
+the design (`headlines`). `get_content` looks at the page once per text for that. Changing one piece of a headline brings a warning.
 
 A look takes one Django worker for up to 25 seconds, one look at a time. Have at least three workers. The site's pages must be reachable from the
 container by their public address. Off again: remove `MCP_EYES_URL` and stop the container.

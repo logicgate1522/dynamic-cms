@@ -19,16 +19,17 @@ from rules import DEVICES, Refused, Site
 
 log = logging.getLogger('eyes')
 LOOK = [sys.executable, str(Path(__file__).with_name('look.py'))]
-TASKS = ('view', 'read', 'check', 'words')
+TASKS = ('view', 'read', 'check', 'words', 'preview')
+MOST, MOST_WITH_DRAFTS = 8192, 600_000
 STATUS = {'busy': 429, 'too_slow': 504, 'failed': 502, 'unreachable': 502}
 
 
 def wanted(site, body):
     """A request reduced to the few things that may be asked."""
-    if not isinstance(body, dict) or set(body) - {'task', 'path', 'device', 'block', 'part', 'words'}:
+    if not isinstance(body, dict) or set(body) - {'task', 'path', 'device', 'block', 'part', 'words', 'drafts'}:
         raise Refused('bad_request', 'Unknown input.')
     job = {'task': body.get('task'), 'path': site.path(body.get('path')), 'device': body.get('device', 'phone'), 'block': body.get('block', ''), 'part': body.get('part', 0),
-           'words': body.get('words', '')}
+           'words': body.get('words', ''), 'drafts': body.get('drafts', {})}
     if job['task'] not in TASKS or job['device'] not in DEVICES:
         raise Refused('bad_request', 'Unknown task or device.')
     if not isinstance(job['block'], str) or len(job['block']) > 255 or not all(c.isalnum() or c in '-_' for c in job['block']):
@@ -37,6 +38,10 @@ def wanted(site, body):
         raise Refused('bad_request', 'Unknown part.')
     if not isinstance(job['words'], str) or len(job['words']) > 300 or (job['task'] == 'words') != bool(job['words'].strip()):
         raise Refused('bad_request', 'Give the words to wait for, up to 300 characters.')
+    drafts = job['drafts']
+    if (job['task'] == 'preview') != bool(drafts) or not isinstance(drafts, dict) or set(drafts) - {'blocks', 'pages', 'sections'} or \
+            not all(isinstance(v, list if k == 'sections' else dict) for k, v in drafts.items()):
+        raise Refused('bad_request', 'Give the drafts to show, and only for a preview.')
     return job
 
 
@@ -112,12 +117,14 @@ def handler(eyes):
             started, body = time.monotonic(), {}
             try:
                 size = int(self.headers.get('Content-Length') or 0)
-                if self.path != '/look' or not 0 < size <= 8192:
+                if self.path != '/look' or not 0 < size <= MOST_WITH_DRAFTS:
                     raise Refused('bad_request', 'Unknown request.')
                 try:
                     body = json.loads(self.rfile.read(size))
                 except ValueError:
                     raise Refused('bad_request', 'Unknown request.') from None
+                if size > MOST and not (isinstance(body, dict) and body.get('task') == 'preview'):
+                    raise Refused('bad_request', 'Unknown request.')
                 status, out = 200, eyes.look(body)
             except Refused as exc:
                 status, out = STATUS.get(exc.code, 400), {'error': exc.code, 'message': exc.message}

@@ -11,6 +11,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -179,6 +180,16 @@ class Pages(McpTestCase):
         page = self.authorize(scope=None)
         self.assertContains(page, 'value="cms:read" checked')
         self.assertContains(page, 'value="settings:manage" checked')
+
+    def test_a_permission_whose_tools_are_all_closed_is_not_offered_or_given(self):
+        McpControl(only_listed=True, open_tools=['list_pages']).save()
+        self.browse_as(self.staff)
+        page = self.authorize(scope=None)
+        self.assertContains(page, 'value="cms:read" checked')
+        self.assertNotContains(page, 'value="settings:manage"')
+        sent = {**self.QUERY, 'scope': ['cms:read', 'settings:manage'], 'allow': 'Allow'}
+        with mock.patch('mcp_access.views.AuthorizationView.form_valid', autospec=True, side_effect=lambda view, form: HttpResponse(form.cleaned_data['scope'])):
+            self.assertEqual(self.client.post('/oauth/authorize/', sent, secure=True, HTTP_ORIGIN='https://testserver').content.decode(), 'cms:read')
 
     # What the apps really publish (December 2026), without the parts that play no role.
     APPS = {

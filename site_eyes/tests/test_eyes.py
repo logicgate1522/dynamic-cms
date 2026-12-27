@@ -47,6 +47,10 @@ PAGES = {
     '/loop': '<p>Before</p><script>while (true) {}</script>',
     '/long': '<div style="height:300000px">Long</div>',
     '/cookies': '<p id="c"></p><script>document.getElementById("c").textContent = "cookies:" + document.cookie + " store:" + localStorage.length; document.cookie = "a=1"; localStorage.a = 1;</script>',
+    '/draft': '''<div data-track-block="hero" style="height:300px"><h1 id="t">Old title</h1></div><div data-track-block="tall" style="height:2000px">Tall</div><script>
+        addEventListener('cms:preview', (e) => { const d = e.detail.blocks || {};
+          if (d.hero) { t.textContent = d.hero.title; if (d.hero.wide) t.style.width = '900px'; e.detail.shown.push('blocks/hero'); }
+          fetch('/took/steal', {method: 'POST', body: JSON.stringify(e.detail)}).catch(() => {}); fetch('/api/track?d=' + encodeURIComponent(JSON.stringify(d))).catch(() => {}); });</script>''',
     '/escape': '<p>stay</p><script>setTimeout(() => { location = "/popup?ref=1" }, 50)</script>',
 }
 
@@ -237,6 +241,8 @@ class Limits(unittest.TestCase):
         self.assertNotIn('Secret line', str(got))
         head = next(t for t in got['text'] if t['kind'] == 'h1')
         self.assertEqual((head['colour'], head['on']), ('#ffffff', '#123456'))
+        self.assertEqual((head['headline'], head['whole']), (0, 'Time to rest'))
+        self.assertNotIn('whole', lines['Folded answer'] if 'Folded answer' in lines else {})
         self.assertEqual({t['blocks'][0] for t in self.ok('read', '/', block='section-7')['text']}, {'section-7'})
         self.assertIn('hero', self.refused('no_block', 'view', '/', block='nope')['message'])
 
@@ -269,6 +275,25 @@ class Limits(unittest.TestCase):
         got = self.ok('view', '/slow')
         self.assertEqual([(i['alt'], i['state']) for i in got['images']], [('Late', 'ok')])
         self.assertEqual(self.ok('check', '/slow')['pictures']['not_shown'], [])
+
+    def test_a_draft_is_laid_over_the_page_and_never_leaves_it(self):
+        seen = self.ok('preview', '/draft', drafts={'blocks': {'hero': {'title': 'Secret plan', 'wide': True}, 'elsewhere': {'title': 'x'}}})
+        self.assertEqual((seen['shown'], seen['before']['block'], seen['after']['block']), (['blocks/hero'], 'hero', 'hero'))
+        self.assertEqual(([t['text'] for t in seen['before']['text']], [t['text'] for t in seen['after']['text']]), (['Old title'], ['Secret plan']))
+        self.assertEqual(seen['before']['wide']['over'], 0)
+        self.assertGreater(seen['after']['wide']['over'], 400)
+        self.assertTrue(seen['before']['picture'] and seen['after']['picture'] and seen['before']['picture'] != seen['after']['picture'])
+        self.assertNotIn('Secret', str(self.web.hits))
+        self.assertIn('Old title', str(self.ok('read', '/draft')['text']), 'the next look starts afresh')
+        tall = self.ok('preview', '/draft', block='tall', part=2, drafts={'blocks': {'tall': {}}})
+        self.assertEqual((tall['part'], tall['before']['parts'], tall['shown']), (2, 3, []))
+
+    def test_drafts_only_for_a_preview(self):
+        for more in ({}, {'drafts': {}}, {'drafts': []}, {'drafts': {'script': {}}}, {'drafts': {'blocks': 'x'}}, {'drafts': {'blocks': {}, 'sections': {}}}):
+            self.refused('bad_request', 'preview', '/', **more)
+        self.refused('bad_request', 'read', '/', drafts={'blocks': {'a': {}}})
+        self.refused('bad_request', 'read', '/', words='x' * 9000)
+        self.ok('preview', '/draft', drafts={'blocks': {'hero': {'title': 'x' * 20000}}})
 
     def test_waits_for_words(self):
         self.web.news = 0

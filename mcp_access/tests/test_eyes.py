@@ -6,6 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from django.core.checks import run_checks
+from django.http import JsonResponse
 from django.test import override_settings
 from PIL import Image
 
@@ -137,3 +138,69 @@ class Eyes(McpTestCase):
         with override_settings(MCP_EYES_TOKEN='short'):
             self.assertIn('mcp.E004', [e.id for e in run_checks()])
         self.assertNotIn('mcp.E004', [e.id for e in run_checks()])
+
+    def previewed(self, *shown, **after):
+        state = {'block': 'about-hero', 'picture': jpeg((780, 900)), 'parts': 1, 'text': [line('Old words', 'about-hero')], 'wide': {'over': 0, 'by': []}, 'height': 3000, 'pictures_not_shown': []}
+        self.reply = 200, {'shown': list(shown), 'before': state, 'after': {**state, 'text': [line('New words', 'about-hero')], **after}}
+
+    def test_a_draft_beside_the_page_as_it_is(self):
+        self.refused('conflict', 'preview_draft', {'path': '/about'})
+        self.assertEqual(self.asked, [], 'without a draft no page is opened')
+        saved = self.ok('update_content_draft', {'name': 'about-hero', 'changes': {'lead': 'New words'}})['data']
+        self.ok('update_content_draft', {'name': 'footer', 'changes': {'note': 'Other'}})
+        self.previewed('blocks/about-hero', wide={'over': 40, 'by': []}, text=[line('New words', 'about-hero', cut_off=True)])
+        seen = self.ok('preview_draft', {'path': '/about', 'device': 'tablet'})
+        sent = self.asked[-1][2]
+        self.assertEqual((sent['task'], sent['device'], sorted(sent['drafts']['blocks'])), ('preview', 'tablet', ['about-hero', 'footer']))
+        self.assertEqual(sent['drafts']['blocks']['about-hero']['lead'], 'New words')
+        data = seen['data']
+        self.assertEqual((data['drafts_on_this_page'], data['texts_now'], data['texts_with_the_draft'][0]['text'], len(data['faults'])), (['about-hero'], ['Old words'], 'New words', 2))
+        size = Image.open(io.BytesIO(base64.b64decode(seen['image']['data']))).size
+        self.assertAlmostEqual(size[0] / size[1], (780 * 2 + 24) / 900, delta=.02)
+        self.assertEqual(data['actions'], [{'tool': 'publish_content', 'possible': True, 'arguments': {'name': 'about-hero', 'draft_version': saved['draft_version']}}])
+        self.check_actions(data['actions'])
+        self.assertEqual(ComponentData.objects.get(name='about-hero').data, {}, 'looking publishes nothing')
+
+    def test_a_page_that_did_not_take_the_draft_is_said_so(self):
+        self.ok('update_content_draft', {'name': 'footer', 'changes': {'note': 'Other'}})
+        self.previewed()
+        self.assertIn('could not see it', str(self.refused('conflict', 'preview_draft', {'path': '/about'})))
+        self.refused('conflict', 'preview_draft', {'path': '/about', 'block': 'about-hero'})
+        self.previewed('blocks/footer', picture=None, block=None)
+        self.assertIn('hidden', str(self.ok('preview_draft', {'path': '/about', 'block': 'footer'})['warnings']))
+
+    def test_the_draft_of_a_section(self):
+        page = ContentPage.objects.create(path='guide', title='Guide', status='published')
+        one, two, off = (DynamicSection.objects.create(host=page, section_type='rich_text', order=n, content={'title': f'T{n}', 'content': ['x']}, status=s) for n, s in enumerate(('published', 'published', 'draft')))
+        self.ok('update_section_draft', {'kind': 'cms_page', 'key': 'guide', 'section_id': two.pk, 'changes': {'title': 'Better'}})
+        self.previewed('pages/content:guide', block=f'section-{two.pk}')
+        seen = self.ok('preview_draft', {'path': '/guide'})['data']
+        drafts = self.asked[-1][2]['drafts']
+        self.assertEqual(drafts['sections'], [f'section-{two.pk}'])
+        self.assertEqual([s['content']['title'] for s in drafts['pages']['content:guide']], ['T0', 'Better'], 'a section that is not published stays away')
+        self.assertNotIn('draft_content', str(drafts))
+        self.assertEqual((seen['drafts_on_this_page'], [a['tool'] for a in seen['actions']]), ([f'section-{two.pk}'], ['publish_page_drafts']))
+        self.check_actions(seen['actions'])
+
+    def test_a_headline_in_pieces_is_shown_as_one(self):
+        whole = 'Every day matters. Always'
+        self.reply = 200, {'text': [line('Every day', 'about-hero', headline=0, whole=whole), line('matters. Always', 'about-hero', y=40, headline=0, whole=whole), line('Built words', 'about-hero')]}
+        page = self.ok('read_page', {'path': '/about'})['data']
+        headline = {'visitors_read': whole, 'fields': ['title.0', 'title.1'], 'words_fixed_in_the_design': 'Always'}
+        self.assertEqual(page['headlines'], [{'block': 'about-hero', **headline}])
+        self.assertEqual(page['lines'][1]['edit'], [{'block': 'about-hero', 'fields': ['title.1'], 'words_fixed_in_the_design': 'Always'}])
+        self.assertEqual(self.ok('get_content', {'name': 'about-hero'})['data']['headlines'], [headline])
+        looked = len(self.asked)
+        self.ok('get_content', {'name': 'about-hero'})
+        self.assertEqual(len(self.asked), looked, 'one look for one text')
+        said = self.ok('update_content_draft', {'name': 'about-hero', 'changes': {'title': ['Every night', 'matters.']}})['warnings']
+        self.assertIn('"Always", which are part of the design', str(said))
+        self.assertFalse(self.ok('update_content_draft', {'name': 'about-hero', 'changes': {'lead': 'x y z'}}).get('warnings') and 'lead' in str(said))
+        self.reply = 503, {'error': 'busy', 'message': 'Busy'}
+        self.assertEqual(self.ok('get_content', {'name': 'footer'})['data']['headlines'], [], 'reading works while the browser does not')
+
+    def test_addresses_in_answers_are_the_public_ones(self):
+        from mcp_access.context import Context
+        for issuer in ('https://api.example.com', 'http://localhost:8000', 'https://api.example.com:8443'):
+            with override_settings(MCP_ISSUER_URL=issuer, ALLOWED_HOSTS=['*']):
+                self.assertEqual(Context(self.staff).call(lambda request: JsonResponse({'at': request.build_absolute_uri('/x.png')})), {'at': issuer + '/x.png'})

@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAdmin } from "@/components/cms/AdminProvider";
 import { HeaderSpacerClient } from "@/components/dynamic/HeaderSpacer";
+import DynamicPageRenderer from "@/components/dynamic/DynamicPageRenderer";
 import SectionSlot from "@/components/dynamic/SectionSlot";
 import { apiRequest } from "@/lib/api";
+import { usePreview } from "@/lib/preview";
 
 /* =========================================
    Wraps a CMS page (content page or dynamic blog
@@ -24,6 +26,7 @@ export default function DynamicPageAdmin({ kind = "content", hostKey, children }
     const [host, setHost] = useState(null);
     const [sections, setSections] = useState(null);
     const [error, setError] = useState("");
+    const preview = usePreview("pages", `${kind}:${String(hostKey).replace(/^\/+|\/+$/g, "")}`);
 
     const base = kind === "blog" ? `blog/${hostKey}` : `content/${hostKey}`;
 
@@ -61,6 +64,15 @@ export default function DynamicPageAdmin({ kind = "content", hostKey, children }
         });
         return () => setDynamicHost(null);
     }, [isAdmin, host, sections, kind, hostKey, base, load, setDynamicHost]);
+
+    if (!isAdmin && preview) {
+        return (
+            <>
+                {kind === "content" ? <HeaderSpacerClient sections={preview} /> : null}
+                <DynamicPageRenderer sections={preview} />
+            </>
+        );
+    }
 
     if (!isAdmin || !sections) {
         return error && isAdmin ? <>{children}<p className="cms-ui p-4 text-[13px] text-[#B42318]">{error}</p></> : children;
