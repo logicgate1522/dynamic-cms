@@ -479,6 +479,9 @@ SITEMAP_SOURCES = [
 
 
 # ==================== AI ACCESS (MCP) ====================
+# A shop names the function that says which prices and delivery dates are true now; texts are then compared with it (api/product_facts.py).
+PRODUCT_FACTS = ''
+
 # Off until MCP_ENABLED=1. See MCP_GUIDE.md. A project adds its own tools with capability_modules=[...].
 from mcp_access.conf import configure as configure_mcp  # noqa: E402
 

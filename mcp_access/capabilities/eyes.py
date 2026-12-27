@@ -6,7 +6,7 @@ from typing import Literal
 from PIL import Image
 from pydantic import Field
 
-from api import look
+from api import look, product_facts
 from api.models import ComponentData, DynamicSection
 from api.section_views import _get_host
 
@@ -167,7 +167,7 @@ def read_page(ctx, args: Read):
 @capability('check_page', scope='cms:read', title='Check a page for faults', untrusted=True)
 def check_page(ctx, args: Shown):
     """Opens one page and lists what is wrong with it for visitors: script errors, requests that fail, links of this website that lead nowhere,
-    pictures that do not load or have no description, text that is cut off, content wider than the screen. It judges nothing about design."""
+    pictures that do not load or have no description, text that is cut off, content wider than the screen, prices and dates that contradict the shop. It judges nothing about design."""
     seen = eyes.look('check', args.path, device=args.device)
     wide, links, pictures = seen['wide'], seen['links'], seen['pictures']
     faults = []
@@ -188,6 +188,11 @@ def check_page(ctx, args: Shown):
     fault(f'Content is {wide["over"]} pixels wider than the screen', wide['by'] or ([{'by': wide['over']}] if wide['over'] else []))
     fault('Text that is cut off', seen['cut_off'])
     fault('Pictures without a description (alt text)', pictures['without_alt_text'])
+    facts = product_facts.current()
+    if facts:       # what a visitor reads, and what the blocks of this page hold folded away or for search engines only
+        read = [{'text': t[:300], 'wrong': wrong} for t in dict.fromkeys(seen.get('words', [])) if (wrong := product_facts.contradictions(t, facts))]
+        here = tuple(f'block “{b}”' for b in seen.get('shown_blocks', []))
+        fault('Prices, discounts or dates that contradict the shop', read + [r for r in product_facts.report() if here and r['where'].startswith(here)])
     if len(seen['h1']) != 1:
         faults.append({'fault': f'The page has {len(seen["h1"])} main headings (h1) instead of one', 'found': seen['h1']})
     if not seen['title']:

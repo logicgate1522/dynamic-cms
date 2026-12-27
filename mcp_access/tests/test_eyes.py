@@ -101,6 +101,18 @@ class Eyes(McpTestCase):
         self.reply = 200, {'status': 404, 'h1': [], 'wide': {'over': 90, 'by': []}, 'links': {**SEEN['links'], 'broken': [{'path': '/x', 'why': 'answered 404'}]}}
         self.assertEqual(len(self.ok('check_page', {'path': '/about'})['data']['faults']), 4)
 
+    @override_settings(PRODUCT_FACTS='api.tests_product_facts.facts')
+    def test_a_price_or_date_the_shop_does_not_have(self):
+        ComponentData.objects.create(name='about-faq', data={'answer': 'Delivery from 2 February 2027.'})        # folded away: visitors do not see it at first, search engines do
+        ComponentData.objects.create(name='elsewhere', data={'answer': 'Only S$1.'})
+        self.reply = 200, {'words': ['Now S$ 311.40', 'Now S$ 179'], 'shown_blocks': ['about-faq']}
+        fault = next(f for f in self.ok('check_page', {'path': '/about'})['data']['faults'] if 'contradict' in f['fault'])
+        self.assertEqual([r['text'] for r in fault['found']], ['Now S$ 311.40', 'Delivery from 2 February 2027.'])
+        self.assertIn('2 texts', str(self.ok('audit_site_seo')['warnings']))
+        draft = self.ok('update_content_draft', {'name': 'elsewhere', 'changes': {'answer': 'Now S$2, 40% off.'}})
+        self.assertIn('S$2 (no price', str(draft['warnings']))
+        self.assertNotIn('contradicts', str(self.ok('update_content_draft', {'name': 'elsewhere', 'changes': {'answer': 'Now S$179, 40% off.'}})['warnings']))
+
     def test_publishing_names_the_next_look(self):
         draft = self.ok('update_content_draft', {'name': 'about-hero', 'changes': {'lead': 'Fresh words'}})
         step = self.ok('publish_content', {'name': 'about-hero', 'draft_version': draft['data']['draft_version']})['data']['next']
