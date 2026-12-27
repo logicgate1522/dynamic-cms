@@ -48,6 +48,7 @@ class Possible(McpTestCase):
             return self.check_actions(answers, fill)
         self.assertEqual(now(), {'update_content_draft': True, 'publish_content': False, 'restore_content_revision': False})
         self.ok('update_content_draft', {'name': 'hero', 'changes': {'heading': 'New'}})
+        fill['restore_content_revision']['revision_id'] = self.ok('get_content_history', {'name': 'hero'})['data'][-1]['id']
         self.assertEqual(now(), {'update_content_draft': True, 'publish_content': True, 'restore_content_revision': True, 'discard_drafts': True})
         self.ok('publish_content', fill['publish_content'])
         fill['restore_content_revision']['revision_id'] = self.ok('get_content_history', {'name': 'hero'})['data'][-1]['id']
