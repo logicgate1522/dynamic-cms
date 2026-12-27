@@ -1,0 +1,9 @@
+{
+  "colours": {
+    "accent": { "label": "Accent", "css": ["--site-accent"], "default": "#0F9E86", "used_for": "Small headings, links and ticks", "readable_on": [["white", 3]] },
+    "ink": { "label": "Ink", "css": ["--site-ink"], "default": "#123A5C", "used_for": "Headings and dark cards", "readable_on": [["white", 4.5]] },
+    "dark": { "label": "Dark band", "css": ["--site-dark"], "default": "#06182F", "used_for": "The darkest bands, under white text", "readable_on": [["white", 4.5]] },
+    "white": { "label": "Page", "css": [], "default": "#FFFFFF", "used_for": "The page itself" }
+  },
+  "fonts": {}
+}

@@ -18,6 +18,7 @@ from rules import DEVICES, Refused, Site
 READER = Path(__file__).with_name('page.js').read_text()
 AGENT = {True: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{} Mobile Safari/537.36 SiteEyes/1.0',
          False: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{} Safari/537.36 SiteEyes/1.0'}
+LOOK = 'site-look'     # the block with the site's colours and spacing (api/look.py)
 MAX_HEIGHT, MAX_LINES, MAX_LINKS = 40_000, 500, 60
 FROM_ELSEWHERE = ('image', 'font', 'stylesheet', 'media')
 
@@ -199,8 +200,11 @@ class Look:
         self.page.evaluate('() => __eyes.hideNotice()')
         names = [self.job['block']] if self.job['block'] else [*self.job['drafts'].get('blocks', {}), *self.job['drafts'].get('sections', [])]
 
+        def place(name):        # the look of the whole site has no place of its own: the page from the top
+            return {'x': 0, 'y': 0, 'width': self.device['width'], 'height': self.page.evaluate('() => __eyes.overview()')['height']} if name == LOOK else self.page.evaluate('b => __eyes.region(b)', name)
+
         def region():
-            found = [(n, r) for n in names if (r := self.page.evaluate('b => __eyes.region(b)', n))]
+            found = [(n, r) for n in names if (r := place(n))]
             return min(found, key=lambda f: f[1]['y']) if found else None
 
         def state(where):
@@ -214,8 +218,8 @@ class Look:
             y = top + (min(part, parts) - 1) * self.device['part']
             high = max(1, min(self.device['part'], top + tall - y, seen['height'] - y))
             shot = self.page.screenshot(type='jpeg', quality=82, full_page=True, scale='device', animations='disabled', timeout=self.ms(8, .5), clip={'x': 0, 'y': y, 'width': self.device['width'], 'height': high})
-            inside = [t for t in self.page.evaluate('n => __eyes.text(n)', MAX_LINES) if name in t['blocks']]
-            images = [i for i in self.page.evaluate('n => __eyes.pictures(n)', 150) if name in i['blocks'] and i['state'] != 'ok']
+            inside = [t for t in self.page.evaluate('n => __eyes.text(n)', MAX_LINES) if name == LOOK or name in t['blocks']]
+            images = [i for i in self.page.evaluate('n => __eyes.pictures(n)', 150) if (name == LOOK or name in i['blocks']) and i['state'] != 'ok']
             return {**seen, 'picture': base64.b64encode(shot).decode(), 'parts': parts, 'text': inside[:120], 'pictures_not_shown': images[:20]}
         self.names, first = names, region()
         before = {'block': first[0] if first else None, **state(first)}
@@ -223,7 +227,7 @@ class Look:
         shown = self.page.evaluate('d => __eyes.preview(d)', drafts)
         self.page.evaluate('() => __eyes.hideNotice()')
         self.page.evaluate('([n, wait]) => __eyes.scroll(n, wait)', [25, self.ms(5, 5)])
-        second = (first[0], self.page.evaluate('b => __eyes.region(b)', first[0])) if first else region()
+        second = (first[0], place(first[0])) if first else region()
         after = {'block': second[0] if second else None, **state(second if second and second[1] else None)}
         return {**out, 'title': self.page.title(), 'part': part, 'shown': shown, 'before': before, 'after': after}
 

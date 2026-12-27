@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import look
 from .models import BuiltInContent
 from .utils import deep_merge
 
@@ -39,6 +40,8 @@ def save_blocks(blocks, path=""):
 
 
 def original(name):
+    if name == look.NAME:
+        return look.defaults()
     row = BuiltInContent.objects.filter(name=name).first()
     return row.data if row else {}
 

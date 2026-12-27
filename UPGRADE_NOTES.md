@@ -13,6 +13,13 @@
 - `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
+# Upgrade Notes — The look
+
+- **New block `site-look`:** colours and fonts that the project lists in `lib/look.json`, and per block more or less space and a larger or smaller headline, for phones and for wider screens.
+  New files: `api/look.py`, `lib/look.js`, `lib/look.json` (ADAPT), `components/cms/SiteLook.jsx`; put `<SiteLook />` in the root layout and set `SITE_LOOK` in Django to a copy of `look.json`.
+  Without them nothing changes. New MCP tools: `get_design`, `change_design`. Drafts, preview, publishing and undo are those of every block.
+- Update `site_eyes` too: a preview of the look shows the whole page.
+
 # Upgrade Notes — See a draft before publishing
 
 - **New tool `preview_draft`** (needs `cms:read`): before and after side by side on phone, tablet or desktop. Update together: `mcp_access/`, `site_eyes/` and the kit

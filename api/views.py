@@ -33,7 +33,7 @@ from .models import (
     SiteSettings,
     UploadedImage,
 )
-from . import schema_builders
+from . import look, schema_builders
 from .seo_resolve import resolve_seo
 from .form_validation import validate_submission
 from .schema_validation import validate_against_schema
@@ -176,6 +176,9 @@ class ComponentDataView(APIView):
             base = (component.draft_data or component.data) if draft_mode else component.data
             merged = deep_merge(base or {}, payload)
             merged.pop("schema_key", None)  # not part of the content payload
+            if name == look.NAME and (wrong := look.errors(merged, component.data)):
+                transaction.set_rollback(True)
+                return Response(wrong, status=status.HTTP_400_BAD_REQUEST)
 
             if schema is not None:
                 errors = validate_against_schema(payload, schema)
@@ -205,6 +208,8 @@ class ComponentDataView(APIView):
         payload = request.data if isinstance(request.data, dict) else {}
         with transaction.atomic():
             current = ComponentData.objects.select_for_update().filter(name=self._name()).first()
+            if self._name() == look.NAME and (wrong := look.errors(payload, current.data if current else {})):
+                return Response(wrong, status=status.HTTP_400_BAD_REQUEST)
             if current is not None:
                 self.keep_original(current)
             component, _ = ComponentData.objects.update_or_create(

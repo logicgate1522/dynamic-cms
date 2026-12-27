@@ -57,6 +57,7 @@ CORE = [
     "components/cms/NumberInput.jsx",
     "components/cms/PageAssist.jsx",
     "components/cms/SectionEditor.jsx",
+    "components/cms/SiteLook.jsx",
     "components/cms/SeoEditPanel.jsx",
     "components/cms/SiteTools.jsx",
     "components/cms/useCms.jsx",
@@ -90,6 +91,8 @@ CORE = [
     "lib/forms.js",
     "lib/intentProfile.js",
     "lib/keywords.js",
+    "lib/look.js",
+    "lib/preview.js",
     "lib/seoChecks.js",
     "lib/cms-middleware.js",
     "lib/seo.js",
@@ -109,7 +112,7 @@ ADAPT = [
     "lib/blog.js",
 ]
 # Files with the site's own rules or styles in them: the kit keeps its plain version instead of copying them.
-KEPT = ["proxy.js", "app/admin.css"]
+KEPT = ["proxy.js", "app/admin.css", "lib/look.json"]
 BRAND = '''// The site's display name — used in titles, the admin UI and defaults.
 // Set NEXT_PUBLIC_SITE_NAME, or replace the fallback below.
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "My Site";

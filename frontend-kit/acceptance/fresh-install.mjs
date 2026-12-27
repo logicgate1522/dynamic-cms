@@ -100,6 +100,8 @@ import { AdminProvider } from "@/components/cms/AdminProvider";
 import AdminBar from "@/components/cms/AdminBar";
 import Analytics, { GtmNoScript, HeadTags } from "@/components/seo/Analytics";
 import WebVitals from "@/components/seo/WebVitals";
+import CmsSection from "@/components/cms/CmsSection";
+import SiteLook from "@/components/cms/SiteLook";
 import { getSiteSettings } from "@/lib/cms";
 
 export default async function RootLayout({ children }) {
@@ -113,6 +115,7 @@ export default async function RootLayout({ children }) {
                 <GtmNoScript analytics={settings.analytics} />
                 <WebVitals />
                 <AdminProvider>
+                    <CmsSection names={["site-look"]}><SiteLook /></CmsSection>
                     {children}
                     <AdminBar />
                     <Analytics analytics={settings.analytics} />
@@ -222,6 +225,16 @@ const merge = new Function(s.slice(from, to).replace("export ", "") + "; return 
 console.log(JSON.stringify([merge({ a: "A clock", b: " for you." }, { b: "Home." }).b, merge("with ", "near"), merge(" x", ", y"), merge(" x", ""), merge("x", "y")]));`);
 const joined = run("node api-probe.mjs").out.trim();
 check("an edited piece of a headline keeps its joining space", joined === '[" Home.","near ",", y","","y"]', joined);
+// The look chosen by staff becomes CSS; anything else never does.
+writeFileSync(join(app, "look-probe.mjs"), `import { readFileSync, writeFileSync } from "node:fs";
+writeFileSync("look.mjs", readFileSync("src/lib/look.js", "utf8").replace('import SPEC from "@/lib/look.json";', "const SPEC = " + readFileSync("src/lib/look.json", "utf8") + ";"));
+const { lookCss } = await import("./look.mjs");
+const own = { colours: { accent: "#0f9e86" }, fonts: {}, blocks: { hero: { phone: { space: "normal", headline: "normal" } } } };
+const bad = { colours: { accent: "red}body{display:none", nope: "#000000", toString: "#000000" }, fonts: { toString: "x" }, blocks: { 'a"]{}': { phone: { space: "tight" } }, hero: { wide: { space: "constructor", headline: "</style>" }, other: { space: "tight" } } } };
+console.log(JSON.stringify([lookCss(undefined), lookCss(own), lookCss(bad), lookCss({ colours: { accent: "#112233" }, blocks: { hero: { wide: { headline: "larger" }, phone: { space: "tight" } } } })]));`);
+const look = JSON.parse(run("node look-probe.mjs").out.trim() || "[]");
+check("the look: nothing without a change, nothing foreign, and what staff chose", look.slice(0, 3).join("") === "" && look.length === 4
+    && look[3].startsWith(":root:root{--site-accent:#112233}@media (max-width: 767px){") && look[3].includes("{--spacing:0.21rem}") && look[3].includes(" :is(h1,h2){zoom:1.12}"), JSON.stringify(look));
 const build = run(`node ${JSON.stringify(join(resolve(NODE_MODULES), "next/dist/bin/next"))} build`);
 check("next build passes on a fresh install (backend unreachable is fine)", build.ok, build.ok ? "" : build.out.split("\n").filter((l) => /error|Error|Module not found|Can't resolve/.test(l)).slice(0, 4).join(" | "));
 

@@ -231,7 +231,7 @@ class Block(Args):
 def _block(name):
     """The stored block, or an empty one that shows the text built into the design."""
     row = ComponentData.objects.filter(name=name).first()
-    if row is None and BuiltInContent.objects.filter(name=name).exists():
+    if row is None and original(name):
         row = ComponentData(name=name)
     if row is None:
         raise ToolError('not_found', f'No block is called "{name}". Use list_content. A new block is known once its page was opened in the website\'s editor.')

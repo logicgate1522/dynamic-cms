@@ -31,7 +31,8 @@ DEFAULT_FILE_HOSTS = ['.oaiusercontent.com', 'oaisdmntprindiasocentral.blob.core
 UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabilities.content',
                           'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
                           'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals',
-                          'mcp_access.capabilities.eyes', 'mcp_access.capabilities.jobs']
+                          'mcp_access.capabilities.eyes', 'mcp_access.capabilities.jobs',
+                          'mcp_access.capabilities.design']
 
 
 def _list(name, default):
