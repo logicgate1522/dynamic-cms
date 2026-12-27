@@ -36,6 +36,11 @@ def _list(name, default):
     return [x.strip() for x in raw.split(',') if x.strip()] or list(default)
 
 
+def _picture_test():
+    """Six more tools that find out how a chat app takes in pictures. For a test copy, never for a live site."""
+    return ['mcp_access.capabilities.picture_test'] if os.environ.get('MCP_PICTURE_TEST') == '1' else []
+
+
 def configure(g, *, project, capability_modules=(), extra_scopes=None, approver='', login_check='', staff_cookies=()):
     """Add the MCP settings to a settings module's globals. MCP stays off until MCP_ENABLED=1."""
     g['INSTALLED_APPS'] = [*g['INSTALLED_APPS'], 'oauth2_provider', 'mcp_access']
@@ -46,7 +51,7 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         MCP_ISSUER_URL=issuer,
         MCP_PUBLIC_URL=os.environ.get('MCP_PUBLIC_URL', 'http://localhost:8100/mcp').rstrip('/'),
         MCP_SERVICE_TOKEN=os.environ.get('MCP_SERVICE_TOKEN', ''),
-        MCP_CAPABILITY_MODULES=[*UNIVERSAL_CAPABILITIES, *capability_modules],
+        MCP_CAPABILITY_MODULES=[*UNIVERSAL_CAPABILITIES, *capability_modules, *_picture_test()],
         MCP_SCOPES={**SCOPES, **(extra_scopes or {})},
         MCP_APPROVER=approver,
         MCP_LOGIN_CHECK=login_check,

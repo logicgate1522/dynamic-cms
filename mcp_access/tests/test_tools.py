@@ -6,7 +6,10 @@ from dataclasses import replace
 from datetime import timedelta
 from unittest import mock
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from PIL import Image
 
@@ -375,3 +378,49 @@ class ChatPictures(McpTestCase):
     def test_redirects_are_not_followed(self):
         self.assertIsNone(files._NoRedirect().redirect_request(None, None, 302, '', {}, 'http://127.0.0.1/'))
 
+
+
+@override_settings(MCP_CAPABILITY_MODULES=[*settings.MCP_CAPABILITY_MODULES, 'mcp_access.capabilities.picture_test'])
+class PictureTests(McpTestCase):
+    """Which way of sending a picture reaches a chat app's model: the code must be in the picture and nowhere else."""
+
+    def setUp(self):
+        super().setUp()
+        registry.capabilities.cache_clear()
+        self.addCleanup(registry.capabilities.cache_clear)
+
+    def test_the_code_is_only_in_the_picture(self):
+        from mcp_access.capabilities import picture_test
+        seen = []
+        with mock.patch.object(picture_test, 'draw', side_effect=lambda text, **kw: seen.append(text) or {'data': 'eA==', 'mime_type': 'image/jpeg'}):
+            answers = [self.ok(f'picture_test_{n}') for n in range(1, 7)]
+        self.assertEqual(len(set(seen)), 6)
+        logged = json.dumps([[c.arguments, c.resource, c.tool] for c in McpCall.objects.all()])
+        for code, answer in zip(seen, answers):
+            for word in (code, *code.split()[:2]):  # the number alone also occurs in times and ids
+                self.assertNotIn(word, json.dumps(answer) + logged)
+        out = io.StringIO()
+        call_command('mcp', 'pictures', stdout=out)
+        for n, code in enumerate(seen, 1):
+            self.assertRegex(out.getvalue(), rf'picture_test_{n}  {code}\n')
+
+    def test_the_picture_can_be_opened_and_is_as_heavy_as_a_photo(self):
+        shown = self.ok('picture_test_1')['image']
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(shown['data']))).size, (1024, 768))
+        self.assertGreater(len(shown['data']), 100_000)
+
+    def test_every_picture_tool_says_what_to_do_without_the_picture(self):
+        self.assertIn('Never', self.ok('picture_test_2')['picture'])
+        for c in registry.capabilities().values():
+            self.assertEqual('web search' in c.manifest()['description'], bool(c.picture_as), c.name)
+
+
+class PictureFacts(SimpleTestCase):
+    def test_size_shape_and_colours_in_words(self):
+        image = Image.new('RGBA', (300, 100), (200, 16, 16, 255))
+        image.paste((0, 0, 0, 0), (0, 0, 150, 100))
+        out = io.BytesIO()
+        image.save(out, 'PNG')
+        facts = files.facts(out.getvalue())
+        self.assertEqual((facts['width'], facts['height'], facts['shape'], facts['transparent_background']), (300, 100, 'landscape', True))
+        self.assertEqual(facts['main_colours'][0]['colour'], '#c81010')

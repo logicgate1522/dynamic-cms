@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Picture</title>
+<style>
+  body { margin: 0; padding: 12px; font: 14px/1.4 system-ui, sans-serif; color: CanvasText; }
+  img { display: block; max-width: 100%; border-radius: 8px; }
+  button { font: inherit; padding: 6px 12px; margin-top: 8px; }
+</style>
+<body>
+<img id="picture" alt="The picture of this answer" hidden>
+<p id="state">Waiting for the picture…</p>
+<button id="ask" hidden>Ask what is in this picture</button>
+<script type="module">
+// Shows the picture of a tool answer to the person and hands it to the model. ChatGPT: upload it, then name the file in imageIds
+// (OpenAI, "Make images visible to the model": the model gets it from the next message on). Other apps: ui/update-model-context.
+const $ = (id) => document.getElementById(id), gpt = () => window.openai;
+const say = (text) => { $("state").textContent = text; };
+const QUESTION = "Look at the picture that was just handed over. What do you read or see in it? If you cannot see the picture itself, say so.";
+let done = false, next = 1;
+const send = (message) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+const find = (value, depth = 0) => {          // the picture travels in _meta; hosts wrap the result differently
+  if (!value || typeof value !== "object" || depth > 5) return null;
+  if (value.picture?.data && value.picture?.mime_type) return value.picture;
+  for (const inner of Object.values(value)) { const found = find(inner, depth + 1); if (found) return found; }
+  return null;
+};
+async function show(result) {
+  const picture = find(result);
+  if (!picture || done) return;
+  done = true;
+  const bytes = Uint8Array.from(atob(picture.data), (c) => c.charCodeAt(0));
+  $("picture").src = `data:${picture.mime_type};base64,${picture.data}`;
+  $("picture").hidden = false;
+  try {
+    if (gpt()?.uploadFile) {
+      say("Handing the picture to ChatGPT…");
+      const { fileId } = await gpt().uploadFile(new File([bytes], "picture.jpg", { type: picture.mime_type }));
+      gpt().setWidgetState({ modelContent: "The picture of the last tool answer is attached.", privateContent: {}, imageIds: [fileId] });
+      say("Handed to ChatGPT. It can look at it from your next message on.");
+      $("ask").onclick = () => gpt().sendFollowUpMessage({ prompt: QUESTION });
+    } else {
+      send({ id: next++, method: "ui/update-model-context", params: { content: [{ type: "image", data: picture.data, mimeType: picture.mime_type }] } });
+      say("Offered to the assistant. It can look at it from your next message on.");
+      $("ask").onclick = () => send({ id: next++, method: "ui/message", params: { role: "user", content: [{ type: "text", text: QUESTION }] } });
+    }
+    $("ask").hidden = false;
+  } catch (error) {
+    say(`The picture could not be handed over: ${error?.message || error}`);
+  }
+}
+addEventListener("message", ({ source, data }) => {
+  if (source !== parent || data?.jsonrpc !== "2.0") return;
+  if (data.id === "hello") send({ method: "ui/notifications/initialized", params: {} });
+  if (data.method === "ui/notifications/tool-result") show(data.params);
+});
+addEventListener("openai:set_globals", () => show(gpt()?.toolResponseMetadata));
+send({ id: "hello", method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "picture", version: "1" }, appCapabilities: {} } });
+show(gpt()?.toolResponseMetadata);
+</script>
+</body>
+</html>

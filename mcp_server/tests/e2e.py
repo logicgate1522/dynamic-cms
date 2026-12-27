@@ -185,6 +185,14 @@ async def scenarios():
         seen = await c.call_tool('view_image', {'image_id': sent.json()['images'][0]['id']}, raise_on_error=False)
     check('pictures go in through one link and the model sees them', sent.status_code == 201 and [c.type for c in seen.content] == ['text', 'image'] and 'image' not in seen.structured_content, (sent.text, seen))
 
+    async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
+        got = [await c.call_tool(f'picture_test_{n}', {}, raise_on_error=False) for n in range(1, 7)]
+        page = (await c.read_resource('ui://pictures/v1.html'))[0]
+    check('every way of sending a picture is what it says', [([x.type for x in g.content], g.structured_content is not None) for g in got] == [
+        (['text', 'image'], True), (['text', 'image'], False), (['image'], False), (['text', 'resource'], False), (['text', 'image'], False), (['text'], True)], got)
+    check('the page inside the chat gets its picture unseen by the model', got[5].meta['picture']['data'] not in str(got[5].content) + str(got[5].structured_content)
+          and 'imageIds' in page.text and page.mime_type == 'text/html;profile=mcp-app' and listed['picture_test_6'].meta['ui']['resourceUri'] == 'ui://pictures/v1.html', page)
+
     few = connect(web, [], keep=['cms:read']).json()['access_token']
     names = await tools(few)
     check('unticked permissions: the tools are not offered', 'get_content' in names and 'update_content_draft' not in names, list(names))
@@ -226,7 +234,7 @@ def wait(url):
 SERVICE = secrets.token_urlsafe(40)
 with tempfile.TemporaryDirectory() as tmp:
     manage = Path(opt.manage).resolve()
-    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
+    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_PICTURE_TEST': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
            'MCP_SERVICE_TOKEN': SERVICE, 'DJANGO_INTERNAL_URL': DJ, 'MCP_PORT': str(opt.port + 1), 'PYTHONPATH': tmp, 'STRIPE_SECRET_KEY': '', 'RESEND_API_KEY': ''}
     module = re.search(r"DJANGO_SETTINGS_MODULE['\"], ['\"]([\w.]+)", manage.read_text())[1]
     # The project's own settings, on a database of its own: the developer's data is never touched.

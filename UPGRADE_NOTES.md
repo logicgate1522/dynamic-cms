@@ -1,3 +1,10 @@
+# Upgrade Notes — Pictures: facts as text, and a test of what chat apps really see
+
+- **Action needed:** take the new `mcp_access/` and `mcp_server/` together (new file `picture_view.html`). No migration. In your own tools that
+  return `Outcome(image=…)` add `picture_as='beside'` to `@capability` and `files.facts(data)` to the data.
+- `view_image` also returns size, shape and main colours as text; every picture tool tells the assistant to say so when it cannot see the picture.
+- `MCP_PICTURE_TEST=1` (test copies only) adds six tools that find out how a chat app takes in pictures (`MCP_GUIDE.md`, Look after it).
+
 # Upgrade Notes — An AI knows what it can do right now, and how much the site has
 
 - **Action needed:** take the new `mcp_access/`. No migration.

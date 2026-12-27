@@ -97,6 +97,24 @@ def extension(data):
     return kind
 
 
+def facts(data):
+    """What can be said about a picture in words, for an app that does not show it to the model."""
+    image = ImageOps.exif_transpose(_open(data))
+    small = image.convert('RGBA')
+    small.thumbnail((64, 64))
+    solid = [p[:3] for p in small.getdata() if p[3] > 127]
+    colours = []
+    if solid:
+        flat = Image.new('RGB', (len(solid), 1))
+        flat.putdata(solid)
+        few = flat.quantize(5)
+        palette = few.getpalette()
+        colours = [{'colour': '#%02x%02x%02x' % tuple(palette[n * 3:n * 3 + 3]), 'percent': round(100 * count / len(solid))} for count, n in sorted(few.getcolors(), reverse=True)]
+    w, h = image.size
+    return {'width': w, 'height': h, 'shape': 'square' if abs(w - h) < .05 * max(w, h) else 'landscape' if w > h else 'portrait',
+            'transparent_background': len(solid) < .98 * small.width * small.height, 'main_colours': colours}
+
+
 def for_the_model(data):
     """A copy small enough for every chat app: at most 1024 pixels, on white where it was transparent."""
     image = ImageOps.exif_transpose(_open(data))

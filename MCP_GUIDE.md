@@ -43,7 +43,9 @@ page, block or item you are on. It appears for the app you have connected. The m
 what you typed, never content or personal data. It is copied too: if the chat opens empty, paste it. ChatGPT may send it at once;
 that is safe, because the message asks the assistant to look first and change nothing without a yes.
 
-**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* ChatGPT can hand a picture from the chat to
+**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* **Whether ChatGPT itself sees a picture a tool
+returns is not proven** (CMS-027). It then has the size and colours as text and must say that it cannot see the picture: attach the photo to
+the chat yourself. ChatGPT can hand a picture from the chat to
 `save_chat_image`. An app that cannot gives you an upload link (`create_image_upload_link`, up to 10 pictures, 30 minutes).
 
 **If it does not work**
@@ -225,6 +227,7 @@ Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site dep
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
 | Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; upgrade; run the tests above |
+| Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 to picture_test_6, one after the other. Each has a picture with a code (two words and a number). For each, tell me the code you read in the picture, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. For test 6, answer once more after its picture has appeared |
 | Change the secret | New `MCP_SERVICE_TOKEN` in both places, recreate both containers (`up -d`, not `restart`). Connections survive |
 
 Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's own port.

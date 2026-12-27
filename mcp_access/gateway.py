@@ -133,6 +133,8 @@ def _run(cap, tool, arguments, token, call):
 def _finish(cap, outcome):
     result = Result(status='completed', tool=cap.name, untrusted_content=cap.untrusted, **outcome.model_dump(exclude={'image'}))
     result._image = outcome.image
+    if outcome.image:
+        result.picture = registry.UNSEEN
     return result
 
 

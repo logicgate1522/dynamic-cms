@@ -54,13 +54,13 @@ def get_image(ctx, args: OneImage):
     return {**{k: image.get(k) for k in SHOWN}, 'usage': ctx.call(ImageUsageView, pk=args.image_id)['usage']}
 
 
-@capability('view_image', scope='media:read', title='Look at an image')
+@capability('view_image', scope='media:read', title='Look at an image', picture_as='beside')
 def view_image(ctx, args: OneImage):
-    """Shows you the picture itself, so you can describe it or make a new one from it. For its text and use, call get_image."""
+    """The picture itself, with its size and main colours as text. For its texts and where it is used, call get_image."""
     image = ctx.call(RetrieveImage, pk=args.image_id)
     with UploadedImage.objects.get(pk=args.image_id).image.open('rb') as f:
-        picture = files.for_the_model(f.read())
-    return Outcome(data={k: image.get(k) for k in SHOWN}, image=picture)
+        data = f.read()
+    return Outcome(data={**{k: image.get(k) for k in SHOWN}, 'looks': files.facts(data)}, image=files.for_the_model(data))
 
 
 class ChatImage(Args):

@@ -1,4 +1,4 @@
-"""manage.py mcp status|apps|tools|coverage|on|off|disconnect <username>|cleanup — for the server's operator."""
+"""manage.py mcp status|apps|tools|coverage|pictures|on|off|disconnect <username>|cleanup — for the server's operator."""
 import json
 from datetime import timedelta
 
@@ -17,7 +17,7 @@ class Command(BaseCommand):
     help = __doc__
 
     def add_arguments(self, parser):
-        parser.add_argument('action', choices=['status', 'apps', 'tools', 'coverage', 'on', 'off', 'disconnect', 'cleanup'])
+        parser.add_argument('action', choices=['status', 'apps', 'tools', 'coverage', 'pictures', 'on', 'off', 'disconnect', 'cleanup'])
         parser.add_argument('username', nargs='?')
         parser.add_argument('--json', action='store_true')
         parser.add_argument('--days', type=int, default=365, help='cleanup: how long to keep the activity log')
@@ -61,6 +61,12 @@ class Command(BaseCommand):
         partly = sum(bool(r['tools'] and r['partly']) for r in rows)
         covered = sum(bool(r['tools']) and not r['undecided'] for r in rows)
         self.stdout.write(f'\n{covered} routes covered ({partly} of them partly), {len(rows) - covered - open_} left out with a reason, {open_} undecided.')
+
+    def pictures(self, **_):
+        """The right codes of the latest picture tests, to compare with what the chat app said."""
+        from mcp_access.capabilities.picture_test import code
+        for c in McpCall.objects.filter(tool__startswith='picture_test_', status='completed').order_by('-pk')[:24]:
+            self.stdout.write(f'{c.created_at:%d %b %H:%M:%S} UTC  {c.client_name:<20.20}  {c.tool}  {code(c.request_id)}')
 
     def _switch(self, on):
         control = McpControl.load()
