@@ -25,6 +25,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 from oauth2_provider.models import get_access_token_model, get_refresh_token_model
 from oauth2_provider.views import AuthorizationView
 
+from api import brand
+from api.models import BrandFact
+
 from . import gateway, jobs, registry, tokens
 from .conf import FRAMEWORK_VERSION, is_our_resource
 from .context import Context
@@ -217,6 +220,33 @@ def approvals(request):
     for r in rows:
         r.state = gateway.current_status(r)
     return page(request, 'mcp_access/approvals.html', {'rows': rows[:50]})
+
+
+@staff
+def brand_facts(request):
+    """A person approves what may be said about the business, many at once and without an assistant."""
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    if request.method == 'POST':
+        done, refused = 0, []
+        for key, decision in request.POST.items():
+            pk = key.removeprefix('fact-')
+            if key != pk and pk.isdigit() and decision in ('approved', 'rejected', 'retired'):
+                try:
+                    brand.decide(request.user, int(pk), decision)
+                    done += 1
+                except (BrandFact.DoesNotExist, ValueError) as exc:
+                    refused.append(str(exc))
+        text = ' '.join((request.POST.get('text') or '').split())
+        if len(text) >= 5 and request.POST.get('kind') in BrandFact.Kind.values:     # a superuser's own sentence is approved by writing it
+            row, new = brand.propose(request.user, request.POST['kind'], text[:500], request.POST.get('topic', '')[:80], 'Written by ' + str(request.user))
+            if row.status != BrandFact.Status.APPROVED:
+                brand.decide(request.user, row.pk, BrandFact.Status.APPROVED)
+                done += 1
+        messages.success(request, f'Saved: {done}.' + (f' Not possible: {" ".join(refused)}' if refused else ''))
+        return redirect('mcp-brand')
+    rows = BrandFact.objects.exclude(status__in=('rejected', 'retired'))
+    return page(request, 'mcp_access/brand.html', {'waiting': rows.filter(status='proposed'), 'approved': rows.filter(status='approved'), 'kinds': BrandFact.Kind.choices})
 
 
 @staff

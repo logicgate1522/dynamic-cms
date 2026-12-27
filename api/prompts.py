@@ -145,7 +145,7 @@ def link_block(path=None):
 
 def site_context():
     """Brand + AI config from SiteSettings, with safe defaults."""
-    from .models import SiteSettings
+    from .models import BrandFact, SiteSettings
     row = SiteSettings.objects.filter(pk=1).first()
     data = (row.data if row else {}) or {}
     ai = data.get("ai") or {}
@@ -161,6 +161,7 @@ def site_context():
         "locale": seo.get("locale") or "en_GB",
         "page_kinds": kinds,
         "extra_rules": [str(r).strip() for r in (ai.get("extraRules") or []) if str(r).strip()],
+        "facts": [(f.kind, f.text) for f in BrandFact.objects.filter(status="approved")[:80]],
     }
 
 
@@ -190,6 +191,11 @@ def _voice_block(site):
              f"Spelling and conventions: {site['locale'].replace('_', '-')}."]
     if site["extra_rules"]:
         lines.append("House rules:\n" + "\n".join(f"- {r}" for r in site["extra_rules"]))
+    facts = site.get("facts") or []
+    for title, kinds in (("Facts and claims the owner approved (use them as written, nothing stronger; anything not listed is not confirmed)", ("fact", "claim")),
+                         ("How we write", ("voice",)), ("Never say or show", ("never",))):
+        if chosen := [text for kind, text in facts if kind in kinds]:
+            lines.append(f"{title}:\n" + "\n".join(f"- {text}" for text in chosen))
     return "\n".join(line for line in lines if line)
 
 

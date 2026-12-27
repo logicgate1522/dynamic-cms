@@ -32,7 +32,7 @@ UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabiliti
                           'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
                           'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals',
                           'mcp_access.capabilities.eyes', 'mcp_access.capabilities.jobs',
-                          'mcp_access.capabilities.design']
+                          'mcp_access.capabilities.design', 'mcp_access.capabilities.brand']
 
 
 def _list(name, default):

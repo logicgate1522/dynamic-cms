@@ -6,6 +6,13 @@
 - `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
+# Upgrade Notes — Brand facts and real product pictures
+
+- Migration `api/0014_brand_facts` (one new table). **Brand facts:** staff or an assistant propose a sentence with its source; only a person approves it, on `/mcp-admin/brand/`
+  or through an approval link. AI prompts and the tool `get_brand_facts` carry the approved ones only (R26). New tools: `get_brand_facts`, `propose_brand_facts`, `decide_brand_facts`.
+- **Picture folders:** the image category is the folder: `list_image_folders`, `move_images`, and `folder` in `list_images`.
+- **`place_product_on_scene`** puts a cut-out product onto an empty scene. The product is only made smaller, never redrawn or enlarged. A cut-out needs a transparent background.
+
 # Upgrade Notes — The look
 
 - **New block `site-look`:** colours and fonts that the project lists in `lib/look.json`, and per block more or less space and a larger or smaller headline, for phones and for wider screens.

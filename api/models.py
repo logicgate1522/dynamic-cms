@@ -1,5 +1,6 @@
 import os
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
@@ -672,3 +673,36 @@ class AdminAuditLog(models.Model):
 
     class Meta:
         ordering = ["-at"]
+
+
+class BrandFact(models.Model):
+    """What may be said about the business (R26). Anybody on the staff, or an AI, proposes; only a person decides. Texts use approved ones only.
+    A decided fact is never edited: a new wording is a new proposal that replaces it, so it stays clear what was approved and by whom."""
+    class Kind(models.TextChoices):
+        FACT = "fact", "Fact about a product or the business"
+        CLAIM = "claim", "Claim that needs proof"
+        VOICE = "voice", "How we write"
+        NEVER = "never", "Never say or show"
+
+    class Status(models.TextChoices):
+        PROPOSED = "proposed", "Waiting for a decision"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Not approved"
+        RETIRED = "retired", "No longer true"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    topic = models.CharField(max_length=80, blank=True)
+    text = models.CharField(max_length=500)
+    source = models.CharField(max_length=300, blank=True)  # where it comes from: a page, a document, "said by the owner in a chat"
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PROPOSED, db_index=True)
+    replaces = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kind", "topic", "pk"]
+
+    def __str__(self):
+        return self.text[:80]

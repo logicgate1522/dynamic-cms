@@ -1,0 +1,9 @@
+{% extends "mcp_access/base.html" %}{% block title %}Brand facts{% endblock %}{% block content %}<h1>Brand facts</h1>
+<p>Assistants may use only approved sentences in texts. Approve what is true and what you could prove to a customer.</p>
+<form method="post">{% csrf_token %}<h2>Waiting for you ({{ waiting|length }})</h2>
+{% for f in waiting %}<fieldset class="card"><legend class="soft">{{ f.get_kind_display }}{% if f.topic %}: {{ f.topic }}{% endif %}</legend><p><strong>{{ f.text }}</strong></p><p class="soft">Source: {{ f.source|default:"not given" }}{% if f.replaces %}. Replaces: {{ f.replaces.text }}{% endif %}</p>
+<label><input type="radio" name="fact-{{ f.pk }}" value="approved"> Approve</label> <label><input type="radio" name="fact-{{ f.pk }}" value="rejected"> Do not use</label> <label><input type="radio" name="fact-{{ f.pk }}" value="" checked> Decide later</label></fieldset>{% empty %}<p class="soft">Nothing.</p>{% endfor %}
+<h2>Approved ({{ approved|length }})</h2>{% for f in approved %}<div class="card"><p class="soft">{{ f.get_kind_display }}{% if f.topic %}: {{ f.topic }}{% endif %}</p><p>{{ f.text }}</p><label><input type="checkbox" name="fact-{{ f.pk }}" value="retired"> No longer true</label></div>{% empty %}<p class="soft">Nothing yet.</p>{% endfor %}
+<div class="card"><h2>Add one yourself</h2><label>Kind <select name="kind">{% for v, t in kinds %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
+<label>About <input name="topic" maxlength="80" placeholder="for example the product"></label><label>Sentence <input name="text" maxlength="500" size="60"></label></div>
+<div class="row"><button class="go">Save</button></div></form><p><a href="{% url 'mcp-connections' %}">AI connections</a></p>{% endblock %}

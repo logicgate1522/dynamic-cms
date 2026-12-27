@@ -15,7 +15,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .results import ToolError
@@ -130,6 +130,40 @@ def extension(data):
     if not kind:
         raise ToolError('invalid_input', 'Use a JPG, PNG or WebP picture.')
     return kind
+
+
+def place(scene, product, width, centre, bottom, shadow):
+    """(JPEG of the product on the scene, what was done). The product is only made smaller: no colour, edge or detail is invented. `width`, `centre`
+    and `bottom` are percent of the scene."""
+    ground, item = ImageOps.exif_transpose(_open(scene)).convert('RGB'), ImageOps.exif_transpose(_open(product)).convert('RGBA')
+    alpha = item.getchannel('A')
+    box = alpha.getbbox()
+    corners = [alpha.getpixel(p) for p in ((0, 0), (item.width - 1, 0), (0, item.height - 1), (item.width - 1, item.height - 1))]
+    if box is None or min(corners) > 0:
+        raise ToolError('invalid_input', 'The product picture has no transparent background. Use a cut-out (PNG or WebP with transparency); do not cut it out with an image generator.')
+    ground.thumbnail((2400, 2400))
+    item = item.crop(box)
+    w = max(1, round(ground.width * width / 100))
+    h = max(1, round(item.height * w / item.width))
+    if w > item.width:
+        most = int(100 * item.width / ground.width)
+        raise ToolError('invalid_input', f'The product picture is too small for that: at most {most} percent of this scene, or it would be blurred.' if most >= 5
+                        else 'The product picture is too small for this scene. Use a larger one.')
+    left, top = round(ground.width * centre / 100 - w / 2), round(ground.height * bottom / 100 - h)
+    if left < 0 or top < 0 or left + w > ground.width or top + h > ground.height:
+        raise ToolError('invalid_input', 'The product would be cut off by the edge of the scene. Make it smaller or move it.')
+    item = item.resize((w, h), Image.Resampling.LANCZOS)
+    if shadow != 'none':
+        dark = Image.new('L', ground.size, 0)
+        if shadow == 'stands':
+            ImageDraw.Draw(dark).ellipse((left + w * .08, top + h - h * .035, left + w * .92, top + h + h * .035), fill=130)
+        else:
+            dark.paste(item.getchannel('A').point(lambda a: a * 90 // 255), (left + round(w * .015), top + round(w * .03)))
+        ground.paste((0, 0, 0), mask=dark.filter(ImageFilter.GaussianBlur(max(2, w * .02))))
+    ground.paste(item, (left, top), item)
+    out = io.BytesIO()
+    ground.save(out, 'JPEG', quality=93, subsampling=0, optimize=True)
+    return out.getvalue(), {'width': ground.width, 'height': ground.height, 'product': {'left': left, 'top': top, 'width': w, 'height': h, 'made_smaller_to_percent': round(100 * w / (box[2] - box[0]))}}
 
 
 def facts(data):

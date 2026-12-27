@@ -261,7 +261,7 @@ class DraftBlock(Block):
 
 @capability('update_content_draft', scope='cms:write', title='Change content (draft)', risk=DRAFT)
 def update_content_draft(ctx, args: DraftBlock):
-    """Save changes to a content block as a DRAFT. Visitors see nothing until publish_content. Read the block first."""
+    """Save changes to a content block as a DRAFT. Visitors see nothing until publish_content. Read the block first. Facts and claims only from get_brand_facts."""
     row = _block(args.name)
     if 'schema_key' in args.changes:
         raise ToolError('invalid_input', 'schema_key cannot be changed here.')

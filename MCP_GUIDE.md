@@ -262,6 +262,12 @@ instead of showing a wrong picture. Update the kit, `mcp_access` and `site_eyes`
 be changed: `lib/look.json` in the frontend, and a copy for Django (`SITE_LOOK = BASE_DIR / 'site_look.json'`). Text that would become hard to read is refused. A colour
 that a component writes out as a hex value does not follow the look: use the CSS variable there. Layout, new sections and animations stay with developers.
 
+**What may be said.** `/mcp-admin/brand/` holds sentences about the business with their source. An assistant can propose, only a person approves, and an approved
+sentence is never edited: a new wording replaces it after its own approval. Assistants read `get_brand_facts` before they write.
+
+**Real product pictures.** Image generators redraw products. `place_product_on_scene` puts the real cut-out (transparent PNG or WebP) onto a scene without the product. A
+project whose products are not in the image library can call `brand.placed()` with its own picture, as `place_product_on_scene` does.
+
 **Headlines in pieces.** `read_page` and `get_content` list every headline as visitors read it, with all the fields it is made of and words that are part of
 the design (`headlines`). `get_content` looks at the page once per text for that. Changing one piece of a headline brings a warning.
 

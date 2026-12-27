@@ -24,6 +24,7 @@ SHOWN = ('id', 'image_url', 'category', 'alt_text', 'title', 'caption', 'width',
 
 class ImageSearch(Args):
     search: str = Field('', max_length=120, description='Part of the alt text, title, category or file name')
+    folder: str = Field('', max_length=60, description='Only this folder (category), from list_image_folders')
     missing_alt_text: bool = False
     page: int = Field(1, ge=1, le=1000)
 
@@ -35,6 +36,8 @@ def list_images(ctx, args: ImageSearch):
     rows = UploadedImage.objects.all()
     if args.missing_alt_text:
         rows = rows.filter(alt_text='')
+    if args.folder:
+        rows = rows.filter(category__iexact=args.folder)
     if args.search:
         rows = rows.filter(Q(alt_text__icontains=args.search) | Q(title__icontains=args.search) | Q(category__icontains=args.search) | Q(image__icontains=args.search))
     total, start = rows.count(), (args.page - 1) * 30

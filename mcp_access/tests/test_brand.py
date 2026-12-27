@@ -1,0 +1,121 @@
+"""What may be said, pictures in folders, and a product that is placed but never redrawn."""
+import base64
+import io
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image, ImageChops
+
+from api import prompts
+from api.models import BrandFact, UploadedImage
+from mcp_access import files
+
+from .base import McpTestCase
+
+CLAIM = {'kind': 'claim', 'text': 'Two years of warranty.', 'topic': 'Lamp', 'source': 'said by the user in this chat'}
+
+
+class Facts(McpTestCase):
+    def test_nothing_may_be_used_before_a_person_approves_it(self):
+        made = self.ok('propose_brand_facts', {'facts': [CLAIM, {**CLAIM, 'text': 'two years of  Warranty'}]})['data']
+        self.assertEqual((len(made['new']), len(made['known_already'])), (1, 1), 'the same sentence once')
+        pk = made['new'][0]['fact_id']
+        seen = self.ok('get_brand_facts')['data']
+        self.assertEqual((seen['facts'], seen['waiting_for_a_decision']), ([], 1))
+        asked = self.run_tool('decide_brand_facts', {'fact_ids': [pk], 'decision': 'approved'})
+        self.assertIn('said by the user', str(asked))
+        self.assertEqual(BrandFact.objects.get().status, 'proposed')
+        self.approve(asked)
+        self.ok('apply_approved_action', {'approval_id': asked['approval']['id']})
+        self.assertEqual([f['text'] for f in self.ok('get_brand_facts')['data']['facts']], [CLAIM['text']])
+        self.refused('conflict', 'decide_brand_facts', {'fact_ids': [pk], 'decision': 'rejected'})
+        self.refused('invalid_input', 'propose_brand_facts', {'facts': [{**CLAIM, 'source': ''}]})
+        self.refused('not_found', 'propose_brand_facts', {'facts': [{**CLAIM, 'text': 'Three years.', 'replaces': pk + 9}]})
+
+    def test_a_new_wording_retires_the_old_one_only_when_approved(self):
+        old = BrandFact.objects.create(kind='fact', text='It weighs 300 g.', status='approved')
+        new = self.ok('propose_brand_facts', {'facts': [{**CLAIM, 'kind': 'fact', 'text': 'It weighs 280 g.', 'replaces': old.pk}]})['data']['new'][0]['fact_id']
+        old.refresh_from_db()
+        self.assertEqual(old.status, 'approved')
+        asked = self.run_tool('decide_brand_facts', {'fact_ids': [new], 'decision': 'approved'})
+        self.approve(asked)
+        BrandFact.objects.filter(pk=new).update(text='It weighs 1 g.')
+        self.refused('conflict', 'apply_approved_action', {'approval_id': asked['approval']['id']})
+        BrandFact.objects.filter(pk=new).update(text='It weighs 280 g.')
+        self.browse_as(get_user_model().objects.create_superuser('mcp-boss', 'boss@example.com', 'pw-for-tests'))
+        self.client.post('/mcp-admin/brand/', {f'fact-{new}': 'approved'})
+        old.refresh_from_db()
+        self.assertEqual((old.status, BrandFact.objects.get(pk=new).status), ('retired', 'approved'))
+
+    def test_copy_paste_prompts_carry_the_approved_ones_only(self):
+        for kind, text, status in (('claim', 'Two years of warranty.', 'approved'), ('never', 'Do not say cheap.', 'approved'), ('claim', 'The best lamp.', 'proposed')):
+            BrandFact.objects.create(kind=kind, text=text, status=status)
+        prompt = prompts.page_prompt()
+        self.assertIn('- Two years of warranty.', prompt)
+        self.assertIn('Never say or show:\n- Do not say cheap.', prompt)
+        self.assertNotIn('The best lamp', prompt)
+
+    def test_the_page_is_for_a_superuser(self):
+        fact = BrandFact.objects.create(kind='claim', text='<b>The best</b>')
+        self.browse_as(self.staff)
+        self.assertEqual((self.client.get('/mcp-admin/brand/').status_code, self.client.post('/mcp-admin/brand/', {f'fact-{fact.pk}': 'approved'}).status_code), (403, 403))
+        self.browse_as(get_user_model().objects.create_superuser('mcp-boss', 'boss@example.com', 'pw-for-tests'))
+        self.assertContains(self.client.get('/mcp-admin/brand/'), '&lt;b&gt;The best')
+        self.client.post('/mcp-admin/brand/', {f'fact-{fact.pk}': 'rejected', 'fact-999': 'approved', 'kind': 'fact', 'text': 'Made of oak.', 'topic': 'Lamp'})
+        fact.refresh_from_db()
+        self.assertEqual((fact.status, BrandFact.objects.get(text='Made of oak.').status), ('rejected', 'approved'))
+        self.assertEqual(BrandFact.objects.exclude(status='rejected').count(), 1)
+
+
+def picture(size, colour, mode='RGB', hole=None):
+    image = Image.new(mode, size, colour)
+    if hole:
+        cut = Image.effect_noise((size[0] - 2 * hole, size[1] - 2 * hole), 90).convert('RGBA')
+        image = Image.new('RGBA', size, (0, 0, 0, 0))
+        image.paste(cut, (hole, hole))
+    out = io.BytesIO()
+    image.save(out, 'PNG')
+    return out.getvalue()
+
+
+class Pictures(McpTestCase):
+    def store(self, data, category='general'):
+        row = UploadedImage(category=category, alt_text='A picture')
+        row.image.save('x.png', SimpleUploadedFile('x.png', data, content_type='image/png'))
+        row.save()
+        self.addCleanup(row.image.delete, save=False)
+        return row
+
+    def test_the_product_is_only_made_smaller(self):
+        product = picture((500, 700), None, hole=50)
+        data, done = files.place(picture((1000, 800), (210, 200, 190)), product, 20, 50, 75, 'stands')
+        at = done['product']
+        self.assertEqual((at['width'], at['height'], at['left'], at['top'] + at['height']), (200, 300, 400, 600))
+        result = Image.open(io.BytesIO(data)).convert('L').crop((at['left'], at['top'], at['left'] + 200, at['top'] + 300))
+        wanted = Image.open(io.BytesIO(product)).crop((50, 50, 450, 650)).resize((200, 300), Image.Resampling.LANCZOS).convert('L')
+        difference = ImageChops.difference(result, wanted)
+        self.assertLess(max(difference.getdata()), 24, 'only what JPEG changes')
+        self.assertEqual(Image.open(io.BytesIO(data)).getpixel((20, 20)), (210, 200, 190))
+
+    def test_what_would_spoil_the_product_is_refused(self):
+        scene, product = self.store(picture((1000, 800), 'white')), self.store(picture((300, 300), None, hole=20))
+        solid = self.store(picture((300, 300), 'red'))
+        ask = {'scene_image_id': scene.pk, 'product_image_id': product.pk, 'alt_text': 'A lamp on a table'}
+        for change, word in (({'product_image_id': solid.pk}, 'no transparent background'), ({'width_percent': 60}, 'too small'), ({'width_percent': 25, 'centre_percent': 2}, 'cut off by the edge')):
+            self.assertIn(word, str(self.refused('invalid_input', 'place_product_on_scene', {**ask, **change})))
+        self.refused('not_found', 'place_product_on_scene', {**ask, 'scene_image_id': 99999})
+        made = self.ok('place_product_on_scene', {**ask, 'width_percent': 25, 'shadow': 'hangs'})
+        self.addCleanup(lambda: UploadedImage.objects.get(pk=made['data']['image_id']).image.delete(save=False))
+        row = UploadedImage.objects.get(pk=made['data']['image_id'])
+        self.assertEqual((row.category, row.alt_text, row.caption), ('composed', 'A lamp on a table', f'Made from image {product.pk} on image {scene.pk}'))
+        self.assertTrue(base64.b64decode(made['image']['data']).startswith(b'\xff\xd8'))
+
+    def test_folders(self):
+        a, b = self.store(picture((20, 20), 'red')), self.store(picture((20, 20), 'blue'))
+        self.ok('move_images', {'image_ids': [a.pk], 'folder': 'logos'})
+        self.assertIn({'folder': 'logos', 'images': 1}, self.ok('list_image_folders')['data']['folders'])
+        self.assertEqual([i['id'] for i in self.ok('list_images', {'folder': 'Logos'})['data']['images']], [a.pk])
+        self.refused('not_found', 'move_images', {'image_ids': [b.pk, 99999], 'folder': 'logos'})
+        self.refused('invalid_input', 'move_images', {'image_ids': [b.pk], 'folder': '../x'})
+        b.refresh_from_db()
+        self.assertEqual(b.category, 'general')
