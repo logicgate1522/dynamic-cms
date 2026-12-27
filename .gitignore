@@ -12,6 +12,8 @@ db.sqlite3-journal
 
 media/*
 !media/.gitkeep
+# Papers of customers and partners never belong in the repository (CMS-040)
+private_*/
 
 logs/*.log
 !logs/.gitkeep

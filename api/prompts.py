@@ -193,7 +193,7 @@ def _voice_block(site):
         lines.append("House rules:\n" + "\n".join(f"- {r}" for r in site["extra_rules"]))
     facts = site.get("facts") or []
     for title, kinds in (("Facts and claims the owner approved (use them as written, nothing stronger; anything not listed is not confirmed)", ("fact", "claim")),
-                         ("How we write", ("voice",)), ("Never say or show", ("never",))):
+                         ("How we write", ("voice",)), ("Never say or show", ("never",)), ("Not known (leave it out, do not guess)", ("missing",))):
         if chosen := [text for kind, text in facts if kind in kinds]:
             lines.append(f"{title}:\n" + "\n".join(f"- {text}" for text in chosen))
     return "\n".join(line for line in lines if line)

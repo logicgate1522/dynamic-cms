@@ -15,7 +15,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from PIL import Image, ImageDraw, ImageFilter, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageFilter, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .results import ToolError
@@ -137,7 +137,7 @@ def place(scene, product, width, centre, bottom, shadow):
     and `bottom` are percent of the scene."""
     ground, item = ImageOps.exif_transpose(_open(scene)).convert('RGB'), ImageOps.exif_transpose(_open(product)).convert('RGBA')
     alpha = item.getchannel('A')
-    box = alpha.getbbox()
+    box = alpha.point(lambda a: 255 if a > 40 else 0).getbbox()      # a hardly visible haze around a cut-out is not its edge: the product would float
     corners = [alpha.getpixel(p) for p in ((0, 0), (item.width - 1, 0), (0, item.height - 1), (item.width - 1, item.height - 1))]
     if box is None or min(corners) > 0:
         raise ToolError('invalid_input', 'The product picture has no transparent background. Use a cut-out (PNG or WebP with transparency); do not cut it out with an image generator.')
@@ -155,11 +155,15 @@ def place(scene, product, width, centre, bottom, shadow):
     item = item.resize((w, h), Image.Resampling.LANCZOS)
     if shadow != 'none':
         dark = Image.new('L', ground.size, 0)
-        if shadow == 'stands':
-            ImageDraw.Draw(dark).ellipse((left + w * .08, top + h - h * .035, left + w * .92, top + h + h * .035), fill=130)
+        shape = item.getchannel('A')
+        if shadow == 'stands':      # the product's own lower outline, so it also fits one that is tilted or has a foot
+            fade = Image.new('L', (1, h), 0)
+            for y in range(h):
+                fade.putpixel((0, y), max(0, round(190 * (y / h - .6) / .4)))
+            dark.paste(ImageChops.multiply(shape, fade.resize((w, h))), (left, top + max(2, round(w * .018))))
         else:
-            dark.paste(item.getchannel('A').point(lambda a: a * 90 // 255), (left + round(w * .015), top + round(w * .03)))
-        ground.paste((0, 0, 0), mask=dark.filter(ImageFilter.GaussianBlur(max(2, w * .02))))
+            dark.paste(shape.point(lambda a: a * 90 // 255), (left + round(w * .015), top + round(w * .03)))
+        ground.paste((0, 0, 0), mask=dark.filter(ImageFilter.GaussianBlur(max(2, w * (.012 if shadow == 'stands' else .02)))))
     ground.paste(item, (left, top), item)
     out = io.BytesIO()
     ground.save(out, 'JPEG', quality=93, subsampling=0, optimize=True)

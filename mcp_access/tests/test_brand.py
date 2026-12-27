@@ -1,9 +1,12 @@
 """What may be said, pictures in folders, and a product that is placed but never redrawn."""
 import base64
 import io
+import json
+import tempfile
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from PIL import Image, ImageChops
 
 from api import prompts
@@ -55,6 +58,20 @@ class Facts(McpTestCase):
         self.assertIn('Never say or show:\n- Do not say cheap.', prompt)
         self.assertNotIn('The best lamp', prompt)
 
+    def test_the_owners_list_is_loaded_once_and_never_overrules_a_person(self):
+        boss = get_user_model().objects.create_superuser('mcp-boss', 'boss@example.com', 'pw-for-tests')
+        with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
+            json.dump([CLAIM, {'kind': 'missing', 'text': 'How large the screen is.', 'source': 'nobody has confirmed it'}], f)
+            f.flush()
+            with self.assertRaises(CommandError):
+                call_command('brand_facts', f.name, by=self.staff.get_username(), stdout=io.StringIO())
+            call_command('brand_facts', f.name, by=boss.get_username(), stdout=io.StringIO())
+            self.assertEqual(BrandFact.objects.filter(status='approved', decided_by=boss).count(), 2)
+            BrandFact.objects.filter(kind='claim').update(status='retired')
+            call_command('brand_facts', f.name, by=boss.get_username(), stdout=io.StringIO())
+        self.assertEqual((BrandFact.objects.count(), BrandFact.objects.filter(status='approved').count()), (2, 1))
+        self.assertIn('Not known (leave it out, do not guess):\n- How large the screen is.', prompts.page_prompt())
+
     def test_the_page_is_for_a_superuser(self):
         fact = BrandFact.objects.create(kind='claim', text='<b>The best</b>')
         self.browse_as(self.staff)
@@ -96,6 +113,16 @@ class Pictures(McpTestCase):
         difference = ImageChops.difference(result, wanted)
         self.assertLess(max(difference.getdata()), 24, 'only what JPEG changes')
         self.assertEqual(Image.open(io.BytesIO(data)).getpixel((20, 20)), (210, 200, 190))
+
+    def test_a_haze_around_the_cut_out_does_not_make_it_float(self):
+        image = Image.new('RGBA', (400, 400), (0, 0, 0, 0))
+        image.paste((0, 0, 0, 12), (60, 60, 340, 390))
+        image.paste((10, 20, 30, 255), (100, 100, 300, 300))
+        out = io.BytesIO()
+        image.save(out, 'PNG')
+        data, done = files.place(picture((1000, 800), 'white'), out.getvalue(), 20, 50, 75, 'none')
+        self.assertEqual((done['product']['width'], done['product']['height']), (200, 200))
+        self.assertLess(Image.open(io.BytesIO(data)).convert('L').getpixel((500, 597)), 40, 'it stands exactly where it was asked to')
 
     def test_what_would_spoil_the_product_is_refused(self):
         scene, product = self.store(picture((1000, 800), 'white')), self.store(picture((300, 300), None, hole=20))

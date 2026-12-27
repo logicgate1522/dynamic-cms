@@ -683,6 +683,7 @@ class BrandFact(models.Model):
         CLAIM = "claim", "Claim that needs proof"
         VOICE = "voice", "How we write"
         NEVER = "never", "Never say or show"
+        MISSING = "missing", "Not known: ask the owner"
 
     class Status(models.TextChoices):
         PROPOSED = "proposed", "Waiting for a decision"

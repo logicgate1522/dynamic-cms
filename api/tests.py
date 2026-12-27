@@ -2086,6 +2086,19 @@ class ThrottleExemptionTests(AdminAuthMixin, APITestCase):
         self.assertIn(429, codes)
 
 
+class PrivateFilesTests(APITestCase):
+    def test_no_uploaded_or_private_file_is_in_the_repository(self):
+        import subprocess
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        if not (root / ".git").exists():
+            self.skipTest("only in the repository")
+        listed = subprocess.run(["git", "ls-files", "--", "media", "private_*"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual([f for f in listed if not f.endswith(".gitkeep")], [])
+        for path in ("media/x.png", "private_papers/x.pdf", "app/private_papers/x.pdf"):
+            self.assertEqual(subprocess.run(["git", "check-ignore", "-q", path], cwd=root).returncode, 0, path)
+
+
 class IntegrationSpecTests(APITestCase):
     """FRONTEND_INTEGRATION_PROMPT.md states every rule five times, so an
     integrating agent can't miss one: the rule index (§0.1), a rule card with

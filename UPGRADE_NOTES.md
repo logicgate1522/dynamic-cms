@@ -10,6 +10,7 @@
 
 - Migration `api/0014_brand_facts` (one new table). **Brand facts:** staff or an assistant propose a sentence with its source; only a person approves it, on `/mcp-admin/brand/`
   or through an approval link. AI prompts and the tool `get_brand_facts` carry the approved ones only (R26). New tools: `get_brand_facts`, `propose_brand_facts`, `decide_brand_facts`.
+- **`manage.py brand_facts <file> --by <superuser>`** loads what the owner has already decided. The kind "missing" keeps open questions open.
 - **Picture folders:** the image category is the folder: `list_image_folders`, `move_images`, and `folder` in `list_images`.
 - **`place_product_on_scene`** puts a cut-out product onto an empty scene. The product is only made smaller, never redrawn or enlarged. A cut-out needs a transparent background.
 

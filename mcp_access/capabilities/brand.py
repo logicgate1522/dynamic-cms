@@ -17,7 +17,7 @@ from ..results import Change, Outcome, Preview, ToolError
 
 S = BrandFact.Status
 RULE = ('Use only the approved ones, and only as they are written: no stronger, no newer number. What is not here is not confirmed: leave it out of texts, or ask the user and '
-        'propose it. A proposed or refused one must not appear in any text.')
+        'propose it. The kind "missing" lists what nobody has confirmed: never fill it in. A proposed or refused one must not appear in any text.')
 
 
 def _row(f):
@@ -43,7 +43,7 @@ def get_brand_facts(ctx, args: Facts):
 
 
 class NewFact(Args):
-    kind: Literal['fact', 'claim', 'voice', 'never'] = Field(description='claim: anything a customer could ask proof for (numbers, guarantees, "the best"). voice: how we write. never: what must not be said or shown')
+    kind: Literal['fact', 'claim', 'voice', 'never', 'missing'] = Field(description='claim: anything a customer could ask proof for (numbers, guarantees, "the best"). voice: how we write. never: what must not be said or shown. missing: something customers ask that nobody has confirmed')
     text: str = Field(min_length=5, max_length=500, description='One sentence, one statement')
     topic: str = Field('', max_length=80, description='For example the name of a product')
     source: str = Field(min_length=3, max_length=300, description='Where it comes from: the page, the document, or "said by the user in this chat"')
