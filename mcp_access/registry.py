@@ -52,6 +52,7 @@ class Capability:
     module: str = ''
     file_input: str = ''  # the ChatFile field, if the tool takes a picture from the conversation
     alone: bool = False  # never a step of a long job
+    many: int = 0        # a long job with more calls of it than this starts only from the approval page (0: no such limit)
     picture: bool = False  # the answer has a picture: it then goes out as text and picture (mcp_server/server.py)
 
     @property
@@ -94,7 +95,7 @@ class Capability:
 _found = {}
 
 
-def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, file_input='', picture=False, alone=False):
+def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, file_input='', picture=False, alone=False, many=0):
     def register(fn):
         hints = typing.get_type_hints(fn)
         params = list(inspect.signature(fn).parameters)
@@ -116,7 +117,7 @@ def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, 
             problem = f'file_input names no field: {file_input}'
         if problem:
             raise RegistryError(f'MCP capability "{name}" ({fn.__module__}): {problem}.')
-        _found[name] = Capability(name, title, ' '.join(inspect.getdoc(fn).split()), scope, risk, args, fn, preview, untrusted, fn.__module__, file_input, alone or picture or bool(file_input), picture)
+        _found[name] = Capability(name, title, ' '.join(inspect.getdoc(fn).split()), scope, risk, args, fn, preview, untrusted, fn.__module__, file_input, alone or picture or bool(file_input), many, picture)
         return fn
     return register
 

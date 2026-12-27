@@ -249,7 +249,7 @@ class Registry(SimpleTestCase):
                 self.assertLess(len(c.full_description()), 1024, 'some clients cut longer descriptions')
                 if c.risk == registry.READ:
                     self.assertFalse(c.scope.endswith((':write', ':publish', ':manage')), 'a read needs only a read scope')
-                elif name not in ('apply_approved_action', 'plan_job', 'start_job', 'cancel_job'):  # they only set off other tools, and each of those asks for its own permission again
+                elif name not in ('apply_approved_action', 'plan_job', 'start_job', 'start_large_job', 'cancel_job'):  # they only set off other tools, and each of those asks for its own permission again
                     self.assertFalse(c.scope.endswith(':read'), 'a change must never run on a read scope')
 
     def test_the_schema_offers_nothing_that_runs_code_queries_or_addresses(self):

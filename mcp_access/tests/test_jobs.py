@@ -118,9 +118,46 @@ class Jobs(JobTools, McpTestCase):
                 self.refused(code, 'plan_job', {'job': name, 'options': options}, token=self.token)
         self.assertFalse(McpJob.objects.exists())
 
+    def test_more_than_five_pages_start_only_from_the_approval_page(self):
+        made = self.planned(options=texts(7))
+        ask = {'job_id': made['data']['job_id']}
+        self.assertIn('start_large_job', made['data']['next'])
+        self.refused('requires_approval', 'start_job', ask, token=self.token)
+        asked = self.run_tool('start_large_job', ask, token=self.token)
+        self.assertEqual([(c['before'], c['after']) for c in asked['changes']], [(f'Old title {i}', f'New title {i}') for i in range(7)])
+        self.refused('requires_approval', 'apply_approved_action', {'approval_id': asked['approval']['id']}, token=self.token)
+        self.browse_as(self.staff)
+        page = self.client.get(f'/mcp-admin/approvals/{asked["approval"]["id"]}/').content.decode()
+        for i in range(7):
+            self.assertIn(f'Search texts of /p{i}: title', page)
+            self.assertIn(f'Old title {i}', page)
+            self.assertIn(f'New title {i}', page)
+        self.approve(asked)
+        job = McpJob.objects.get()
+        self.assertEqual((job.status, self.title(0)), ('planned', 'Old title 0'), 'the click alone starts nothing')
+        self.ok('apply_approved_action', {'approval_id': asked['approval']['id']}, token=self.token)
+        self.assertEqual([self.finish(McpJob.objects.get()).status, *(self.title(i) for i in range(8))], ['done', *(f'New title {i}' for i in range(7)), 'Old title 7'])
+
+    def test_what_changed_after_the_approval_starts_nothing(self):
+        ask = {'job_id': self.planned(options=texts(6))['data']['job_id']}
+        asked = self.run_tool('start_large_job', ask, token=self.token)
+        self.approve(asked)
+        PageSEO.objects.filter(path='p3').update(data={'seoTitle': 'By hand'})
+        self.refused('conflict', 'apply_approved_action', {'approval_id': asked['approval']['id']}, token=self.token)
+        self.refused('conflict', 'start_large_job', ask, token=self.token)
+        self.assertEqual((McpJob.objects.get().status, self.title(0), self.title(3)), ('planned', 'Old title 0', 'By hand'))
+
+    def test_the_limit_has_no_way_around_it_and_is_not_in_the_way(self):
+        many = {'steps': [{'tool': 'update_page_seo', 'arguments': {'path': f'/p{i}', 'title': 'Any title'}} for i in range(6)]}
+        self.refused('invalid_input', 'plan_job', {'job': 'several_calls', 'options': many}, token=self.token)
+        five = {'job_id': self.planned(options=texts(5))['data']['job_id']}
+        self.refused('conflict', 'start_large_job', five, token=self.token)
+        self.ok('start_job', five, token=self.token)
+        self.refused('conflict', 'start_large_job', five, token=self.token)
+
     def test_every_change_that_may_be_a_step_leaves_no_secret(self):
         alone = {n for n, c in registry.capabilities().items() if c.risk != 'read' and c.alone}
-        self.assertLessEqual({'plan_job', 'start_job', 'cancel_job', 'apply_approved_action', 'create_image_upload_link', 'save_chat_image'}, alone)
+        self.assertLessEqual({'plan_job', 'start_job', 'start_large_job', 'cancel_job', 'apply_approved_action', 'create_image_upload_link', 'save_chat_image'}, alone)
 
     def test_a_job_can_do_no_more_than_the_connection_that_starts_it(self):
         self.refused('permission_denied', 'plan_job', {'job': 'change_search_texts', 'options': texts(1)}, scopes=['cms:read'])

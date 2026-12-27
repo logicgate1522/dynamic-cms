@@ -47,7 +47,7 @@ class ChangeSeo(Page):
         return self
 
 
-@capability('update_page_seo', scope='seo:write', title='Change a page\'s search settings', risk=WRITE)
+@capability('update_page_seo', scope='seo:write', title='Change a page\'s search settings', risk=WRITE, many=5)
 def update_page_seo(ctx, args: ChangeSeo):
     """Change a page's search title, description, keywords or share text. This is LIVE at once (there is no draft for SEO):
     show the user the new text first. Never invent claims, ratings or numbers. It cannot hide a page from search engines."""

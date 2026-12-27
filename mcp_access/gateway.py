@@ -245,6 +245,7 @@ def apply(ctx, approval_id):
         with transaction.atomic():
             args = cap.args.model_validate(row.arguments)
             run = Context(ctx.user, client_name=ctx.client_name, locking=True)
+            run.scopes, run.caller = ctx.scopes, ctx.caller
             stale = ''
             try:
                 if tokens.digest(plain(cap.preview(run, args).state)) != row.state_hash:

@@ -281,7 +281,7 @@ service `ai-worker`). No queue server: jobs are rows in the site's own database.
 | Ready job | What it does |
 |---|---|
 | `check_pages` | `check_page` on many pages and devices; the same fault on several pages is listed once |
-| `change_search_texts` | Many `update_page_seo` in one go. SEO has no drafts, so **the plan is the draft**: present and new texts side by side, kept for a day |
+| `change_search_texts` | Many `update_page_seo` in one go. SEO has no drafts, so **the plan is the draft**: present and new texts side by side, kept for a day. **More than 5 pages** start only with `start_large_job`: a person sees every old and new text on the approval page. The number stands at the tool (`@capability(…, many=5)`) and holds for every job that calls it |
 | `several_calls` | The assistant's own fixed list of changes with existing tools. Pauses at the first that fails |
 
 There is no job "SEO check": `audit_site_seo` already checks every page in one call, and the server has no AI that could write suggestions. The chat writes them.

@@ -130,6 +130,9 @@ def plan(ctx, name, options):
             gateway._parse(cap, call.arguments)
         except ToolError as exc:
             raise ToolError(exc.code, f'Step {n}, {call.tool}: {exc.message}', exc.fields) from None
+    large = too_many(c.tool for c in calls)
+    if large and any(c.state is None for c in calls):  # nobody could be shown what is there now
+        raise ToolError('invalid_input', f'More than {large.many} steps with {large.name}. Use the ready job made for it (for search texts: change_search_texts), so that a person sees every old and new text on one page.')
     mine = McpJob.objects.filter(user=ctx.user, status=Job.PLANNED)
     mine.filter(created_at__lt=timezone.now() - PLAN_LIVES).delete()
     if mine.count() >= MAX_PLANS:
@@ -155,7 +158,15 @@ def worker_alive():
     return bool(seen and seen > now - WORKER_SEEN) or McpJob.objects.filter(status__in=McpJob.OPEN, lease_until__gt=now).exists()
 
 
-def start(ctx, job, step=None):
+def too_many(calls):
+    """The first tool that a list of steps calls more often than may start on a yes in the chat, or None."""
+    known, count = registry.capabilities(), {}
+    for tool in calls:
+        count[tool] = count.get(tool, 0) + 1
+    return next((known[t] for t, n in count.items() if t in known and known[t].many and n > known[t].many), None)
+
+
+def start(ctx, job, step=None, *, approved=False):
     """Start a plan, or go on with a paused job: `step` is 'again' or 'skip' for the step it paused at. From here on it belongs to this connection."""
     if job.status in McpJob.OPEN:
         return job, 'It is already running. Nothing was started twice.'
@@ -163,6 +174,8 @@ def start(ctx, job, step=None):
         raise ToolError('conflict', f'This job is {job.get_status_display().lower()}. Plan a new one.')
     if job.status == Job.PLANNED and job.created_at < timezone.now() - PLAN_LIVES:
         raise ToolError('conflict', 'This plan is older than a day. Plan it again so the user sees the present values.')
+    if job.status == Job.PLANNED and not approved and too_many(job.steps.values_list('tool', flat=True)):
+        raise ToolError('requires_approval', 'This job changes too much to start on a yes in the chat. Call start_large_job: a person sees every old and new text on the approval page.')
     if job.status == Job.PAUSED and step is None:
         raise ToolError('invalid_input', f'It paused: {job.reason} Ask the user, then send step="again" or step="skip".')
     if not worker_alive():

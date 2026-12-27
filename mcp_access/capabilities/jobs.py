@@ -7,7 +7,8 @@ from pydantic import Field, model_validator
 from .. import eyes, jobs, registry
 from ..models import McpJob
 from ..registry import DRAFT, READ, SENSITIVE, WRITE, Args, capability
-from ..results import Change, Outcome, ToolError
+from ..context import plain
+from ..results import Change, Outcome, Preview, ToolError
 from .content import NO_PAGE, page_seo_row
 from .seo import ChangeSeo
 from .site import _pages
@@ -33,9 +34,11 @@ def plan_job(ctx, args: Plan):
         WRITE in risks and f'{risks.count(WRITE)} steps change the live website at once, one after the other.',
         SENSITIVE in risks and f'{risks.count(SENSITIVE)} steps wait for approval when their turn comes. The job stands still until then.',
         not jobs.worker_alive() and jobs.OFF) if t]
+    large = jobs.too_many(c.tool for c in calls)
     return Outcome(data={'job_id': job.pk, 'job': job.title, 'steps': [{'step': n, 'what': c.title or offered[c.tool].title, 'tool': c.tool, 'effect': RISK[offered[c.tool].risk], **({} if c.changes else {'arguments': c.arguments})}
                                                                      for n, c in enumerate(calls, 1)],
-                         'next': 'Show this to the user. After a yes: start_job with this job_id.'}, changes=changes, warnings=notes)
+                         'next': f'More than {large.many} pages: call start_large_job with this job_id and give the user the approval link. That page shows every old and new text.' if large
+                         else 'Show this to the user. After a yes: start_job with this job_id.'}, changes=changes, warnings=notes)
 
 
 class Start(Args):
@@ -52,6 +55,37 @@ def start_job(ctx, args: Start):
     """Start a planned job after the user said yes to its steps, or go on with a paused one. It then runs on the server, step by step, also while
     this chat is closed, and ends if this connection is removed. Tell the user that you look again when they ask; do not wait for it here."""
     job, note = jobs.start(ctx, jobs.find(ctx, args.job_id), args.step)
+    return Outcome(data={**_short(job), 'steps': job.steps.count(), 'next': 'get_job shows how far it is.'}, resource=f'job:{job.pk}', warnings=[note] if note else [], recovery='cancel_job stops it; steps already done stay done.')
+
+
+class Large(Args):
+    job_id: UUID
+
+
+def _large_preview(ctx, args):
+    job = jobs.find(ctx, args.job_id)
+    if job.status != McpJob.Status.PLANNED:
+        raise ToolError('conflict', f'This job is {job.get_status_display().lower()}, not waiting to start.')
+    steps, kind = list(job.steps.all()), jobs.kinds().get(job.kind)
+    if kind is None or not jobs.too_many(s.tool for s in steps):
+        raise ToolError('conflict', 'This job needs no approval as a whole. Use start_job.')
+    if not jobs.worker_alive():
+        raise ToolError('external_service_unavailable', jobs.OFF + ' The plan is kept.')
+    changes = []
+    for s in steps:
+        now = plain(kind.state(s.arguments))
+        if jobs.tokens.digest(now) != s.state_hash:
+            raise ToolError('conflict', f'Step {s.number} ({s.title}): somebody changed this after the plan was made. Plan it again.')
+        changes += [Change(field=f'{s.title}: {k.replace("_", " ")}', before=now[k], after=s.arguments[k]) for k in now if now[k] != s.arguments[k]]
+    return Preview(summary=f'{job.title}: {len(steps)} pages, LIVE, one after the other', changes=changes, state=[[s.number, s.arguments, s.state_hash] for s in steps],
+                   warnings=['Visitors and search engines get the new texts at once. A page that somebody changes in the meantime is left alone.'])
+
+
+@capability('start_large_job', scope='cms:read', title='Start a large job', risk=SENSITIVE, preview=_large_preview, alone=True)
+def start_large_job(ctx, args: Large):
+    """Start a planned job that changes more pages than a yes in the chat may cover, such as the search texts of more than 5 pages. The approval page
+    shows every old and new text. After apply_approved_action it runs like any other job: get_job shows how far it is."""
+    job, note = jobs.start(ctx, jobs.find(ctx, args.job_id), approved=True)
     return Outcome(data={**_short(job), 'steps': job.steps.count(), 'next': 'get_job shows how far it is.'}, resource=f'job:{job.pk}', warnings=[note] if note else [], recovery='cancel_job stops it; steps already done stay done.')
 
 
