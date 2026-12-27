@@ -2,8 +2,10 @@
 import json
 from datetime import timedelta
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -124,6 +126,57 @@ class Pages(McpTestCase):
         page = self.authorize(scope=None)
         self.assertContains(page, 'value="cms:read" checked')
         self.assertContains(page, 'value="settings:manage" checked')
+
+    # What the apps really publish (December 2026), without the parts that play no role.
+    APPS = {
+        'https://chatgpt.com/oauth/client.json': {
+            'client_name': 'ChatGPT', 'redirect_uris': ['https://chatgpt.com/connector_platform_oauth_redirect'],
+            'token_endpoint_auth_method': 'private_key_jwt', 'token_endpoint_auth_methods_supported': ['none', 'private_key_jwt'],
+            'grant_types': ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'], 'response_types': ['code'],
+            'token_endpoint_auth_signing_alg': 'RS256', 'jwks_uri': 'https://chatgpt.com/oauth/jwks.json'},
+        'https://claude.ai/oauth/mcp-oauth-client-metadata': {
+            'client_name': 'Claude', 'redirect_uris': ['https://claude.ai/api/mcp/auth_callback'], 'token_endpoint_auth_method': 'none',
+            'grant_types': ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'], 'response_types': ['code']},
+        'https://claude.ai/oauth/claude-code-client-metadata': {
+            'client_name': 'Claude Code', 'redirect_uris': ['http://localhost/callback', 'http://127.0.0.1/callback'], 'application_type': 'native',
+            'token_endpoint_auth_method': 'none', 'grant_types': ['authorization_code', 'refresh_token'], 'response_types': ['code']},
+    }
+
+    def published(self, url, **changes):
+        document = {'client_id': url, **self.APPS[url], **changes}
+        return mock.patch('oauth2_provider.cimd.SafeMetadataFetcher.fetch', return_value=(document, 3600))
+
+    def test_the_real_apps_connect_from_consent_to_a_renewed_token(self):
+        verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
+        self.browse_as(self.staff)
+        for url, app in self.APPS.items():
+            back = app['redirect_uris'][0]
+            with self.subTest(app=app['client_name']), self.published(url):
+                self.assertContains(self.authorize(client_id=url, redirect_uri=back), app['client_name'])
+                asked = {**self.QUERY, 'client_id': url, 'redirect_uri': back, 'allow': 'True'}
+                sent_to = self.client.post('/oauth/authorize/', asked, secure=True).headers['Location']
+                self.assertTrue(sent_to.startswith(back), sent_to)
+                exchange = {'grant_type': 'authorization_code', 'code': parse_qs(urlsplit(sent_to).query)['code'][0], 'client_id': url,
+                            'redirect_uri': back, 'resource': PUBLIC}
+                self.assertEqual(self.client.post('/oauth/token/', {**exchange, 'code_verifier': 'x' * 43}, secure=True).status_code, 400)
+                got = self.client.post('/oauth/token/', {**exchange, 'code_verifier': verifier}, secure=True)
+                self.assertEqual(got.status_code, 200, got.content)
+                again = self.client.post('/oauth/token/', {'grant_type': 'refresh_token', 'refresh_token': got.json()['refresh_token'],
+                                                           'client_id': url, 'resource': PUBLIC}, secure=True)
+                self.assertEqual(again.status_code, 200, again.content)
+
+    def test_an_app_with_nothing_in_common_or_another_return_address_is_refused(self):
+        self.browse_as(self.staff)
+        url = 'https://chatgpt.com/oauth/client.json'
+        back = self.APPS[url]['redirect_uris'][0]
+        for changes in ({'token_endpoint_auth_methods_supported': ['private_key_jwt']}, {'grant_types': ['urn:ietf:params:oauth:grant-type:jwt-bearer']},
+                        {'client_secret': 'x'}, {'redirect_uris': ['https://other.example/cb']}):
+            cache.clear()
+            with self.subTest(changes=changes), self.published(url, **changes):
+                self.assertNotContains(self.authorize(client_id=url, redirect_uri=back), 'name="allow"', status_code=400)
+        with self.published(url) as asked:
+            self.assertEqual(self.authorize(client_id='https://evil.example/client.json', redirect_uri=back).status_code, 400)
+            asked.assert_not_called()
 
     def test_a_program_on_the_staff_members_computer_may_use_any_port(self):
         self.app.redirect_uris = 'http://localhost/callback http://127.0.0.1/callback'

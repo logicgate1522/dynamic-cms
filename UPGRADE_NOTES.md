@@ -1,3 +1,8 @@
+# Upgrade Notes — ChatGPT and Claude can connect with their published documents
+
+- **Action needed:** take the new `mcp_access/` (one new file, `clients.py`; no migration). Without it both apps are refused at sign-in with
+  "Invalid client_id parameter value".
+
 # Upgrade Notes — AI access knows every block, also those nobody has edited
 
 - **Action needed:** `migrate` (`api` 0013, a new table), take the kit's `AdminProvider.jsx`, then `MCP_GUIDE.md` step 6 (collect the words

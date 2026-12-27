@@ -76,6 +76,7 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         # Clients on the staff member's own computer (Claude Code, MCP Inspector) return to a loopback address.
         'ALLOW_LOCALHOST_LOOPBACK': True,
         'CIMD_ENABLED': True,
+        'CIMD_METADATA_FETCHER': 'mcp_access.clients.ClientDocuments',
         'CIMD_REGISTRATION_PERMISSION_CLASSES': ('oauth2_provider.cimd.HostAllowlistCIMDPermission',),
         'CIMD_ALLOWED_HOSTS': _list('MCP_CLIENT_HOSTS', DEFAULT_CLIENT_HOSTS),
         # Open registration lets anyone create client rows. Off unless a client supports nothing else.
