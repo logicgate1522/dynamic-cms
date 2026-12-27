@@ -71,9 +71,10 @@ class ChatImage(Args):
 
 @capability('save_chat_image', scope='media:manage', title='Save an image from this chat', risk=WRITE, file_input='image')
 def save_chat_image(ctx, args: ChatImage):
-    """Puts one picture from this conversation (attached, or one you made) into the image library and returns its image_id. It shows nowhere
-    until it is used. A product photo must come from editing the original file with only the surroundings changed: compare it with the original first,
-    list every difference to the user, and do not save it if the product or its screen differs or it shows a use or mounting that is not confirmed.
+    """Puts one picture from this conversation into the image library and returns its image_id. It shows nowhere until it is used: saving
+    publishes nothing. A picture the user supplied, or said is approved: save it when asked; mention visible differences from the product in one
+    sentence, and do not refuse because of them. A product picture you made or edited yourself: compare it with the original file, list every
+    difference to the user, and ask before saving. The server does not check whether a picture shows the product correctly; never say that it did.
     If the app cannot hand over the file, use create_image_upload_link."""
     data = files.from_chat(args.image)
     upload = SimpleUploadedFile(f'chat-{secrets.token_hex(6)}.{(kind := files.extension(data))}', data, content_type=f'image/{"jpeg" if kind == "jpg" else kind}')

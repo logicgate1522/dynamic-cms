@@ -398,11 +398,16 @@ class PictureTools(McpTestCase):
         image.image.save('clock.png', SimpleUploadedFile('clock.png', out.getvalue()), save=True)
         self.addCleanup(image.image.delete, save=False)
         said = self.ok('view_image', {'image_id': image.pk})['data']['for_a_new_photo']
-        for words in ('image generator', 'original file', image.image.name.rsplit('/', 1)[-1], 'never redraw', 'not confirmed', 'every difference', 'do not upload'):
+        for words in ('image generator', 'original file', image.image.name.rsplit('/', 1)[-1], 'never redraw', 'not confirmed', 'every difference', 'ask before saving', 'theirs to judge'):
             self.assertIn(words, said)
         tool = registry.capabilities()['save_chat_image'].manifest()['description']
-        for words in ('original file', 'every difference', 'do not save it', 'not confirmed'):
+        for words in ('supplied, or said is approved: save it when asked', 'in one sentence', 'do not refuse', 'original file', 'every difference', 'ask before saving',
+                      'publishes nothing', 'does not check'):
             self.assertIn(words, tool)
+        # The assistant's impression may not overrule the person (CMS-032).
+        for text in (said, tool):
+            for words in ('do not save', 'do not upload', 'do not use'):
+                self.assertNotIn(words, text)
 
     def test_every_picture_tool_says_what_to_do_without_the_picture(self):
         found = registry.capabilities().values()

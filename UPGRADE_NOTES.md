@@ -1,3 +1,10 @@
+# Upgrade Notes — The person decides about their own picture
+
+- Take `mcp_access/`, then **refresh the tool list in every connected app**. No migration.
+- `save_chat_image` and `files.new_photo`: a picture the person supplied is saved when they ask; one the assistant made is compared first, and the
+  assistant asks (CMS-032). Remove "do not use it if it differs" from your own picture tools; the decision is made on the approval page.
+- Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
+
 # Upgrade Notes — Pictures are sent the way ChatGPT can read
 
 - **Action needed:** take `mcp_access/` and `mcp_server/` together; in your own tools write `picture=True` instead of `picture_as='beside'`. **Refresh the tool list in every

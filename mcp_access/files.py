@@ -58,10 +58,12 @@ def _get(url):
 
 
 def new_photo(original):
-    """Said with every picture of a real thing. Guidance for the model, not a guarantee: a person compares before anything is shown (Change.compare)."""
+    """Said with every picture of a real thing. Guidance for the model, not a guarantee: a person compares before anything is shown (Change.compare).
+    It is about pictures the assistant makes. A picture the person supplied is theirs to judge: the assistant may not refuse it."""
     return ('This picture is for looking; it may not reach your image generator. For a new photo of a product, the user attaches the original file '
             f'({original}) and you edit that: change only the surroundings, never redraw the product or its screen, and show no use or mounting that is not confirmed. '
-            'Then compare the result with the original and list every difference. If the product differs, do not upload it.')
+            'Then compare your picture with the original, list every difference to the user, and ask before saving it. '
+            'A picture the user supplied, or said is approved, is theirs to judge: save it when asked, and mention visible differences in one sentence.')
 
 
 def from_chat(file):

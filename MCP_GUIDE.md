@@ -150,8 +150,12 @@ def update_price(ctx, args: NewPrice):
   the pictures themselves on the approval page. For pictures of a real thing add `compare={'question', 'now', 'new'}`: each new picture then stands large
   beside the present one, under your question.
 - **AI-made product photos are not safe by themselves.** A real ChatGPT read a product photo correctly and then redrew the product's screen wrongly. The
-  tools tell the assistant to edit the original file the user attaches, change only the surroundings, compare, and not upload a changed product
-  (`files.new_photo`). That is guidance, and a person then compares before anything is shown; it is **not a technical guarantee**.
+  tools tell the assistant to edit the original file the user attaches, change only the surroundings, compare, list the differences and **ask** before
+  saving (`files.new_photo`). That is guidance, and a person then compares before anything is shown; it is **not a technical guarantee**, and no text may
+  say that the server checked the product.
+- **The person overrules the assistant's eye.** A picture the person supplied or called approved is saved when they ask, with visible differences named in one
+  sentence. Do not write "do not save it if it differs" into a tool: a real ChatGPT then refused a picture its owner had approved. The decision about
+  what visitors see is made on the approval page.
 - Must it not happen twice, and does it not need approval? Base the input on `OnceArgs`.
 - Does the result hold text from customers? `untrusted=True`.
 - **Find out what the view does with a field you leave out.** Many "save" views reset it. Then read the full row under a lock,
@@ -205,6 +209,9 @@ Learned on the first real connections, and true for every check you add:
 ---
 
 ## Deploy
+
+Before a release, run the project's **whole** test suite on the database that production uses. SQLite ignores row locks, so a lock that PostgreSQL refuses
+stays green until a person presses Save on the live site (CMS-033).
 
 Needs a web address with a certificate for the service (for example `mcp.example.com`), on port 443, reachable from the internet:
 Claude and ChatGPT connect from their own servers.
