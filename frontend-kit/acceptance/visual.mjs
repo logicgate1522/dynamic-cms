@@ -192,7 +192,9 @@ for (const [path, now] of Object.entries(sorted)) {
     else if (was.error) problems.push(`the baseline page had failed to load (${was.error}) — retake the baseline`);
     else {
         if (was.words.join(" ") !== now.words.join(" ")) problems.push(`words differ — ${firstDifference(was.words, now.words)}`);
-        const links = listDiff(was.links, now.links);
+        // useId() names an anchor after the component's place in the tree (#_R_2inpf_-models). Another place is no other link.
+        const named = (list) => list.map((l) => l.replace(/^(#.*?)(?:_R_|_r_|:R|:r)[0-9a-z]+(?:_|:)/, "$1(generated)"));
+        const links = listDiff(named(was.links), named(now.links));
         if (links.lost.length) problems.push(`links gone: ${links.lost.slice(0, 4).join(", ")}${links.lost.length > 4 ? ` (+${links.lost.length - 4})` : ""}`);
         if (links.added.length) problems.push(`links added: ${links.added.slice(0, 4).join(", ")}${links.added.length > 4 ? ` (+${links.added.length - 4})` : ""}`);
         const images = listDiff(was.images, now.images);
