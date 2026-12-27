@@ -397,9 +397,8 @@ class Jobs(JobTools, McpTestCase):
         self.assertEqual((self.turn(job).status, self.title(1)), ('stopped', 'Old title 1'))
 
     def test_the_limit_per_minute_only_delays_it(self):
-        job = self.started()
-        with override_settings(MCP_WRITES_PER_MINUTE=1), mock.patch('mcp_access.gateway.time.time', return_value=60_000_000.0):
-            self.turn(job, 3)
+        with override_settings(MCP_WRITES_PER_MINUTE=3), mock.patch('mcp_access.gateway.time.time', return_value=time.time()):
+            job = self.turn(self.started(), 3)       # planning, starting and one step use up this minute
         self.assertEqual((job.status, self.steps(job)), ('running', ['done', 'ready', 'ready']))
         self.assertGreater(McpJob.objects.get().next_at, timezone.now() + timedelta(seconds=20))
         self.assertEqual(self.finish(job).status, 'done')
