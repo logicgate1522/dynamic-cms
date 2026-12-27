@@ -123,7 +123,7 @@ class Doors(McpTestCase):
         control = McpControl.load()
         self.assertEqual(control.disabled_tools, ['publish_content', 'gone_long_ago'])
         for name in registry.capabilities():
-            self.assertEqual(control.allows(name), name in step.BEFORE and name != 'publish_content', name)
+            self.assertEqual(control.allows(name), name in [*step.BEFORE, *getattr(settings, 'MCP_TOOLS_BEFORE_THE_LIST', ())] and name != 'publish_content', name)
         self.assertFalse({'start_job', 'start_large_job', 'plan_job'} & {c.name for c in gateway.allowed(set(settings.MCP_SCOPES))})
         McpControl(disabled_tools=[]).save()
         step.keep_closed(apps, None)

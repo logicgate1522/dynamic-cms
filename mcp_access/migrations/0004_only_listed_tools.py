@@ -1,7 +1,8 @@
+from django.conf import settings
 from django.db import migrations, models
 
-# The framework's tools before this release. A project that had closed some of them keeps exactly the others open. Everything else, the
-# project's own tools and whatever a release adds, stays closed there until a person opens it on /mcp-admin/. Never add a name here.
+# The framework's tools before this release. A project that had closed some of them keeps exactly the others open. The project names its
+# own tools of before in MCP_TOOLS_BEFORE_THE_LIST. Whatever a release adds stays closed there until a person opens it on /mcp-admin/. Never add a name here.
 BEFORE = """
 add_section apply_approved_action audit_page_seo audit_site_seo check_launch_readiness check_page create_entry create_image_upload_link
 create_redirect delete_image delete_redirect discard_drafts get_approval_request get_content get_content_history get_content_schemas get_image
@@ -15,9 +16,10 @@ update_image_details update_page_seo update_section_draft view_image view_page w
 
 def keep_closed(apps, schema_editor):
     Control = apps.get_model('mcp_access', 'McpControl')
+    before = [*BEFORE, *getattr(settings, 'MCP_TOOLS_BEFORE_THE_LIST', ())]
     for row in Control.objects.exclude(disabled_tools=[]):
-        row.only_listed, row.known_tools = True, BEFORE
-        row.open_tools = [n for n in BEFORE if n not in row.disabled_tools]
+        row.only_listed, row.known_tools = True, sorted(before)
+        row.open_tools = [n for n in before if n not in row.disabled_tools]
         row.save(update_fields=['only_listed', 'known_tools', 'open_tools'])
 
 

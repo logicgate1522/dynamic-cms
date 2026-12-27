@@ -45,6 +45,7 @@
 
 # Upgrade Notes — New tools can stay closed
 
+- Before that migration runs, name your project's own tools that exist already in the setting `MCP_TOOLS_BEFORE_THE_LIST`: those that are open stay open. Without it they are all closed.
 - Migration `mcp_access/0004_only_listed_tools`. **If you had closed any tool** (`McpControl.disabled_tools`), the safe mode is switched on: your closed tools stay closed, the framework's
   other tools stay open, and all new tools **and all tools of your own project** are closed until a superuser ticks them on `/mcp-admin/tools/`. If you had closed nothing, nothing changes.
 - **New:** `/mcp-admin/tools/`; `manage.py mcp lock` (keep what is open now, close whatever a release adds); `mcp status` names new closed tools. Recommended for every live site.
