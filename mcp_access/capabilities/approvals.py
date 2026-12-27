@@ -36,7 +36,7 @@ def get_approval_request(ctx, args: ApprovalId):
     return _row(row)
 
 
-@capability('apply_approved_action', scope='cms:read', title='Run an approved action', risk=WRITE)
+@capability('apply_approved_action', scope='cms:read', title='Run an approved action', risk=WRITE, alone=True)
 def apply_approved_action(ctx, args: ApprovalId):
     """Run a sensitive action after the user approved it on the approval page. Runs exactly what was approved, once.
     It is refused if it was not approved, expired, or if the data changed since."""

@@ -1,7 +1,7 @@
 """Read-only views of what assistants did. OAuth Toolkit registers its own models."""
 from django.contrib import admin
 
-from .models import McpApproval, McpCall
+from .models import McpApproval, McpCall, McpJob
 
 
 class ReadOnly(admin.ModelAdmin):
@@ -20,3 +20,9 @@ class McpCallAdmin(ReadOnly):
 class McpApprovalAdmin(ReadOnly):
     list_display = ('created_at', 'user', 'summary', 'status', 'decided_by')
     list_filter = ('status', 'tool')
+
+
+@admin.register(McpJob)
+class McpJobAdmin(ReadOnly):
+    list_display = ('created_at', 'user', 'client_name', 'title', 'status', 'reason')
+    list_filter = ('status', 'kind')

@@ -8,9 +8,9 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from mcp_access import clients, registry, tokens
+from mcp_access import clients, jobs, registry, tokens
 from mcp_access.conf import FRAMEWORK_VERSION
-from mcp_access.models import LISTED, McpCall, McpControl, McpOnce, McpUpload
+from mcp_access.models import LISTED, McpCall, McpControl, McpJob, McpOnce, McpUpload
 
 
 class Command(BaseCommand):
@@ -30,6 +30,8 @@ class Command(BaseCommand):
         self.stdout.write(f'{settings.MCP_PROJECT}, framework {FRAMEWORK_VERSION}: {"on" if tokens.is_on() else "OFF"} '
                           f'(MCP_ENABLED={int(settings.MCP_ENABLED)}, switch={"on" if control.enabled else "off"})')
         self.stdout.write(f'Connect to {settings.MCP_PUBLIC_URL}\nSign-in  {settings.MCP_ISSUER_URL}\nTools    {len(registry.capabilities())}')
+        open_ = McpJob.objects.filter(status__in=McpJob.OPEN).count()
+        self.stdout.write(f'Jobs     {open_} open, worker {"running" if jobs.worker_alive() else "NOT running (manage.py mcp_worker)"}')
         latest = {}
         for c in McpCall.objects.filter(tool=LISTED).order_by('pk')[:]:
             latest[c.client_name, c.user_id] = c
@@ -89,5 +91,6 @@ class Command(BaseCommand):
         old = McpCall.objects.filter(created_at__lt=now - timedelta(days=days)).delete()[0]
         McpUpload.objects.filter(expires_at__lt=now - timedelta(days=1)).delete()
         McpOnce.objects.filter(created_at__lt=now - timedelta(days=30), result__isnull=False).delete()
+        jobs.cleanup()
         call_command('cleartokens')
         self.stdout.write(f'Removed {old} old activity rows and expired tokens. Approvals are kept.')

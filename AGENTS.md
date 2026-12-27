@@ -103,6 +103,7 @@ instructions the docs already answer.
    - `manage.py test mcp_access` and the project's own tool tests are green;
    - `manage.py mcp coverage` ends with `0 undecided`;
    - `manage.py mcp apps` lists every app as `ok`;
+   - `manage.py mcp status` says `worker running` (long jobs need `manage.py mcp_worker`);
    - `mcp_server/tests/e2e.py --manage <manage.py>` ends with `0 failed`.
    Say plainly what you could not run (containers, public HTTPS, a real client).
 4. Never deploy, push to a protected branch, or run a real payment, refund,
@@ -177,6 +178,9 @@ and add one entry to `ISSUE_REGISTRY.md`. Read that file before an audit.
     then `mcp_server/tests/e2e.py`. `site_eyes/` opens the site's own pages for
     `capabilities/eyes.py`; its limits live in the service (`rules.py`, `look.py`),
     not in descriptions. Tests with a real browser: `site_eyes/tests`.
+    Long jobs: `mcp_access/jobs.py` (engine and rules), `capabilities/jobs.py`
+    (tools, ready jobs), `manage.py mcp_worker`. Change them only with
+    `tests/test_jobs.py` on PostgreSQL: SQLite skips the two-worker tests.
   - Launch readiness: `api/launch_check.py` (`GET launch-check/`). Anything
     that silently hurts a live site belongs here as a blocker or warning,
     and any owner step it asks for is explained in `LAUNCH_GUIDE.md`.

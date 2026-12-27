@@ -70,22 +70,35 @@ def _parse(cap, arguments):
 
 
 def invoke(tool, arguments, assertion):
+    """A call that came through the MCP service."""
+    def who():
+        request_id, token = tokens.accept_delegation(assertion, tool, arguments)
+        return request_id, tokens.caller(token)
+    return _answer(tool, arguments, who)
+
+
+def invoke_for(caller, tool, arguments, request_id):
+    """A step of a long job (jobs.py). `caller` comes from tokens.still_connected, asked again for every step. A request id is good for one call, ever."""
+    return _answer(tool, arguments, lambda: (request_id, caller))
+
+
+def _answer(tool, arguments, who):
     """Returns a Result as plain JSON. Never raises for something the AI or user can act on."""
     started = time.monotonic()
     cap, call = None, None
     try:
-        request_id, token = tokens.accept_delegation(assertion, tool, arguments)
+        request_id, caller = who()
         cap = registry.capabilities().get(tool)
         try:
             with transaction.atomic():
                 call = McpCall.objects.create(
-                    request_id=request_id, user=token.user, client_name=tokens.client_name(token), tool=tool[:80],
+                    request_id=request_id, user=caller.user, client_name=caller.client_name, tool=tool[:80],
                     risk=cap.risk if cap else 'unknown',
                     # What was read is not worth storing, and a search can hold personal details. What was changed is.
                     arguments=redact(arguments) if cap and cap.risk != registry.READ else {'fields': sorted(arguments)})
         except IntegrityError:
             raise ToolError('conflict', 'This request was already used.') from None
-        result = _run(cap, tool, arguments, token, call)
+        result = _run(cap, tool, arguments, caller, call)
     except ToolError as exc:
         result = Result(status='error', tool=tool, error=exc.info())
     except Exception:
@@ -112,17 +125,17 @@ def invoke(tool, arguments, assertion):
     return out
 
 
-def _run(cap, tool, arguments, token, call):
+def _run(cap, tool, arguments, caller, call):
     if cap is None or cap.name in McpControl.load().disabled_tools:
         raise ToolError('not_found', f'There is no tool called {tool}.')
-    if cap.scope not in tokens.token_scopes(token):
+    if cap.scope not in caller.scopes:
         raise ToolError('permission_denied', f'This connection was not given the permission "{cap.scope}". Reconnect and tick it.')
     args = _parse(cap, arguments)
-    _limit(token.user, 'call', settings.MCP_CALLS_PER_MINUTE)
+    _limit(caller.user, 'call', settings.MCP_CALLS_PER_MINUTE)
     if cap.risk != registry.READ:
-        _limit(token.user, 'write', settings.MCP_WRITES_PER_MINUTE)
-    ctx = Context(token.user, client_name=call.client_name)
-    ctx.scopes, ctx.record = tokens.token_scopes(token), call
+        _limit(caller.user, 'write', settings.MCP_WRITES_PER_MINUTE)
+    ctx = Context(caller.user, client_name=call.client_name)
+    ctx.scopes, ctx.record, ctx.caller = set(caller.scopes), call, caller
     if cap.risk == registry.SENSITIVE:
         return _ask(cap, args, ctx, call)
     if cap.once:

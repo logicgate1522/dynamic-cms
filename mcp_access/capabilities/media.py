@@ -87,7 +87,7 @@ class UploadLink(Args):
     category: str = Field('general', max_length=60, pattern=r'^[-\w ]+$')
 
 
-@capability('create_image_upload_link', scope='media:manage', title='Get an image upload link', risk=WRITE)
+@capability('create_image_upload_link', scope='media:manage', title='Get an image upload link', risk=WRITE, alone=True)
 def create_image_upload_link(ctx, args: UploadLink):
     """A private link for uploading up to 10 images within 30 minutes. Give it to the user to open, or, in a coding client, run:
     curl -F image=@file.jpg <link>, once per image. Then find them with list_images (newest first) and give each its own alt text."""

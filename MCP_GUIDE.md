@@ -254,6 +254,53 @@ Tests with a hostile website: `python -m unittest discover -s site_eyes/tests` (
 On a test machine whose site has a private address: `EYES_PRIVATE_SITE=1`; with a certificate made there: `EYES_TEST_CA`, `EYES_TEST_SPKI`. Never on a
 real server.
 
+## Long jobs
+
+Some work takes longer than one answer of a chat: checking 12 pages on two devices, or changing the search texts of 40 pages. The assistant plans it
+(`plan_job`), shows the steps, and after a yes starts it (`start_job`). It then runs on the server, also while the chat is closed. `get_job` shows how far
+it is, `cancel_job` ends it. The permission is `cms:read`, so nobody has to connect again; an app with a saved list of tools has to refresh it.
+
+**Set up:** migrate, then run `manage.py mcp_worker` as a container of its own, with Django's image and environment (`mcp_server/deploy/docker-compose.mcp.yml`,
+service `ai-worker`). No queue server: jobs are rows in the site's own database. Without the worker, `start_job` says that nothing is working on jobs and
+`manage.py mcp status` shows it. Without a container: `manage.py mcp_worker --once` every minute from cron works off what is due.
+
+| Ready job | What it does |
+|---|---|
+| `check_pages` | `check_page` on many pages and devices; the same fault on several pages is listed once |
+| `change_search_texts` | Many `update_page_seo` in one go. SEO has no drafts, so **the plan is the draft**: present and new texts side by side, kept for a day |
+| `several_calls` | The assistant's own fixed list of changes with existing tools. Pauses at the first that fails |
+
+There is no job "SEO check": `audit_site_seo` already checks every page in one call, and the server has no AI that could write suggestions. The chat writes them.
+
+| A job | How that is kept |
+|---|---|
+| can do no more than the connection that started it | Every step is a normal call through the gateway: permission, limits, approval, activity log. What the connection was given later does not count |
+| ends when that access ends | Before every step: is AI access on, is the person still staff, is this very connection still there? If not, it stops for good and its open approval is withdrawn. Switching AI access on again revives nothing |
+| never makes a call twice | The number of a call is saved before the call and is accepted once. After a crash the activity log says what became of it. If even that does not know, a read is repeated; a change **pauses the job and a person decides** |
+| waits for approvals | The job stands still at that step. Rejected: it ends. Expired, or the data changed: it pauses and asks |
+| can be stopped | In the chat, or `/mcp-admin/` → Long jobs → Stop. A call that is under way still finishes; nothing after it starts |
+| stays small | 60 steps, 3 jobs at a time per person, 24 hours, a pause between steps. Finished jobs are deleted after 30 days |
+
+**A ready job of your own**, in one of the project's capability modules:
+
+```python
+from mcp_access import jobs
+from mcp_access.registry import Args
+
+class Which(Args):
+    product_ids: list[int]
+
+@jobs.ready_job('recount_stock', title='Recount stock', carry_on=True)
+def recount(ctx, args: Which):
+    """Recounts the stock of many products. (The assistant reads this.)"""
+    return [jobs.Call('recount_product', {'product_id': i}, f'Product {i}') for i in args.product_ids]
+```
+
+- The steps are fixed when it is planned. `carry_on=True` only when they do not need each other. `state` / `Call.state`: leave alone what somebody changed meanwhile.
+- Of a read **nothing** is stored unless `keep` says what. Never keep personal data. Of a change only what changed and how to undo it is stored.
+- A tool that must never be a step (it hands out a link, or ends something else): `@capability(…, alone=True)`. Picture and file tools are left out by themselves.
+- The page browser looks at one page at a time, for everybody. Keep `pause` at 6 or more for jobs that use it, so the chat still gets its turn.
+
 ## Look after it
 
 | When | What |
@@ -287,6 +334,7 @@ Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's o
 | The AI is tricked by text from a customer | Such results are marked untrusted; permissions, limits and approvals are enforced in Django, not by the AI |
 | The AI changes its mind after approval | The stored action runs, not a new one; once; and not if the data changed |
 | The browser is misused | It gets a path, never an address, and can reach only your website (tied to one checked internet address). It has no database, no session and one secret that only lets Django ask it to look |
+| A long job goes on after someone lost access | It is tied to the connection that started it and asks again before every step |
 | Repeated or lost requests | Each request is valid once; writes are never retried automatically |
 | Uploads | Limited links for a person or a coding client. A picture from a chat is fetched only from that app's own file host (`MCP_FILE_HOSTS`): https, no redirects, 10 MB, and it must open as a picture. No other address is ever fetched |
 
