@@ -1,3 +1,8 @@
+# Upgrade Notes — Server copies follow the consent setting
+
+- **Behaviour change** for sites with plan region "other": a form that arrives without consent details is no longer reported to Meta, TikTok or
+  LinkedIn, unless Settings → Consent default is "granted". No migration.
+
 # Upgrade Notes — Eyes: the assistant looks at the real pages
 
 - **Action needed for the new tools:** run the new container `site_eyes/` and set `MCP_EYES_URL` and `MCP_EYES_TOKEN` (`MCP_GUIDE.md`, "Eyes"). Until then

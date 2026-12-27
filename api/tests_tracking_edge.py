@@ -495,6 +495,13 @@ class DispatchEdgeTests(TrackingBase):
         self.assertEqual(tools_for("generate_lead", {"known": True}, {}, "uk_eu", False, True), [])
         self.assertEqual(tools_for("generate_lead", {"known": False}, {}, "us", False, True), ["meta", "tiktok", "linkedin"])
         self.assertEqual(tools_for("generate_lead", {"known": True}, {}, "us", False, True), [])
+        # Elsewhere the owner's setting decides, and an empty one means: nothing before the visitor agrees.
+        from .models import SiteSettings
+        for default, sent in ((None, []), ("denied", []), ("granted", ["meta", "tiktok", "linkedin"])):
+            row, _ = SiteSettings.objects.get_or_create(pk=1)
+            row.data = {**(row.data or {}), "analytics": {"consentDefault": default}}
+            row.save()
+            self.assertEqual(tools_for("generate_lead", {"known": False}, {}, "other", False, True), sent, default)
         self.assertEqual(tools_for("service_engaged", full, {}, "uk_eu", False, False), ["ga4", "meta", "tiktok"])
         self.assertEqual(tools_for("generate_lead", {}, {"gclid": "g"}, "uk_eu", True, True), ["ga4", "meta", "tiktok"])
 

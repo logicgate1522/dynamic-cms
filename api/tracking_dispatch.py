@@ -5,8 +5,10 @@ Who gets a server copy of an event:
              that its GA4 tag did NOT load (GA4 doesn't de-duplicate MP
              against gtag, so a second copy would double count). Test runs
              go to GA4's validation server instead (never recorded).
-  meta       Meta connected and marketing consent (or, outside uk_eu, not
-             refused). De-duplicated by event_id with the pixel.
+  meta       Meta connected and marketing consent. When the browser said
+             nothing about consent: only where tracking is allowed until
+             refused (`allowed_until_refused`). De-duplicated by event_id
+             with the pixel.
   tiktok     as Meta.
   linkedin   as Meta, primary conversions only, needs a synced rule.
   google_ads API mode only (developer token), primary conversions, gclid.
@@ -53,10 +55,20 @@ def connected():
     return {c.tool for c in TrackingConnection.objects.filter(status="connected")}
 
 
+def allowed_until_refused(region):
+    """The rule of lib/consent.js: in "other" countries nothing goes out before a choice, unless Settings -> Consent default says "granted"."""
+    from .models import SiteSettings
+    if region != "other":
+        return region == "us"
+    row = SiteSettings.objects.filter(pk=1).first()
+    data = (row.data if row else None) or {}
+    return ((data.get("analytics") or {}).get("consentDefault")) == "granted"
+
+
 def tools_for(name, consent, context, region, is_test, primary):
     conns = connected()
     tools = []
-    marketing_ok = consent.get("marketing") or (region != "uk_eu" and not consent.get("known"))
+    marketing_ok = consent.get("marketing") or (not consent.get("known") and allowed_until_refused(region))
     if "google" in conns and (consent.get("analytics") or is_test) and (is_test or not context.get("ga4_loaded")):
         tools.append("ga4")
     if "meta" in conns and (marketing_ok or is_test):
