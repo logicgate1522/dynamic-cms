@@ -2,6 +2,7 @@
 
 - New optional setting `LAUNCH_CHECKS = ['app.module.function']`: each function gets `add(id, level, label, detail, fix)` and adds its own blockers and warnings to the launch
   check. Use it for what only the project knows, such as "customers can pay, but no receipt can be sent" (CMS-044). Empty: nothing changes.
+- Take `mcp_access/` again: migration `mcp_access.0005` only gives three columns a default in the database, so that the version before can still save the AI access settings after going back.
 
 # Upgrade Notes — Texts that contradict the shop
 
