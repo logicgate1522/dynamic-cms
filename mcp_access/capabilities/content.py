@@ -3,21 +3,26 @@ from typing import Any, Literal
 
 from pydantic import Field
 
+from api import site_collections
 from api.collection_views import CollectionEntriesView, CollectionEntryDetailView
 from api.draft_views import DraftDiscardView, DraftListView, DraftPublishView
 from api.builtin_content import original, shown
-from api.models import BuiltInContent, ComponentData, DynamicSection
+from api.models import BuiltInContent, ComponentData, DynamicSection, PageSEO
 from api.section_views import (BlogSectionAddView, BlogSectionDetailView, BlogSectionMediaUploadView, BlogSectionListView, BlogSectionReorderView, SectionAddView, SectionDetailView,
-                               SectionListView, SectionMediaUploadView, SectionReorderView, SectionSchemaView)
+                               SectionListView, SectionMediaUploadView, SectionReorderView, SectionSchemaView, _get_host, publish_blocking_reason)
 from api.utils import deep_merge
 from api.views import ComponentDataView, ComponentHistoryView, ComponentRevertView, ComponentSchemaListView
 from django.db import transaction
 
+from ..actions import Action, possible
 from ..registry import DRAFT, WRITE, Args, OnceArgs, capability
 from ..results import Change, Outcome, ToolError
 from ..tokens import digest
 
 NAME = Field(min_length=1, max_length=255, pattern=r'^[-\w]+$', description='Block name from list_content')
+NO_DRAFT = 'This block has no draft to publish.'
+NO_PAGE_DRAFTS = 'This page has no drafts to publish.'
+NO_PAGE = 'The CMS has no page "{}". Use list_pages.'
 SECTION_VIEWS = {'cms_page': (SectionListView, SectionDetailView, SectionReorderView), 'article': (BlogSectionListView, BlogSectionDetailView, BlogSectionReorderView)}
 
 
@@ -76,6 +81,21 @@ def find_words(value, needle):
     return found
 
 
+def all_blocks():
+    """Every editable block of the designed pages: built into the design, saved, or both. `edited`: visitors or a draft have other words
+    than the design. A block that was changed and put back is not edited."""
+    design = {b.name: b for b in BuiltInContent.objects.all()}
+    saved = {c.name: c for c in ComponentData.objects.all()}
+    out = []
+    for name in sorted({*design, *saved}):
+        b, c = design.get(name), saved.get(name)
+        words = b.data if b else {}
+        live = deep_merge(words, (c.draft_data or c.data) if c else {})
+        out.append({'name': name, 'label': b.label if b else '', 'pages': b.paths if b else [], 'words': live, 'edited': live != words,
+                    'has_draft': bool(c and c.draft_data), 'updated_at': c.updated_at if c else None})
+    return out
+
+
 class Search(Args):
     search: str = Field('', max_length=300, description='Words seen on the website, copied as they are, or part of a block name')
     page: str = Field('', max_length=255, description='Only the blocks on this page, for example /about')
@@ -84,23 +104,38 @@ class Search(Args):
 @capability('list_content', scope='cms:read', title='List editable content')
 def list_content(ctx, args: Search):
     """Find where a text on the website lives: search with the words the user sees, and `found_in` names the block and its fields.
-    Without a search: the editable blocks of the designed pages (hero, footer, …).
+    Without a search: the editable blocks of the designed pages (hero, footer, …). With `page`: also what can be done with that page.
     A block missing here was never opened in the website's editor: ask the user to open its page once while signed in."""
     needle, page, out = args.search.lower().strip(), args.page.rstrip('/') or args.page, []
-    design = {b.name: b for b in BuiltInContent.objects.all()}
-    saved = {c.name: c for c in ComponentData.objects.all()}
-    for name in sorted({*design, *saved}):
-        b, c = design.get(name), saved.get(name)
-        live = deep_merge(b.data if b else {}, (c.draft_data or c.data) if c else {})
-        label, pages = (b.label, b.paths) if b else ('', [])
-        if page and page not in [p.rstrip('/') or p for p in pages]:
+    for b in all_blocks():
+        if page and page not in [p.rstrip('/') or p for p in b['pages']]:
             continue
-        found = find_words(live, needle)
-        if needle and needle not in f'{name} {label}'.lower() and not found:
+        found = find_words(b['words'], needle)
+        if needle and needle not in f'{b["name"]} {b["label"]}'.lower() and not found:
             continue
-        out.append({'name': name, 'label': label, 'pages': pages[:5], 'on_pages': len(pages), **({'found_in': found} if needle else {}), 'edited': bool(c and (c.data or c.draft_data)),
-                    'has_draft': bool(c and c.draft_data), 'fields': sorted(live)[:40], 'updated_at': c.updated_at if c else None})
-    return {'count': len(out), 'blocks': out[:200], 'more': max(0, len(out) - 200)}
+        out.append({**{k: b[k] for k in ('name', 'label', 'edited', 'has_draft', 'updated_at')}, 'pages': b['pages'][:5], 'on_pages': len(b['pages']),
+                    **({'found_in': found} if needle else {}), 'fields': sorted(b['words'])[:40]})
+    return {'count': len(out), 'blocks': out[:200], 'more': max(0, len(out) - 200), **({'actions': _page_actions(ctx, page, bool(out))} if page else {})}
+
+
+def page_seo_row(path):
+    """The saved search settings of a page: the home page is stored as "", "/" or "home" depending on the site."""
+    clean = path.strip('/')
+    return PageSEO.objects.filter(path__in=[clean] if clean else ['', '/', 'home']).first()
+
+
+def _page_actions(ctx, page, blocks):
+    built = _get_host('content', page) or (_get_host('blog', page.split('/')[-1]) if page.startswith('/blog/') else None)
+    actions = [
+        Action(tool='update_content_draft', needs=['name', 'changes'], note='name: one of these blocks; read it with get_content first', why_not='' if blocks else 'No text block of this page is known.'),
+        Action(tool='update_page_seo', arguments={'path': page}, needs=['title', 'description'], note='One of them is enough; other fields are possible too',
+               why_not='' if page_seo_row(page) else NO_PAGE.format(page))]
+    if built is None:
+        actions.append(Action(tool='add_section', why_not='A designed page: its layout is developer work. Only its texts, pictures and search settings can be changed here.'))
+    else:
+        actions.append(Action(tool='get_page_sections', arguments={'kind': 'article', 'key': built.slug} if hasattr(built, 'slug') else {'kind': 'cms_page', 'key': built.path},
+                              note='Shows the sections of this page and what can be done with them'))
+    return possible(ctx, *actions)
 
 
 class Block(Args):
@@ -119,10 +154,17 @@ def _block(name):
 
 @capability('get_content', scope='cms:read', title='Read a content block')
 def get_content(ctx, args: Block):
-    """One block: what visitors see now, the draft if there is one, and the draft_version that publish_content needs."""
+    """One block: what visitors see now, the draft if there is one, the draft_version that publish_content needs, and what can be done now."""
     row = _block(args.name)
-    return {'name': row.name, 'published': shown(row.name, row.data), 'draft': shown(row.name, row.draft_data) if row.draft_data else None, 'schema_key': row.schema_key,
-            'draft_version': digest(row.draft_data) if row.draft_data else None}
+    version, name = digest(row.draft_data) if row.draft_data else None, {'name': row.name}
+    actions = [Action(tool='update_content_draft', arguments=name, needs=['changes']),
+               Action(tool='publish_content', arguments={**name, 'draft_version': version}, why_not='' if version else NO_DRAFT),
+               Action(tool='restore_content_revision', arguments=name, needs=['revision_id'], note='revision_id from get_content_history',
+                      why_not='' if row.pk and row.revisions.exists() else 'This block was never changed, so there is no earlier version.')]
+    if version:
+        actions.append(Action(tool='discard_drafts', arguments={'names': [row.name]}))
+    return {'actions': possible(ctx, *actions), 'name': row.name, 'published': shown(row.name, row.data), 'draft': shown(row.name, row.draft_data) if row.draft_data else None, 'schema_key': row.schema_key,
+            'draft_version': version}
 
 
 @capability('get_content_schemas', scope='cms:read', title='Field rules for content')
@@ -173,7 +215,7 @@ def publish_content(ctx, args: PublishBlock):
     with transaction.atomic():
         row = ComponentData.objects.select_for_update().filter(name=args.name).first()
         if row is None or not row.draft_data:
-            raise ToolError('conflict', 'This block has no draft to publish.')
+            raise ToolError('conflict', NO_DRAFT)
         if digest(row.draft_data) != args.draft_version:
             raise ToolError('conflict', 'The draft was changed by someone since you read it. Read it again and show the user the current text.')
         before = row.data
@@ -227,11 +269,43 @@ class Host(Args):
 
 @capability('get_page_sections', scope='cms:read', title='Read a page\'s sections')
 def get_page_sections(ctx, args: Host):
-    """The sections of a CMS page or article, in order, including drafts and hidden ones."""
+    """The sections of a CMS page or article, in order, including drafts and hidden ones, and what can be done now."""
+    host = _get_host('blog' if args.kind == 'article' else 'content', args.key)
+    if host is None:
+        raise ToolError('not_found', 'There is no such page. Use sections_key and kind from list_pages; designed pages use list_content instead.')
     sections = ctx.call(SECTION_VIEWS[args.kind][0], key=args.key)
-    if not sections:
-        raise ToolError('not_found', 'No sections found. Use sections_key and kind from list_pages; designed pages use list_content instead.')
-    return {'sections': sections, 'draft_version': _drafts_version(_page_drafts(ctx, args))}
+    version = _drafts_version(_page_drafts(ctx, args))
+    return {'status': host.status, 'sections': sections, 'draft_version': version, 'actions': possible(ctx, *_section_actions(args, host, sections, version))}
+
+
+def _entry(args, host):
+    """(collection, slug) when this page is an entry of a collection."""
+    for key, cfg in site_collections.all_collections().items():
+        if (cfg['hostKind'] == 'blog') == (args.kind == 'article'):
+            slug = site_collections.entry_slug(cfg, host)
+            if site_collections.get_entry(cfg, slug) == host:
+                return key, slug
+    return None, None
+
+
+def _section_actions(args, host, sections, version):
+    page, ids = {'kind': args.kind, 'key': args.key}, [s['id'] for s in sections]
+    pictures = [s['id'] for s in sections if s.get('media')]
+    empty = '' if ids else 'This page has no sections yet.'
+    actions = [
+        Action(tool='update_section_draft', arguments=page, needs=['section_id', 'changes'], choices={'section_id': ids}, why_not=empty),
+        Action(tool='publish_page_drafts', arguments={**page, 'draft_version': version}, why_not='' if version else NO_PAGE_DRAFTS),
+        Action(tool='set_section_visibility', arguments=page, needs=['section_id', 'visible'], choices={'section_id': ids}, why_not=empty),
+        Action(tool='reorder_sections', arguments=page, needs=['section_ids'], why_not='' if len(ids) > 1 else 'There is nothing to reorder.'),
+        Action(tool='set_section_image', arguments=page, needs=['section_id', 'slot', 'image_id'], choices={'section_id': pictures},
+               why_not='' if pictures else 'No section of this page has a place for a picture.'),
+        Action(tool='add_section', arguments=page, needs=['section_type', 'content', 'idempotency_key'], note='The new section stays hidden until it is shown')]
+    collection, slug = _entry(args, host)
+    if collection:
+        live = host.status == 'published'
+        blocked = None if live else publish_blocking_reason(host)
+        actions.append(Action(tool='set_entry_published', arguments={'collection': collection, 'slug': slug, 'published': not live}, why_not=blocked['detail'] if blocked else ''))
+    return actions
 
 
 @capability('get_section_types', scope='cms:read', title='Section types')
@@ -293,7 +367,7 @@ def publish_page_drafts(ctx, args: PublishPage):
         list(DynamicSection.objects.select_for_update().filter(pk__in=[s.pk for s in drafts]))
         drafts = _page_drafts(ctx, args)
         if not drafts:
-            raise ToolError('conflict', 'This page has no drafts to publish.')
+            raise ToolError('conflict', NO_PAGE_DRAFTS)
         if _drafts_version(drafts) != args.draft_version:
             raise ToolError('conflict', 'A draft changed since you read it. Read the page again and show the user the current text.')
         changes = [c for s in drafts for c in changes_between(s.content, s.draft_content, f'section {s.pk}')]

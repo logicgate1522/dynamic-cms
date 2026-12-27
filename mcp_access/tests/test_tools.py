@@ -155,6 +155,7 @@ class Seo(McpTestCase):
         done = self.ok('update_page_seo', {'path': '/about', 'title': 'About our workshop', 'primary_keyword': 'workshop'})
         row = PageSEO.objects.get(path='about')
         self.assertEqual((row.data['seoTitle'], row.data['keywords'], row.data['robots']), ('About our workshop', {'primary': 'workshop'}, {'index': True}))
+        self.assertIn(row.history.first().pk, [h['id'] for h in self.ok('get_page_seo_history', {'path': '/about'})['data']])
         self.ok('restore_page_seo', {'path': '/about', 'history_id': int(''.join(c for c in done['recovery'].split('history_id')[1] if c.isdigit()))})
         self.assertEqual(PageSEO.objects.get(path='about').data['seoTitle'], 'About')
         self.assertEqual(self.ok('get_page_seo', {'path': '/about'})['data']['path'], 'about')
@@ -204,7 +205,10 @@ class Approvals(McpTestCase):
         asked = self.run_tool('update_business_details', self.ask)
         self.assertEqual(asked['changes'], [{'field': 'contact.phone', 'before': 'old', 'after': self.ask['phone']}])
         self.assertEqual(self.phone(), 'old')
+        state = lambda: self.ok('get_approval_request', {'approval_id': asked['approval']['id']})['data']['status']  # noqa: E731
+        self.assertEqual(state(), 'pending')
         self.approve(asked)
+        self.assertEqual(state(), 'approved')
         self.ok('apply_approved_action', {'approval_id': asked['approval']['id']})
         self.assertEqual(self.phone(), self.ask['phone'])
         self.assertEqual(SiteSettings.objects.get(pk=1).data['contact']['email'], 'a@b.co')

@@ -9,7 +9,7 @@ from api.views import (PageSEODetailView, PageSEOHistoryView, PageSEORevertView,
 
 from ..registry import SENSITIVE, WRITE, Args, capability
 from ..results import Change, Outcome, Preview, ToolError
-from .content import changes_between
+from .content import NO_PAGE, changes_between, page_seo_row
 
 SITE_PATH = r'^/[^\s?#]*$'
 
@@ -19,11 +19,9 @@ class Page(Args):
 
 
 def _row(path):
-    """The saved row for a page: the home page is stored as "", "/" or "home" depending on the site."""
-    clean = path.strip('/')
-    row = PageSEO.objects.filter(path__in=[clean] if clean else ['', '/', 'home']).first()
+    row = page_seo_row(path)
     if row is None:
-        raise ToolError('not_found', f'The CMS has no page "{path}". Use list_pages.')
+        raise ToolError('not_found', NO_PAGE.format(path))
     return row
 
 

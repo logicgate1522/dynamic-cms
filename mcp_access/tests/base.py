@@ -12,6 +12,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from oauth2_provider.models import get_access_token_model, get_application_model
@@ -95,6 +96,27 @@ class McpTools:
         asked = self.run_tool(tool, arguments, **kw)
         self.approve(asked)
         return self.ok('apply_approved_action', {'approval_id': asked['approval']['id']}, **kw)
+
+    def check_actions(self, actions, fill=None):
+        """Hold every action against the real tool: what is called possible runs to the end, what is called closed is refused. Nothing stays.
+        `fill`: {tool: the arguments a person would add}. For a closed action give all of them. Returns {tool: possible}."""
+        for a in actions:
+            ask = {**a.get('arguments', {}), **(fill or {}).get(a['tool'], {})}
+            with self.subTest(a['tool'], possible=a['possible'], ask=ask), transaction.atomic():
+                result = self.run_tool(a['tool'], ask)
+                if a['possible']:
+                    self.assertLessEqual({*a.get('needs', [])}, {*ask} | {'title', 'description'}, 'the test does not fill in what the action needs')
+                    self.assertEqual(result['status'] == 'approval_required', a.get('approval', False), result)
+                    if a.get('approval'):
+                        self.approve(result)
+                        result = self.run_tool('apply_approved_action', {'approval_id': result['approval']['id']})
+                    self.assertEqual(result['status'], 'completed', result)
+                else:
+                    self.assertEqual(result['status'], 'error', result)
+                    self.assertIn(result['error']['code'], ('conflict', 'not_found', 'invalid_input'), result)
+                    self.assertNotIn('Check the input', result['error']['message'], 'refused for its arguments, not for its state')
+                transaction.set_rollback(True)
+        return {a['tool']: a['possible'] for a in actions}
 
     def pending(self, result):
         return McpApproval.objects.get(pk=result['approval']['id'])

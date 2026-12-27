@@ -35,6 +35,7 @@ class Context:
 
     def __init__(self, user, *, client_name='', locking=False):
         self.user, self.client_name, self.locking = user, client_name, locking
+        self.scopes = set()  # the gateway sets what this connection was given
 
     def call(self, view, *, method='GET', query=None, data=None, files=None, **kwargs):
         """Call a view FUNCTION (or class) directly. No URL is built from tool input, so input cannot reach another route."""

@@ -1,3 +1,11 @@
+# Upgrade Notes — An AI knows what it can do right now, and how much the site has
+
+- **Action needed:** take the new `mcp_access/`. No migration.
+- `get_site_info` returns the true numbers: `content_blocks` (all), `content_blocks_edited`, `content_blocks_with_draft`, `designed_pages`,
+  `cms_pages`, `articles` (was `blog_posts`). `list_pages` gives designed pages their title and the home page the address `/`.
+- `get_content`, `get_page_sections` and `list_content` with `page` return `actions`: each tool that fits, whether it is possible now, the
+  arguments, and why not. A project adds the same to its own tools with `mcp_access/actions.py` (`MCP_GUIDE.md`).
+
 # Upgrade Notes — The SEO audit judges what visitors get
 
 - `seo/analyze/`: scores rise where the site fills in share texts, share image or structured data by itself. Pages hidden from search no

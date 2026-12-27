@@ -160,6 +160,12 @@ def update_price(ctx, args: NewPrice):
 - A `SENSITIVE` action runs in one database transaction. If it also calls an outside service (a payment provider), that call
   cannot be rolled back: use a view that is safe to repeat (its own idempotency key).
 
+- **Say what is possible now.** A tool that shows one thing (an order, a product) also returns
+  `'actions': possible(ctx, Action(tool='cancel_order', arguments={…}, needs=['reason'], why_not=…), …)` from `mcp_access.actions`. The assistant
+  then offers what works and explains what does not, instead of trying. `why_not` comes from the function the view itself refuses with: move the
+  view's conditions into one function that returns the problem, and call it from the view, the preview and here. Never write the rule twice.
+  Test it with `self.check_actions(actions, fill)`: it runs every action and fails when "possible" was refused or "closed" was accepted.
+
 **5. Coverage.** `manage.py mcp coverage` compares the URL table with the tools. Give everything that stays without a tool a
 reason in `mcp_project.json` (start from this repo's file). A route that accepts changes while its tools only read needs a line under
 `partly` saying what stays with staff (mark views that only read with `@require_GET`). A test fails while something is undecided.
