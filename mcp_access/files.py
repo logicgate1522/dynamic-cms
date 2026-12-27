@@ -115,10 +115,10 @@ def facts(data):
             'transparent_background': len(solid) < .98 * small.width * small.height, 'main_colours': colours}
 
 
-def for_the_model(data):
-    """A copy small enough for every chat app: at most 1024 pixels, on white where it was transparent."""
+def for_the_model(data, side=1024):
+    """A copy small enough for every chat app: at most `side` pixels, on white where it was transparent."""
     image = ImageOps.exif_transpose(_open(data))
-    image.thumbnail((1024, 1024))
+    image.thumbnail((side, side))
     if image.mode != 'RGB':
         image = image.convert('RGBA')
         white = Image.new('RGBA', image.size, 'white')

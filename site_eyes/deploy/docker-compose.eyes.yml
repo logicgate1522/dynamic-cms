@@ -1,0 +1,23 @@
+# Add to the project's compose file. Django ("backend" here) must join the network "eyes" too; the database must not.
+# No port, no volume, no database: it only answers Django, and only with its credential.
+services:
+  eyes:
+    build: ./site_eyes
+    restart: unless-stopped
+    env_file: eyes.env
+    networks: [eyes]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 300
+    cpus: 1
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  backend:
+    networks: [default, eyes]
+
+networks:
+  eyes: {}

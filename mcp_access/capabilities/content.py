@@ -14,6 +14,7 @@ from api.utils import deep_merge
 from api.views import ComponentDataView, ComponentHistoryView, ComponentRevertView, ComponentSchemaListView
 from django.db import transaction
 
+from .. import eyes
 from ..actions import Action, possible
 from ..registry import DRAFT, WRITE, Args, OnceArgs, capability
 from ..results import Change, Outcome, ToolError
@@ -67,13 +68,24 @@ def _texts(value, path=''):
         yield path, _squash(value)
 
 
-def find_words(value, needle):
-    """The fields that hold these words. A sentence on the page is often stored in pieces ("Every day" + "matters."), so
-    neighbouring fields are read as one text, without regard to spaces and capitals."""
-    needle, whole, spans = _squash(needle), '', []
+def index_words(value):
+    """All words of a value as one squashed text, and which field each piece of it comes from."""
+    whole, spans = '', []
     for path, text in _texts(value):
         spans.append((len(whole), len(whole) + len(text), path))
         whole += text
+    return whole, spans
+
+
+def find_words(value, needle):
+    """The fields that hold these words. A sentence on the page is often stored in pieces ("Every day" + "matters."), so
+    neighbouring fields are read as one text, without regard to spaces and capitals."""
+    return find_in(index_words(value), needle)
+
+
+def find_in(index, needle):
+    """find_words for a value that is searched many times: index_words(value) once."""
+    (whole, spans), needle = index, _squash(needle)
     at, found = whole.find(needle) if needle else -1, []
     while at >= 0 and len(found) < 20:
         found += [p for start, end, p in spans if start < at + len(needle) and end > at and p not in found]
@@ -91,7 +103,7 @@ def all_blocks():
         b, c = design.get(name), saved.get(name)
         words = b.data if b else {}
         live = deep_merge(words, (c.draft_data or c.data) if c else {})
-        out.append({'name': name, 'label': b.label if b else '', 'pages': b.paths if b else [], 'words': live, 'edited': live != words,
+        out.append({'name': name, 'label': b.label if b else '', 'pages': b.paths if b else [], 'words': live, 'published': deep_merge(words, (c.data or {}) if c else {}), 'edited': live != words,
                     'has_draft': bool(c and c.draft_data), 'updated_at': c.updated_at if c else None})
     return out
 
@@ -205,6 +217,16 @@ def list_drafts(ctx, args: Args):
     return out
 
 
+def _page_of(name):
+    """One page that shows this block."""
+    paths = BuiltInContent.objects.filter(name=name).values_list('paths', flat=True).first()
+    return paths[0] if paths else ''
+
+
+def _address(kind, key):
+    return f'/blog/{key}' if kind == 'article' else '/' + key.strip('/')
+
+
 class PublishBlock(Block):
     draft_version: str = Field(min_length=64, max_length=64, description='From update_content_draft or get_content: proves which text is being published')
 
@@ -224,7 +246,8 @@ def publish_content(ctx, args: PublishBlock):
         if row.draft_data or digest(row.data) != args.draft_version:
             raise ToolError('internal_error', 'The change could not be confirmed as published.')
         previous = row.revisions.filter(data=before or original(row.name)).first()
-    return Outcome(data={'name': args.name, 'published': shown(row.name, row.data)}, resource=f'content:{args.name}', changes=changes_between(shown(row.name, before), shown(row.name, row.data)),
+    changes = changes_between(shown(row.name, before), shown(row.name, row.data))
+    return Outcome(data={'name': args.name, 'published': shown(row.name, row.data), **eyes.next_step(ctx, _page_of(args.name), changes)}, resource=f'content:{args.name}', changes=changes,
                    recovery=(f'restore_content_revision with revision_id {previous.pk} brings the earlier version back.' if previous else 'Edit the block again to go back.'),
                    warnings=['Pages refresh within about a minute.'])
 
@@ -256,7 +279,8 @@ def restore_content_revision(ctx, args: Restore):
     row = ComponentData.objects.filter(name=args.name).first()
     before = row.data if row else {}
     after = ctx.call(ComponentRevertView, method='POST', name=args.name, revision_id=args.revision_id)
-    return Outcome(data={'name': args.name, 'published': after}, resource=f'content:{args.name}', changes=changes_between(before, after),
+    changes = changes_between(before, after)
+    return Outcome(data={'name': args.name, 'published': after, **eyes.next_step(ctx, _page_of(args.name), changes)}, resource=f'content:{args.name}', changes=changes,
                    recovery='Every version stays in get_content_history and can be restored the same way.')
 
 
@@ -372,7 +396,7 @@ def publish_page_drafts(ctx, args: PublishPage):
             raise ToolError('conflict', 'A draft changed since you read it. Read the page again and show the user the current text.')
         changes = [c for s in drafts for c in changes_between(s.content, s.draft_content, f'section {s.pk}')]
         done = ctx.call(DraftPublishView, method='POST', data={'components': [], 'hosts': [{'kind': 'blog' if args.kind == 'article' else 'content', 'key': args.key}]})
-    return Outcome(data=done, resource=f'{args.kind}:{args.key}', changes=changes,
+    return Outcome(data={**done, **eyes.next_step(ctx, _address(args.kind, args.key), changes)}, resource=f'{args.kind}:{args.key}', changes=changes,
                    warnings=['Sections have no version history: the previous text is only in the changes listed here.', 'Pages refresh within about a minute.'])
 
 
@@ -473,4 +497,5 @@ class EntryStatus(Collection):
 def set_entry_published(ctx, args: EntryStatus):
     """Put an entry on the live website or take it off. Refused while required images are missing."""
     after = ctx.call(CollectionEntryDetailView, method='PATCH', data={'status': 'published' if args.published else 'draft'}, key=args.collection, slug=args.slug)
-    return Outcome(data=after, resource=f'{args.collection}:{args.slug}', recovery='Call it again with the opposite value.')
+    look = eyes.next_step(ctx, site_collections.entry_path(site_collections.all_collections()[args.collection], args.slug), words=str(after.get('title') or '')) if args.published else {}
+    return Outcome(data={**after, **look}, resource=f'{args.collection}:{args.slug}', recovery='Call it again with the opposite value.')

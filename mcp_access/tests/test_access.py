@@ -12,7 +12,7 @@ from django.utils import timezone
 from oauth2_provider.models import get_refresh_token_model
 
 from mcp_access import gateway, registry, tokens
-from mcp_access.models import McpCall, McpControl
+from mcp_access.models import McpApproval, McpCall, McpControl
 
 from .base import PUBLIC, SERVICE, McpTestCase
 
@@ -346,3 +346,14 @@ class FileInput(SimpleTestCase):
         field = manifest['input_schema']['properties'][manifest['file_input']]
         self.assertEqual((field['type'], set(field['required'])), ('object', {'download_url', 'file_id'}))
         self.assertNotIn('$ref', json.dumps(manifest['input_schema']))
+
+
+class ListOfRequests(McpTestCase):
+    def test_another_apps_finished_requests_do_not_push_mine_out(self):
+        mine, waiting = (self.run_tool('create_redirect', {'source': f'/{s}', 'destination': '/'})['approval']['id'] for s in ('mine', 'waits'))
+        McpApproval.objects.filter(pk=mine).update(status='rejected')
+        for _ in range(25):
+            McpApproval.objects.create(tool='create_redirect', arguments={}, state_hash='x', summary='Not mine', changes=[], warnings=[], user=self.staff, client_name='Another app',
+                                       status='rejected', expires_at=timezone.now() + timedelta(minutes=5))
+        ids = [r['id'] for r in self.ok('list_approval_requests')['data']]
+        self.assertEqual((ids[:2], len(ids)), ([waiting, mine], 20))

@@ -19,8 +19,12 @@ def _row(row):
 
 @capability('list_approval_requests', scope='cms:read', title='List approval requests')
 def list_approval_requests(ctx, args: Args):
-    """Your 20 latest requests for sensitive actions, and whether each is waiting, approved, rejected, expired or done."""
-    return [_row(r) for r in McpApproval.objects.filter(user=ctx.user)[:20]]
+    """20 of your requests for sensitive actions, and whether each is waiting, approved, rejected, expired or done. First those that still wait,
+    then this app's own, then those of your other apps, each newest first. The page Approvals shows them all."""
+    rows = list(McpApproval.objects.filter(user=ctx.user)[:300])
+    open_ = ('pending', 'approved')
+    rows.sort(key=lambda r: (gateway.current_status(r) not in open_, r.client_name != ctx.client_name))
+    return [_row(r) for r in rows[:20]]
 
 
 @capability('get_approval_request', scope='cms:read', title='Check an approval request')

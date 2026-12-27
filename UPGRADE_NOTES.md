@@ -1,3 +1,11 @@
+# Upgrade Notes — Eyes: the assistant looks at the real pages
+
+- **Action needed for the new tools:** run the new container `site_eyes/` and set `MCP_EYES_URL` and `MCP_EYES_TOKEN` (`MCP_GUIDE.md`, "Eyes"). Until then
+  the four new tools say that it is not set up; everything else works as before. No migration, no new permission.
+- **New:** `view_page` (a screenshot, and the same in words), `read_page` (visible words with their block and field), `check_page` (faults), `wait_for_words`.
+- Tools that publish answer with `next`: the call that looks whether visitors see the change.
+- `list_approval_requests`: waiting requests first, then those of the same app, so another app's finished ones no longer hide yours.
+
 # Upgrade Notes — Pictures: facts as text, and a test of what chat apps really see
 
 - **Action needed:** take the new `mcp_access/` and `mcp_server/` together (new file `picture_view.html`). No migration. In your own tools that

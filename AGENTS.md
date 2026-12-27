@@ -93,7 +93,8 @@ instructions the docs already answer.
 
 ## Job C — AI access (MCP): Claude and ChatGPT operate the project
 
-1. Read `MCP_GUIDE.md`. Copy `mcp_access/` and `mcp_server/` verbatim; never
+1. Read `MCP_GUIDE.md`. Copy `mcp_access/`, `mcp_server/` and
+   `site_eyes/` (the browser that looks at the site's own pages) verbatim; never
    edit them per project. Everything specific to the project goes into its own
    capability module(s), `mcp_project.json` and environment.
 2. Follow "Add it to a project" step by step: settings, URLs, migration, tools
@@ -173,7 +174,9 @@ and add one entry to `ISSUE_REGISTRY.md`. Read that file before an audit.
     (universal tools), `coverage.py`; the protocol service is `mcp_server/` and
     holds no rules. A new staff endpoint needs a tool or a reason in
     `mcp_project.json`, or `mcp_access` tests fail. Tests: `mcp_access/tests/`,
-    then `mcp_server/tests/e2e.py`.
+    then `mcp_server/tests/e2e.py`. `site_eyes/` opens the site's own pages for
+    `capabilities/eyes.py`; its limits live in the service (`rules.py`, `look.py`),
+    not in descriptions. Tests with a real browser: `site_eyes/tests`.
   - Launch readiness: `api/launch_check.py` (`GET launch-check/`). Anything
     that silently hurts a live site belongs here as a blocker or warning,
     and any owner step it asks for is explained in `LAUNCH_GUIDE.md`.

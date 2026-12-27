@@ -162,6 +162,9 @@ def update_price(ctx, args: NewPrice):
 - A `SENSITIVE` action runs in one database transaction. If it also calls an outside service (a payment provider), that call
   cannot be rolled back: use a view that is safe to repeat (its own idempotency key).
 
+- **After a change to the live website, name the next look:** `**eyes.next_step(ctx, path, changes)` in the data (`mcp_access/eyes.py`). It is empty while the
+  browser is not set up.
+- **A picture is never the only answer.** `picture_as='beside'` and the same facts as text: `files.facts(data)`.
 - **Say what is possible now.** A tool that shows one thing (an order, a product) also returns
   `'actions': possible(ctx, Action(tool='cancel_order', arguments={…}, needs=['reason'], why_not=…), …)` from `mcp_access.actions`. The assistant
   then offers what works and explains what does not, instead of trying. `why_not` comes from the function the view itself refuses with: move the
@@ -218,6 +221,34 @@ Claude and ChatGPT connect from their own servers.
 
 Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site depends on it.
 
+## Eyes: let the assistant look at your pages
+
+`site_eyes/` is a small browser of its own. With it the assistant sees a page as a new visitor does, on a phone, tablet or desktop
+(`view_page`), reads its words and knows the block and field of each (`read_page`), lists faults (`check_page`), and waits after publishing until
+the new words are really there (`wait_for_words`). The permission is `cms:read`, so nobody has to connect again; an app with a saved list of
+tools has to refresh it. Without this service the four tools say that it is not set up.
+
+1. Compose: `site_eyes/deploy/docker-compose.eyes.yml`. It gets a network of its own, shared with Django and **not** with the database, and no port.
+2. `eyes.env` from `site_eyes/deploy/eyes.env.example`: the website's address, a new secret, and the paths that must stay closed: staff pages
+   and **addresses that count something when they are read** (short links, referral links).
+3. In Django's environment: `MCP_EYES_URL=http://eyes:8110` and `MCP_EYES_TOKEN=<the same secret>`. Recreate Django.
+4. Ask the assistant: *"Look at the home page on a phone and tell me what you see."*
+
+A look takes one Django worker for up to 25 seconds, one look at a time. Have at least three workers. The site's pages must be reachable from the
+container by their public address. Off again: remove `MCP_EYES_URL` and stop the container.
+
+| It may | It never does |
+|---|---|
+| Open public pages of the one website in its settings, by path | Open another host, port or address, also not after a redirect; a web address, script or selector is no input at all |
+| Read (GET, HEAD) | Send anything: forms, orders, tracking, beacons and sockets are stopped, so visits are not counted |
+| Look as a new visitor, once | Keep cookies or anything else, agree to cookies, sign in |
+| Use 25 seconds | Go on: a stuck page is ended with its browser |
+
+Chromium's own sandbox is off, because it needs rights this container does not get; the container is the wall. It opens only your own website.
+Tests with a hostile website: `python -m unittest discover -s site_eyes/tests` (needs `site_eyes/requirements.txt` and `playwright install chromium`).
+On a test machine whose site has a private address: `EYES_PRIVATE_SITE=1`; with a certificate made there: `EYES_TEST_CA`, `EYES_TEST_SPKI`. Never on a
+real server.
+
 ## Look after it
 
 | When | What |
@@ -226,7 +257,7 @@ Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site dep
 | Weekly, and when connecting fails | `manage.py mcp apps`: the apps may change the documents they introduce themselves with |
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
-| Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; upgrade; run the tests above |
+| Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; rebuild `site_eyes` with the newest Playwright (it brings the browser's security fixes); upgrade; run the tests above |
 | Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 to picture_test_6, one after the other. Each has a picture with a code (two words and a number). For each, tell me the code you read in the picture, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. For test 6, answer once more after its picture has appeared |
 | Change the secret | New `MCP_SERVICE_TOKEN` in both places, recreate both containers (`up -d`, not `restart`). Connections survive |
 
@@ -241,6 +272,7 @@ Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's o
 | The MCP container is broken into | It has no database, no keys to act as someone, and one secret that alone runs nothing. It does see tokens that pass through while it is compromised: switch off, change the secret, disconnect everyone |
 | The AI is tricked by text from a customer | Such results are marked untrusted; permissions, limits and approvals are enforced in Django, not by the AI |
 | The AI changes its mind after approval | The stored action runs, not a new one; once; and not if the data changed |
+| The browser is misused | It gets a path, never an address, and can reach only your website (tied to one checked internet address). It has no database, no session and one secret that only lets Django ask it to look |
 | Repeated or lost requests | Each request is valid once; writes are never retried automatically |
 | Uploads | Limited links for a person or a coding client. A picture from a chat is fetched only from that app's own file host (`MCP_FILE_HOSTS`): https, no redirects, 10 MB, and it must open as a picture. No other address is ever fetched |
 

@@ -777,7 +777,9 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   until nothing is undecided — every route has a tool or a reason in
   `mcp_project.json`; money, refunds, deletions and anything without history is
   `risk=SENSITIVE` with a `preview`; actions that must not happen twice take an
-  `idempotency_key`; text from customers is `untrusted=True`.
+  `idempotency_key`; text from customers is `untrusted=True`; run `site_eyes`
+  so the assistant can look at the published page, with staff pages and
+  counting links in `EYES_CLOSED_PATHS`.
 - **Never:** a tool that takes SQL, code, a shell command or a web address to
   fetch (a picture handed over by the chat app, `mcp_access/files.py`, comes
   only from that app's own file host); business logic or a database connection in `mcp_server`; a tool that

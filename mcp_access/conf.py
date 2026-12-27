@@ -28,7 +28,8 @@ DEFAULT_CLIENT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'openai.com']
 DEFAULT_FILE_HOSTS = ['.oaiusercontent.com']
 UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabilities.content',
                           'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
-                          'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals']
+                          'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals',
+                          'mcp_access.capabilities.eyes']
 
 
 def _list(name, default):
@@ -57,6 +58,9 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         MCP_LOGIN_CHECK=login_check,
         MCP_TEST_STAFF_COOKIES=staff_cookies,  # extra cookies that hold the staff session, for the tests only
         MCP_FILE_HOSTS=[h.lower() for h in _list('MCP_FILE_HOSTS', DEFAULT_FILE_HOSTS)],
+        # The browser that looks at the website's own pages (site_eyes/). Empty: the tools say that it is not set up.
+        MCP_EYES_URL=os.environ.get('MCP_EYES_URL', '').rstrip('/'),
+        MCP_EYES_TOKEN=os.environ.get('MCP_EYES_TOKEN', ''),
         MCP_CALLS_PER_MINUTE=int(os.environ.get('MCP_CALLS_PER_MINUTE', '120')),
         MCP_WRITES_PER_MINUTE=int(os.environ.get('MCP_WRITES_PER_MINUTE', '30')),
         MCP_APPROVAL_MINUTES=int(os.environ.get('MCP_APPROVAL_MINUTES', '30')),

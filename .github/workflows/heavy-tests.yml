@@ -29,3 +29,14 @@ jobs:
           DEBUG: "True"
           SECRET_KEY: ci-only-not-a-secret
         run: python manage.py test
+  eyes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q -r site_eyes/requirements.txt && playwright install --with-deps --only-shell chromium
+      - run: python -m unittest discover -s site_eyes/tests
+      - run: python mcp_server/tests/picture_view.py
