@@ -9,9 +9,9 @@ class McpControl(models.Model):
     """One row (pk=1): switch AI access off without touching the website or a deploy."""
     enabled = models.BooleanField(default=True)
     disabled_tools = models.JSONField(default=list, blank=True)     # closed, whatever else is said
-    only_listed = models.BooleanField(default=False)                # True: only open_tools are open, so a tool that a release adds is closed
-    open_tools = models.JSONField(default=list, blank=True)
-    known_tools = models.JSONField(default=list, blank=True)        # what there was when a person last decided; the rest is shown as new
+    only_listed = models.BooleanField(default=False, db_default=False)                # True: only open_tools are open, so a tool that a release adds is closed
+    open_tools = models.JSONField(default=list, blank=True, db_default=[])
+    known_tools = models.JSONField(default=list, blank=True, db_default=[])        # what there was when a person last decided; the rest is shown as new
     jobs_seen_at = models.DateTimeField(null=True, blank=True, editable=False)  # the worker for long jobs was here
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
