@@ -43,9 +43,9 @@ page, block or item you are on. It appears for the app you have connected. The m
 what you typed, never content or personal data. It is copied too: if the chat opens empty, paste it. ChatGPT may send it at once;
 that is safe, because the message asks the assistant to look first and change nothing without a yes.
 
-**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* **Whether ChatGPT itself sees a picture a tool
-returns is not proven** (CMS-027). It then has the size and colours as text and must say that it cannot see the picture: attach the photo to
-the chat yourself. ChatGPT can hand a picture from the chat to
+**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* ChatGPT read test pictures sent
+the way our tools now send them; a real product picture and page are still to be confirmed (CMS-027). If it says that it sees no picture, let it
+call the tool once more, then attach the photo to the chat yourself. ChatGPT can hand a picture from the chat to
 `save_chat_image`. An app that cannot gives you an upload link (`create_image_upload_link`, up to 10 pictures, 30 minutes).
 
 **If it does not work**
@@ -164,7 +164,7 @@ def update_price(ctx, args: NewPrice):
 
 - **After a change to the live website, name the next look:** `**eyes.next_step(ctx, path, changes)` in the data (`mcp_access/eyes.py`). It is empty while the
   browser is not set up.
-- **A picture is never the only answer.** `picture_as='beside'` and the same facts as text: `files.facts(data)`.
+- **A picture is never the only answer.** `picture_as='plain'` and the same facts as text: `files.facts(data)`.
 - **Say what is possible now.** A tool that shows one thing (an order, a product) also returns
   `'actions': possible(ctx, Action(tool='cancel_order', arguments={…}, needs=['reason'], why_not=…), …)` from `mcp_access.actions`. The assistant
   then offers what works and explains what does not, instead of trying. `why_not` comes from the function the view itself refuses with: move the
@@ -258,7 +258,7 @@ real server.
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
 | Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; rebuild `site_eyes` with the newest Playwright (it brings the browser's security fixes); upgrade; run the tests above |
-| Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 to picture_test_6, one after the other. Each has a picture with a code (two words and a number). For each, tell me the code you read in the picture, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. The app does not have these tools and cannot refresh? A tool it knows carries tests 1 to 5: *Use view_image with image_id 900000001, then 900000002 … 900000005 and 900000011 … 900000013* (a project's own picture tool: for example `ref` g900000001). There, a code that is read proves that way; a failure of 2, 3 or 4 proves nothing, because such a tool promises details that they leave out and a strict app refuses the answer. 11, 12 and 13 keep the promise (picture before the text; picture without text; as a file). For test 6, answer once more after its picture has appeared |
+| Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 and picture_test_2. Each has a picture with a code (two words and a number). Open the picture, then tell me the code, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. 1 sends a structured answer beside the picture, 2 (the way of all real tools) does not. In a real ChatGPT on 27 December 2026, 2 was read; 1 gave no picture in one try |
 | Change the secret | New `MCP_SERVICE_TOKEN` in both places, recreate both containers (`up -d`, not `restart`). Connections survive |
 
 ### After adding or changing tools

@@ -393,8 +393,8 @@ class PictureTests(McpTestCase):
         from mcp_access.capabilities import picture_test
         seen = []
         with mock.patch.object(picture_test, 'draw', side_effect=lambda text, **kw: seen.append(text) or {'data': 'eA==', 'mime_type': 'image/jpeg'}):
-            answers = [self.ok(f'picture_test_{n}') for n in range(1, 7)]
-        self.assertEqual(len(set(seen)), 6)
+            answers = [self.ok(f'picture_test_{n}') for n in (1, 2)]
+        self.assertEqual(len(set(seen)), 2)
         logged = json.dumps([[c.arguments, c.resource, c.tool] for c in McpCall.objects.all()])
         for code, answer in zip(seen, answers):
             for word in (code, *code.split()[:2]):  # the number alone also occurs in times and ids
@@ -403,14 +403,6 @@ class PictureTests(McpTestCase):
         call_command('mcp', 'pictures', stdout=out)
         for n, code in enumerate(seen, 1):
             self.assertRegex(out.getvalue(), rf'picture_test_{n}  {code}\n')
-
-    def test_a_tool_the_app_already_knows_carries_the_tests(self):
-        before = registry.capabilities()['view_image'].manifest()
-        for n, how in {1: 'beside', 2: 'plain', 3: 'alone', 4: 'file', 5: 'beside', 11: 'first', 12: 'bare', 13: 'file-too'}.items():
-            shown = self.ok('view_image', {'image_id': 900000000 + n})
-            self.assertEqual((shown['image']['as'], shown['resource']), (how, f'picture_test_{n}'))
-        self.refused('not_found', 'view_image', {'image_id': 900000006})
-        self.assertEqual({k: before[k] for k in ('name', 'input_schema', 'picture_as')}, {k: registry.capabilities()['view_image'].manifest()[k] for k in ('name', 'input_schema', 'picture_as')})
 
     def test_the_picture_can_be_opened_and_is_as_heavy_as_a_photo(self):
         shown = self.ok('picture_test_1')['image']
@@ -421,6 +413,12 @@ class PictureTests(McpTestCase):
         self.assertIn('Never', self.ok('picture_test_2')['picture'])
         for c in registry.capabilities().values():
             self.assertEqual('web search' in c.manifest()['description'], bool(c.picture_as), c.name)
+
+    def test_every_real_picture_tool_sends_it_the_way_chatgpt_can_read(self):
+        ways = {c.name: c.picture_as for c in registry.capabilities().values() if c.picture_as}
+        self.assertEqual(ways.pop('picture_test_1'), 'beside')
+        self.assertIn('view_image', ways)
+        self.assertEqual(set(ways.values()), {'plain'}, ways)
 
 
 class PictureFacts(SimpleTestCase):

@@ -19,11 +19,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 READ, DRAFT, WRITE, SENSITIVE = 'read', 'draft', 'write', 'sensitive'
 RISKS = (READ, DRAFT, WRITE, SENSITIVE)
-# beside: text, picture and structured answer. plain: text and picture. alone: the picture. file: as an embedded file.
-# view: drawn by a small page inside the chat, which hands it to ChatGPT the way OpenAI documents (mcp_server/picture_view.html).
-PICTURE_AS = ('beside', 'plain', 'alone', 'file', 'view')
+# How a tool's picture travels to the app. plain: the answer as text and the picture, with no structured answer and no output schema. Tried in the real
+# ChatGPT on 27 December 2026: it read a picture sent like that. With a structured answer beside it, it gave only the details, in one try and in the
+# owner's earlier calls (CMS-027).
+# beside: with the structured answer; only picture_test_1 still does that, to try it again.
+PICTURE_AS = ('plain', 'beside')
 
-UNSEEN = ('Not every chat app passes the picture on to you. If you cannot see it, say so and ask the user to attach the real photo; work only with the facts given as text. '
+UNSEEN = ('A picture comes with this answer. Open and look at it before you judge or describe anything. If you got only this text, call the tool one more time, not more often. '
+          'If the picture is still missing, say so and ask the user to attach the real photo; work only with the facts given as text. '
           'Never describe or draw the thing from memory, and never show a picture from a web search in its place.')
 
 

@@ -47,7 +47,7 @@ class Outcome(BaseModel):
     changes: list[Change] = []
     warnings: list[str] = []
     recovery: str = ''
-    image: dict | None = Field(None, description='A picture for the model to look at: {data, mime_type}, from files.for_the_model; `as` overrides picture_as for this answer')
+    image: dict | None = Field(None, description='A picture for the model to look at: {data, mime_type}, from files.for_the_model')
 
 
 class Preview(BaseModel):

@@ -183,21 +183,16 @@ async def scenarios():
     sent = httpx.post(up['data']['upload_url'], files=[('image', (f'{n}.png', picture(n), 'image/png')) for n in (60, 200)])
     async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
         seen = await c.call_tool('view_image', {'image_id': sent.json()['images'][0]['id']}, raise_on_error=False)
-    check('pictures go in through one link and the model sees them', sent.status_code == 201 and [c.type for c in seen.content] == ['text', 'image'] and 'image' not in seen.structured_content, (sent.text, seen))
+    check('pictures go in through one link and the model sees them', sent.status_code == 201 and [c.type for c in seen.content] == ['text', 'image'] and seen.structured_content is None
+          and listed['view_image'].output_schema is None and 'image' not in json.loads(seen.content[0].text) and json.loads(seen.content[0].text)['data']['width'], (sent.text, seen))
 
     async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
-        got = [await c.call_tool(f'picture_test_{n}', {}, raise_on_error=False) for n in range(1, 7)]
-        page = (await c.read_resource('ui://pictures/v1.html'))[0]
-    check('every way of sending a picture is what it says', [([x.type for x in g.content], g.structured_content is not None) for g in got] == [
-        (['text', 'image'], True), (['text', 'image'], False), (['image'], False), (['text', 'resource'], False), (['text', 'image'], True), (['text'], True)], got)
-    async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
-        known = [await c.call_tool('view_image', {'image_id': 900000000 + n}, raise_on_error=False) for n in (1, 5, 11, 12, 13)]
-    check('a tool an app already knows carries the same tests', [[x.type for x in g.content] for g in known] == [['text', 'image'], ['text', 'image'], ['image', 'text'], ['image'], ['text', 'resource']] and not any(g.is_error for g in known), known)
+        got = [await c.call_tool(f'picture_test_{n}', {}, raise_on_error=False) for n in (1, 2)]
+    check('the two picture tests differ only in the structured answer', [([x.type for x in g.content], g.structured_content is not None) for g in got] == [
+        (['text', 'image'], True), (['text', 'image'], False)], got)
     hello = httpx.post(RESOURCE, json={'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'e2e', 'version': '1'}}},
                        headers={'Accept': 'application/json, text/event-stream', 'Authorization': f'Bearer {tok}'}).json()['result']['capabilities']
     check('no promise to announce new tools, which this service cannot keep', not hello['tools'].get('listChanged'), hello)
-    check('the page inside the chat gets its picture unseen by the model', got[5].meta['picture']['data'] not in str(got[5].content) + str(got[5].structured_content)
-          and 'imageIds' in page.text and page.mime_type == 'text/html;profile=mcp-app' and listed['picture_test_6'].meta['ui']['resourceUri'] == 'ui://pictures/v1.html', page)
 
     few = connect(web, [], keep=['cms:read']).json()['access_token']
     names = await tools(few)

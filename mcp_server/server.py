@@ -7,7 +7,6 @@ import json
 import logging
 import os
 import sys
-from pathlib import Path
 
 import fastmcp
 from fastmcp import FastMCP
@@ -17,7 +16,7 @@ from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.providers.base import Provider
 from fastmcp.tools.base import Tool, ToolResult
 from mcp.server import NotificationOptions
-from mcp_types import BlobResourceContents, EmbeddedResource, ImageContent, TextContent, ToolAnnotations
+from mcp_types import ImageContent, TextContent, ToolAnnotations
 from pydantic import AnyHttpUrl
 from starlette.responses import JSONResponse
 
@@ -25,7 +24,6 @@ from api_client import Backend, BackendError
 from config import Config
 
 log = logging.getLogger('mcp')
-VIEW = 'ui://pictures/v1.html'  # a new version needs a new address: chat apps keep the old one
 
 
 class DjangoVerifier(TokenVerifier):
@@ -57,26 +55,14 @@ class GatewayTool(Tool):
             result = {'status': 'error', 'tool': self.name, 'error': {'code': exc.code, 'message': exc.message}}
         image = result.pop('image', None)
         if image:
-            return _with_picture(result, image, image.get('as') or self.picture_as)
+            return _with_picture(result, image, self.picture_as)
         return ToolResult(structured_content=result, is_error=result['status'] == 'error')
 
 
 def _with_picture(result, image, how):
-    """The picture goes beside the answer, for the model to look at. The ways differ because chat apps differ (mcp_access/registry.py, PICTURE_AS)."""
-    text = TextContent(type='text', text=json.dumps(result))
-    picture = ImageContent(type='image', data=image['data'], mimeType=image['mime_type'])
-    if how == 'plain':
-        return ToolResult(content=[text, picture])
-    if how == 'alone':
-        return ToolResult(content=[picture])
-    if how == 'file':
-        return ToolResult(content=[text, EmbeddedResource(type='resource', resource=BlobResourceContents(uri='picture://answer.jpg', blob=image['data'], mimeType=image['mime_type']))])
-    if how in ('first', 'bare', 'file-too'):  # only for the picture tests: the same without breaking the promise of details
-        blob = EmbeddedResource(type='resource', resource=BlobResourceContents(uri='picture://answer.jpg', blob=image['data'], mimeType=image['mime_type']))
-        return ToolResult(content={'first': [picture, text], 'bare': [picture], 'file-too': [text, blob]}[how], structured_content=result)
-    if how == 'view':  # _meta reaches the page inside the chat, never the model
-        return ToolResult(content=[text], structured_content=result, meta={'picture': image})
-    return ToolResult(content=[text, picture], structured_content=result)
+    """The answer as text and the picture for the model to look at. Without a structured answer: with one, ChatGPT was seen to pass on only that (CMS-027)."""
+    return ToolResult(content=[TextContent(type='text', text=json.dumps(result)), ImageContent(type='image', data=image['data'], mimeType=image['mime_type'])],
+                      structured_content=result if how == 'beside' else None)
 
 
 class Catalogue(Provider):
@@ -102,10 +88,8 @@ def _tool(t, output_schema):
     meta = {}
     if t.get('file_input'):  # ChatGPT hands a file of the conversation to the fields named here
         meta['openai/fileParams'] = [t['file_input']]
-    if how == 'view':
-        meta |= {'ui': {'resourceUri': VIEW}, 'openai/outputTemplate': VIEW}
     return GatewayTool(name=t['name'], title=t['title'], description=t['description'], parameters=t['input_schema'], picture_as=how,
-                       output_schema=output_schema if how in ('', 'beside', 'view') else None, meta=meta or None,
+                       output_schema=output_schema if how in ('', 'beside') else None, meta=meta or None,
                        annotations=ToolAnnotations(title=t['title'], read_only_hint=read, destructive_hint=t['risk'] in ('write', 'sensitive'),
                                                    idempotent_hint=t['idempotent'], open_world_hint=False))
 
@@ -138,10 +122,6 @@ def build(config=None, transport=None):
 
     # Every request stands alone, so this service can never tell an app that its tools changed. It must not promise to: the app has to ask again.
     mcp._mcp_server.notification_options = NotificationOptions()
-
-    @mcp.resource(VIEW, name='Picture', mime_type='text/html;profile=mcp-app', meta={'ui': {'csp': {'connectDomains': [], 'resourceDomains': []}, 'prefersBorder': True}})
-    def picture_view():
-        return (Path(__file__).parent / 'picture_view.html').read_text()
 
     @mcp.custom_route('/healthz', methods=['GET'])
     async def healthz(request):

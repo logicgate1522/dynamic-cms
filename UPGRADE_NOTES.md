@@ -1,3 +1,9 @@
+# Upgrade Notes — Pictures are sent the way ChatGPT can read
+
+- **Action needed:** take `mcp_access/` and `mcp_server/` together; in your own tools change `picture_as='beside'` to `'plain'`. **Refresh the tool list in every
+  connected app**: these tools no longer have an output schema. A script of yours that reads a picture tool finds the details as JSON in the text part.
+- `MCP_PICTURE_TEST=1` now adds two tools; `picture_view.html` is gone.
+
 # Upgrade Notes — Which app knows which tools
 
 - **Action needed:** take `mcp_access/` and `mcp_server/` together. No migration.

@@ -54,7 +54,7 @@ def get_image(ctx, args: OneImage):
     return {**{k: image.get(k) for k in SHOWN}, 'usage': ctx.call(ImageUsageView, pk=args.image_id)['usage']}
 
 
-@capability('view_image', scope='media:read', title='Look at an image', picture_as='beside')
+@capability('view_image', scope='media:read', title='Look at an image', picture_as='plain')
 def view_image(ctx, args: OneImage):
     """The picture itself, with its size and main colours as text. For its texts and where it is used, call get_image."""
     image = ctx.call(RetrieveImage, pk=args.image_id)

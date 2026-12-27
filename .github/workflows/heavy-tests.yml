@@ -39,4 +39,3 @@ jobs:
           python-version: "3.13"
       - run: pip install -q -r site_eyes/requirements.txt && playwright install --with-deps --only-shell chromium
       - run: python -m unittest discover -s site_eyes/tests
-      - run: python mcp_server/tests/picture_view.py

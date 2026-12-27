@@ -56,7 +56,7 @@ class View(Shown):
     part: int = Field(0, ge=0, le=60, description='0: the whole page small, as an overview. 1, 2, …: that part in readable size, from the top')
 
 
-@capability('view_page', scope='cms:read', title='Look at a page', untrusted=True, picture_as='beside')
+@capability('view_page', scope='cms:read', title='Look at a page', untrusted=True, picture_as='plain')
 def view_page(ctx, args: View):
     """A screenshot of one page of this website as visitors see it, on a phone, tablet or desktop, and the same in words: the texts with their
     position, size, font and colours, the blocks, the pictures, what is cut off or wider than the screen. Start with the whole page, then look at

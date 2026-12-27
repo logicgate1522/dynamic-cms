@@ -70,8 +70,8 @@ class Command(BaseCommand):
     def pictures(self, **_):
         """The right codes of the latest picture tests, to compare with what the chat app said."""
         from mcp_access.capabilities.picture_test import code
-        for c in McpCall.objects.filter(resource__startswith='picture_test_', status='completed').order_by('-pk')[:24]:
-            self.stdout.write(f'{c.created_at:%d %b %H:%M:%S} UTC  {c.client_name:<20.20}  {c.resource}  {code(c.request_id)}')
+        for c in McpCall.objects.filter(tool__startswith='picture_test_', status='completed').order_by('-pk')[:24]:
+            self.stdout.write(f'{c.created_at:%d %b %H:%M:%S} UTC  {c.client_name:<20.20}  {c.tool}  {code(c.request_id)}')
 
     def _switch(self, on):
         control = McpControl.load()
