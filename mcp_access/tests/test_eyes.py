@@ -71,7 +71,12 @@ class Eyes(McpTestCase):
         text = seen['data']['texts'][0]
         self.assertEqual((text['size'], text['colour'], text['behind_it'], text['font'], text['cut_off'], text['block']), (16, '#111111', '#ffffff', 'Inter', True, 'about-hero'))
         self.assertEqual(seen['data']['pictures'][0]['state'], 'broken')
+        self.assertIn('1 pictures are not shown', ' '.join(seen['warnings']))
         self.assertIn('cookie notice', str(seen['warnings']))
+        self.reply[1]['images'] = [{**SEEN['images'][0], 'state': 'not loaded'}]
+        late = ' '.join(self.ok('view_page', {'path': '/about'})['warnings'])
+        self.assertIn('1 pictures had not loaded yet', late)
+        self.assertNotIn('are not shown', late)
         self.assertTrue(seen['untrusted_content'] and seen['picture'])
 
     def test_words_lead_to_their_block_and_field(self):

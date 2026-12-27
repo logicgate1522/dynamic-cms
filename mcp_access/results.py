@@ -1,14 +1,20 @@
 """What every tool returns, and how it fails. Same shape for every tool, so clients learn it once."""
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, Field, PrivateAttr, model_serializer
 
 
 class Change(BaseModel):
-    """`before` / `after` may be {'pictures': [{'url', 'text'}]}: the approval page then shows the pictures themselves."""
+    """`before` / `after` may be {'pictures': [{'url', 'text'}]}: the approval page then shows the pictures themselves.
+    `compare` {'question', 'now': {'url', 'text'}, 'new': [{'url', 'text'}]}: it also puts each new picture beside the present one, large, under the question."""
     field: str
     before: Any = None
     after: Any = None
+    compare: Any = None
+
+    @model_serializer(mode='wrap')
+    def _only_with_pictures(self, dump):
+        return {k: v for k, v in dump(self).items() if k != 'compare' or v}
 
 
 class ErrorInfo(BaseModel):

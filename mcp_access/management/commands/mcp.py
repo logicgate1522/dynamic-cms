@@ -67,12 +67,6 @@ class Command(BaseCommand):
         covered = sum(bool(r['tools']) and not r['undecided'] for r in rows)
         self.stdout.write(f'\n{covered} routes covered ({partly} of them partly), {len(rows) - covered - open_} left out with a reason, {open_} undecided.')
 
-    def pictures(self, **_):
-        """The right codes of the latest picture tests, to compare with what the chat app said."""
-        from mcp_access.capabilities.picture_test import code
-        for c in McpCall.objects.filter(tool__startswith='picture_test_', status='completed').order_by('-pk')[:24]:
-            self.stdout.write(f'{c.created_at:%d %b %H:%M:%S} UTC  {c.client_name:<20.20}  {c.tool}  {code(c.request_id)}')
-
     def _switch(self, on):
         control = McpControl.load()
         control.enabled = on

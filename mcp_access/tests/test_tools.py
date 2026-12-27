@@ -380,45 +380,36 @@ class ChatPictures(McpTestCase):
 
 
 
-@override_settings(MCP_CAPABILITY_MODULES=[*settings.MCP_CAPABILITY_MODULES, 'mcp_access.capabilities.picture_test'])
-class PictureTests(McpTestCase):
-    """Which way of sending a picture reaches a chat app's model: the code must be in the picture and nowhere else."""
+class PictureTools(McpTestCase):
+    def test_new_pictures_stand_beside_the_present_one_for_the_person_who_approves(self):
+        row = McpApproval.objects.create(user=self.staff, client_name='x', tool='delete_image', arguments={}, summary='S', expires_at=timezone.now() + timedelta(minutes=5), changes=[
+            {'field': 'Pictures', 'before': None, 'after': None, 'compare': {'question': 'Is it the same?', 'now': {'url': 'https://x/now.png', 'text': 'Front'}, 'new': [
+                {'url': 'https://x/a.png', 'text': '<b>A</b>'}, {'url': 'https://x/b.png', 'text': 'B'}]}}])
+        self.browse_as(self.staff)
+        page = self.client.get(f'/mcp-admin/approvals/{row.pk}/')
+        self.assertContains(page, 'Is it the same?', 2)
+        self.assertContains(page, '<img src="https://x/now.png"', 2)
+        self.assertNotContains(page, '<b>A</b>')
 
-    def setUp(self):
-        super().setUp()
-        registry.capabilities.cache_clear()
-        self.addCleanup(registry.capabilities.cache_clear)
-
-    def test_the_code_is_only_in_the_picture(self):
-        from mcp_access.capabilities import picture_test
-        seen = []
-        with mock.patch.object(picture_test, 'draw', side_effect=lambda text, **kw: seen.append(text) or {'data': 'eA==', 'mime_type': 'image/jpeg'}):
-            answers = [self.ok(f'picture_test_{n}') for n in (1, 2)]
-        self.assertEqual(len(set(seen)), 2)
-        logged = json.dumps([[c.arguments, c.resource, c.tool] for c in McpCall.objects.all()])
-        for code, answer in zip(seen, answers):
-            for word in (code, *code.split()[:2]):  # the number alone also occurs in times and ids
-                self.assertNotIn(word, json.dumps(answer) + logged)
-        out = io.StringIO()
-        call_command('mcp', 'pictures', stdout=out)
-        for n, code in enumerate(seen, 1):
-            self.assertRegex(out.getvalue(), rf'picture_test_{n}  {code}\n')
-
-    def test_the_picture_can_be_opened_and_is_as_heavy_as_a_photo(self):
-        shown = self.ok('picture_test_1')['image']
-        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(shown['data']))).size, (1024, 768))
-        self.assertGreater(len(shown['data']), 100_000)
+    def test_a_picture_is_for_looking_and_a_new_photo_comes_from_the_original_file(self):
+        out = io.BytesIO()
+        Image.new('RGB', (30, 20)).save(out, 'PNG')
+        image = UploadedImage(alt_text='A clock', category='general')
+        image.image.save('clock.png', SimpleUploadedFile('clock.png', out.getvalue()), save=True)
+        self.addCleanup(image.image.delete, save=False)
+        said = self.ok('view_image', {'image_id': image.pk})['data']['for_a_new_photo']
+        for words in ('image generator', 'original file', image.image.name.rsplit('/', 1)[-1], 'never redraw', 'not confirmed', 'every difference', 'do not upload'):
+            self.assertIn(words, said)
+        tool = registry.capabilities()['save_chat_image'].manifest()['description']
+        for words in ('original file', 'every difference', 'do not save it', 'not confirmed'):
+            self.assertIn(words, tool)
 
     def test_every_picture_tool_says_what_to_do_without_the_picture(self):
-        self.assertIn('Never', self.ok('picture_test_2')['picture'])
-        for c in registry.capabilities().values():
-            self.assertEqual('web search' in c.manifest()['description'], bool(c.picture_as), c.name)
-
-    def test_every_real_picture_tool_sends_it_the_way_chatgpt_can_read(self):
-        ways = {c.name: c.picture_as for c in registry.capabilities().values() if c.picture_as}
-        self.assertEqual(ways.pop('picture_test_1'), 'beside')
-        self.assertIn('view_image', ways)
-        self.assertEqual(set(ways.values()), {'plain'}, ways)
+        found = registry.capabilities().values()
+        self.assertTrue(any(c.picture for c in found))
+        for c in found:
+            self.assertEqual('web search' in c.manifest()['description'], c.picture, c.name)
+            self.assertEqual(c.manifest()['picture'], c.picture)
 
 
 class PictureFacts(SimpleTestCase):

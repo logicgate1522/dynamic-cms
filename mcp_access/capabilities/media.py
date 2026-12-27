@@ -54,13 +54,13 @@ def get_image(ctx, args: OneImage):
     return {**{k: image.get(k) for k in SHOWN}, 'usage': ctx.call(ImageUsageView, pk=args.image_id)['usage']}
 
 
-@capability('view_image', scope='media:read', title='Look at an image', picture_as='plain')
+@capability('view_image', scope='media:read', title='Look at an image', picture=True)
 def view_image(ctx, args: OneImage):
     """The picture itself, with its size and main colours as text. For its texts and where it is used, call get_image."""
     image = ctx.call(RetrieveImage, pk=args.image_id)
     with UploadedImage.objects.get(pk=args.image_id).image.open('rb') as f:
         data = f.read()
-    return Outcome(data={**{k: image.get(k) for k in SHOWN}, 'looks': files.facts(data)}, image=files.for_the_model(data))
+    return Outcome(data={**{k: image.get(k) for k in SHOWN}, 'looks': files.facts(data), 'for_a_new_photo': files.new_photo(image.get('image_url') or 'image_url')}, image=files.for_the_model(data))
 
 
 class ChatImage(Args):
@@ -72,7 +72,9 @@ class ChatImage(Args):
 @capability('save_chat_image', scope='media:manage', title='Save an image from this chat', risk=WRITE, file_input='image')
 def save_chat_image(ctx, args: ChatImage):
     """Puts one picture from this conversation (attached, or one you made) into the image library and returns its image_id. It shows nowhere
-    until it is used. If the app cannot hand over the file, use create_image_upload_link."""
+    until it is used. A product photo must come from editing the original file with only the surroundings changed: compare it with the original first,
+    list every difference to the user, and do not save it if the product or its screen differs or it shows a use or mounting that is not confirmed.
+    If the app cannot hand over the file, use create_image_upload_link."""
     data = files.from_chat(args.image)
     upload = SimpleUploadedFile(f'chat-{secrets.token_hex(6)}.{(kind := files.extension(data))}', data, content_type=f'image/{"jpeg" if kind == "jpg" else kind}')
     saved = ctx.call(UploadedImageViewSet, method='POST', data={'category': args.category, 'alt_text': args.alt_text}, files={'image': upload})

@@ -45,7 +45,7 @@ class DjangoVerifier(TokenVerifier):
 
 class GatewayTool(Tool):
     """One Django capability."""
-    picture_as: str = ''
+    picture: bool = False
 
     async def run(self, arguments):
         backend = _backend()
@@ -55,14 +55,13 @@ class GatewayTool(Tool):
             result = {'status': 'error', 'tool': self.name, 'error': {'code': exc.code, 'message': exc.message}}
         image = result.pop('image', None)
         if image:
-            return _with_picture(result, image, self.picture_as)
+            return _with_picture(result, image)
         return ToolResult(structured_content=result, is_error=result['status'] == 'error')
 
 
-def _with_picture(result, image, how):
-    """The answer as text and the picture for the model to look at. Without a structured answer: with one, ChatGPT was seen to pass on only that (CMS-027)."""
-    return ToolResult(content=[TextContent(type='text', text=json.dumps(result)), ImageContent(type='image', data=image['data'], mimeType=image['mime_type'])],
-                      structured_content=result if how == 'beside' else None)
+def _with_picture(result, image):
+    """The answer as text and the picture, and nothing else: with a structured answer beside them ChatGPT was seen to pass on only that (CMS-027)."""
+    return ToolResult(content=[TextContent(type='text', text=json.dumps(result)), ImageContent(type='image', data=image['data'], mimeType=image['mime_type'])])
 
 
 class Catalogue(Provider):
@@ -84,12 +83,12 @@ class Catalogue(Provider):
 
 
 def _tool(t, output_schema):
-    read, how = t['risk'] == 'read', t.get('picture_as', '')
+    read, picture = t['risk'] == 'read', t.get('picture', False)
     meta = {}
     if t.get('file_input'):  # ChatGPT hands a file of the conversation to the fields named here
         meta['openai/fileParams'] = [t['file_input']]
-    return GatewayTool(name=t['name'], title=t['title'], description=t['description'], parameters=t['input_schema'], picture_as=how,
-                       output_schema=output_schema if how in ('', 'beside') else None, meta=meta or None,
+    return GatewayTool(name=t['name'], title=t['title'], description=t['description'], parameters=t['input_schema'], picture=picture,
+                       output_schema=None if picture else output_schema, meta=meta or None,
                        annotations=ToolAnnotations(title=t['title'], read_only_hint=read, destructive_hint=t['risk'] in ('write', 'sensitive'),
                                                    idempotent_hint=t['idempotent'], open_world_hint=False))
 

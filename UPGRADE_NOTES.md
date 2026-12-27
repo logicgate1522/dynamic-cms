@@ -1,8 +1,9 @@
 # Upgrade Notes — Pictures are sent the way ChatGPT can read
 
-- **Action needed:** take `mcp_access/` and `mcp_server/` together; in your own tools change `picture_as='beside'` to `'plain'`. **Refresh the tool list in every
+- **Action needed:** take `mcp_access/` and `mcp_server/` together; in your own tools write `picture=True` instead of `picture_as='beside'`. **Refresh the tool list in every
   connected app**: these tools no longer have an output schema. A script of yours that reads a picture tool finds the details as JSON in the text part.
-- `MCP_PICTURE_TEST=1` now adds two tools; `picture_view.html` is gone.
+- The picture tests (`MCP_PICTURE_TEST`, `manage.py mcp pictures`) and `picture_view.html` are gone: the question is answered (CMS-027).
+- New: `files.new_photo(address)` for your own picture tools, and `Change(compare=…)` for a large side-by-side on the approval page (CMS-032).
 
 # Upgrade Notes — Which app knows which tools
 
@@ -25,9 +26,8 @@
 # Upgrade Notes — Pictures: facts as text, and a test of what chat apps really see
 
 - **Action needed:** take the new `mcp_access/` and `mcp_server/` together (new file `picture_view.html`). No migration. In your own tools that
-  return `Outcome(image=…)` add `picture_as='beside'` to `@capability` and `files.facts(data)` to the data.
+  return `Outcome(image=…)` add `picture=True` to `@capability` and `files.facts(data)` to the data.
 - `view_image` also returns size, shape and main colours as text; every picture tool tells the assistant to say so when it cannot see the picture.
-- `MCP_PICTURE_TEST=1` (test copies only) adds six tools that find out how a chat app takes in pictures (`MCP_GUIDE.md`, Look after it).
 
 # Upgrade Notes — An AI knows what it can do right now, and how much the site has
 

@@ -186,10 +186,6 @@ async def scenarios():
     check('pictures go in through one link and the model sees them', sent.status_code == 201 and [c.type for c in seen.content] == ['text', 'image'] and seen.structured_content is None
           and listed['view_image'].output_schema is None and 'image' not in json.loads(seen.content[0].text) and json.loads(seen.content[0].text)['data']['width'], (sent.text, seen))
 
-    async with Client(RESOURCE, auth=BearerAuth(tok)) as c:
-        got = [await c.call_tool(f'picture_test_{n}', {}, raise_on_error=False) for n in (1, 2)]
-    check('the two picture tests differ only in the structured answer', [([x.type for x in g.content], g.structured_content is not None) for g in got] == [
-        (['text', 'image'], True), (['text', 'image'], False)], got)
     hello = httpx.post(RESOURCE, json={'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'e2e', 'version': '1'}}},
                        headers={'Accept': 'application/json, text/event-stream', 'Authorization': f'Bearer {tok}'}).json()['result']['capabilities']
     check('no promise to announce new tools, which this service cannot keep', not hello['tools'].get('listChanged'), hello)
@@ -235,7 +231,7 @@ def wait(url):
 SERVICE = secrets.token_urlsafe(40)
 with tempfile.TemporaryDirectory() as tmp:
     manage = Path(opt.manage).resolve()
-    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_PICTURE_TEST': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
+    env = {**os.environ, 'SECRET_KEY': 'e2e-' + secrets.token_hex(20), 'DEBUG': 'True', 'DJANGO_DEBUG': '1', 'MCP_ENABLED': '1', 'MCP_ISSUER_URL': DJ, 'MCP_PUBLIC_URL': RESOURCE,
            'MCP_SERVICE_TOKEN': SERVICE, 'DJANGO_INTERNAL_URL': DJ, 'MCP_PORT': str(opt.port + 1), 'PYTHONPATH': tmp, 'STRIPE_SECRET_KEY': '', 'RESEND_API_KEY': ''}
     module = re.search(r"DJANGO_SETTINGS_MODULE['\"], ['\"]([\w.]+)", manage.read_text())[1]
     # The project's own settings, on a database of its own: the developer's data is never touched.

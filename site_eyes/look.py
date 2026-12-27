@@ -121,7 +121,7 @@ class Look:
             raise Refused('leads_away', 'This page leads somewhere that is not opened here.')
         self.page.evaluate(READER)
         if whole:
-            self.page.evaluate('([n, wait]) => __eyes.scroll(n, wait)', [25, self.ms(8, 7)])
+            self.page.evaluate('([n, wait]) => __eyes.scroll(n, wait)', [25, self.ms(8, 10)])     # the screenshots after it need their time too
         return {'status': response.status if response else None, 'finished_loading': done}
 
     def run(self):

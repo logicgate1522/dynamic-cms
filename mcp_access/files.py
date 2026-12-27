@@ -57,6 +57,13 @@ def _get(url):
     return data
 
 
+def new_photo(original):
+    """Said with every picture of a real thing. Guidance for the model, not a guarantee: a person compares before anything is shown (Change.compare)."""
+    return ('This picture is for looking; it may not reach your image generator. For a new photo of a product, the user attaches the original file '
+            f'({original}) and you edit that: change only the surroundings, never redraw the product or its screen, and show no use or mounting that is not confirmed. '
+            'Then compare the result with the original and list every difference. If the product differs, do not upload it.')
+
+
 def from_chat(file):
     """The bytes of a picture held by the chat app."""
     try:

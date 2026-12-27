@@ -43,8 +43,8 @@ page, block or item you are on. It appears for the app you have connected. The m
 what you typed, never content or personal data. It is copied too: if the chat opens empty, paste it. ChatGPT may send it at once;
 that is safe, because the message asks the assistant to look first and change nothing without a yes.
 
-**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* ChatGPT read test pictures sent
-the way our tools now send them; a real product picture and page are still to be confirmed (CMS-027). If it says that it sees no picture, let it
+**Pictures:** *"Look at image 12 and describe it."* · *"Save this picture in the library."* A real ChatGPT read a product
+picture and a page screenshot correctly (CMS-027). If it says that it sees no picture, let it
 call the tool once more, then attach the photo to the chat yourself. ChatGPT can hand a picture from the chat to
 `save_chat_image`. An app that cannot gives you an upload link (`create_image_upload_link`, up to 10 pictures, 30 minutes).
 
@@ -147,7 +147,11 @@ def update_price(ctx, args: NewPrice):
 - **Pictures:** return `Outcome(image=files.for_the_model(data))` to let the model see one. A tool that takes one from the chat uses a
   `files.ChatFile` field and `file_input='<field>'`. Keep that a `WRITE` into the library and let the sensitive tool take library ids: a
   chat file's address has expired by the time a person approves. In a preview, `Change(before={'pictures': [{'url', 'text'}]}, …)` shows
-  the pictures themselves on the approval page.
+  the pictures themselves on the approval page. For pictures of a real thing add `compare={'question', 'now', 'new'}`: each new picture then stands large
+  beside the present one, under your question.
+- **AI-made product photos are not safe by themselves.** A real ChatGPT read a product photo correctly and then redrew the product's screen wrongly. The
+  tools tell the assistant to edit the original file the user attaches, change only the surroundings, compare, and not upload a changed product
+  (`files.new_photo`). That is guidance, and a person then compares before anything is shown; it is **not a technical guarantee**.
 - Must it not happen twice, and does it not need approval? Base the input on `OnceArgs`.
 - Does the result hold text from customers? `untrusted=True`.
 - **Find out what the view does with a field you leave out.** Many "save" views reset it. Then read the full row under a lock,
@@ -164,7 +168,8 @@ def update_price(ctx, args: NewPrice):
 
 - **After a change to the live website, name the next look:** `**eyes.next_step(ctx, path, changes)` in the data (`mcp_access/eyes.py`). It is empty while the
   browser is not set up.
-- **A picture is never the only answer.** `picture_as='plain'` and the same facts as text: `files.facts(data)`.
+- **A picture is never the only answer.** `@capability(…, picture=True)` and the same facts as text: `files.facts(data)`. It then
+  goes out as text + picture, without structured answer and output schema: proven in a real ChatGPT (CMS-027). With a structured answer beside it, ChatGPT gave only that.
 - **Say what is possible now.** A tool that shows one thing (an order, a product) also returns
   `'actions': possible(ctx, Action(tool='cancel_order', arguments={…}, needs=['reason'], why_not=…), …)` from `mcp_access.actions`. The assistant
   then offers what works and explains what does not, instead of trying. `why_not` comes from the function the view itself refuses with: move the
@@ -258,7 +263,7 @@ real server.
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
 | Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; rebuild `site_eyes` with the newest Playwright (it brings the browser's security fixes); upgrade; run the tests above |
-| Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 and picture_test_2. Each has a picture with a code (two words and a number). Open the picture, then tell me the code, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. 1 sends a structured answer beside the picture, 2 (the way of all real tools) does not. In a real ChatGPT on 27 December 2026, 2 was read; 1 gave no picture in one try |
+| Does an app really see pictures? | Ask it for something that only the picture shows and that you can check yourself (small print on a product photo, a word in a screenshot), and to answer "no picture" if it sees none. Compare, and look in the log whether it called the tool |
 | Change the secret | New `MCP_SERVICE_TOKEN` in both places, recreate both containers (`up -d`, not `restart`). Connections survive |
 
 ### After adding or changing tools

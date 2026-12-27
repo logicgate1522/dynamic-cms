@@ -56,7 +56,7 @@ class View(Shown):
     part: int = Field(0, ge=0, le=60, description='0: the whole page small, as an overview. 1, 2, …: that part in readable size, from the top')
 
 
-@capability('view_page', scope='cms:read', title='Look at a page', untrusted=True, picture_as='plain')
+@capability('view_page', scope='cms:read', title='Look at a page', untrusted=True, picture=True)
 def view_page(ctx, args: View):
     """A screenshot of one page of this website as visitors see it, on a phone, tablet or desktop, and the same in words: the texts with their
     position, size, font and colours, the blocks, the pictures, what is cut off or wider than the screen. Start with the whole page, then look at
@@ -77,7 +77,11 @@ def view_page(ctx, args: View):
     if seen['notice_hidden']:
         notes.append('The cookie notice that a new visitor sees was left out of the picture.')
     if faults:
-        notes.append(f'{len(faults)} pictures are not shown on this part: see `state`.')
+        late = sum(i['state'] == 'not loaded' for i in faults)
+        if late:
+            notes.append(f'{late} pictures had not loaded yet when this was taken. That is no fault of the page: look once more before you judge.')
+        if len(faults) > late:
+            notes.append(f'{len(faults) - late} pictures are not shown on this part: see `state`.')
     if not part and parts > 1:
         notes.append(f'Small print cannot be read here. Use part 1 to {parts}, or a block.')
     return Outcome(data=data, warnings=notes, image=files.for_the_model(sheet(seen['pictures']), SIDE))

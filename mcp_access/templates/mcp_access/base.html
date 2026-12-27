@@ -11,7 +11,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;bord
 label{display:block;margin:10px 0}input[type=text],input[type=password],input[type=file]{width:100%;padding:10px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
 button{font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
 button.go{background:var(--go);border-color:var(--go);color:#fff}button.stop{color:var(--stop);border-color:var(--stop)}.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
-figure{margin:0 0 12px}figure img{display:block;width:100%;max-width:200px;border:1px solid var(--line);border-radius:8px;background:#fff}figcaption{font-size:.85rem;font-weight:400}
+figure{margin:0 0 12px}figure img{display:block;width:100%;max-width:200px;border:1px solid var(--line);border-radius:8px;background:#fff}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair img{max-width:none}figcaption{font-size:.85rem;font-weight:400}
 code{overflow-wrap:anywhere}.scroll{overflow-x:auto}
 </style></head><body><main>
 {% for m in messages %}<p class="warn" role="status">{{ m }}</p>{% endfor %}

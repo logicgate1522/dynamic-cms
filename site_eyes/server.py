@@ -64,7 +64,7 @@ class Eyes:
         except subprocess.TimeoutExpired:
             end(child)
             child.communicate()
-            raise Refused('too_slow', 'The page did not finish in time. It may be stuck in a loop.') from None
+            raise Refused('too_slow', 'The page did not finish in time. The first look after a release is slow: look once more. If it happens again, the page may be stuck.') from None
         try:
             answer = json.loads(out)
         except ValueError:

@@ -2,6 +2,9 @@
 <p>{{ row.summary }}</p>{% for w in row.warnings %}<p class="warn">{{ w }}</p>{% endfor %}
 {% if row.changes %}<div class="scroll"><table><thead><tr><th>What</th><th>Now</th><th>After</th></tr></thead><tbody>
 {% for c in row.changes %}<tr><td>{{ c.field }}</td><td>{% include "mcp_access/value.html" with v=c.before %}</td><td><strong>{% include "mcp_access/value.html" with v=c.after %}</strong></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% for c in row.changes %}{% if c.compare %}{% for p in c.compare.new %}<h2>{{ c.compare.question }}</h2><div class="pair">
+<figure><a href="{{ c.compare.now.url }}" target="_blank" rel="noopener"><img src="{{ c.compare.now.url }}" alt="{{ c.compare.now.text }}"></a><figcaption>Now: {{ c.compare.now.text }}</figcaption></figure>
+<figure><a href="{{ p.url }}" target="_blank" rel="noopener"><img src="{{ p.url }}" alt="{{ p.text }}"></a><figcaption>New: {{ p.text }}</figcaption></figure></div>{% endfor %}<p class="soft">Open a picture to see it in full size.</p>{% endif %}{% endfor %}
 <p class="soft">Asked by {{ row.user }} through {{ row.client_name|default:"an AI assistant" }}, {{ row.created_at }}.</p>
 {% if state == "pending" and decide %}<form method="post">{% csrf_token %}<div class="row"><button class="go" name="decision" value="approve">Approve</button><button class="stop" name="decision" value="reject">Reject</button></div></form>
 <p class="soft">Expires {{ row.expires_at }}. Approving allows exactly this, once.</p>
