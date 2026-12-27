@@ -1,11 +1,16 @@
 """Who gets in, and what stops them."""
 import json
 from datetime import timedelta
+from importlib import import_module
+from io import StringIO
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
+from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -77,6 +82,51 @@ class Doors(McpTestCase):
         self.refused('not_found', 'list_pages')
         self.assertNotIn('list_pages', [c.name for c in gateway.allowed({'cms:read'})])
         self.ok('get_site_info')
+
+    def test_a_tool_that_a_release_adds_is_closed_until_a_person_opens_it(self):
+        everything = registry.capabilities()
+        before = {n: c for n, c in everything.items() if n != 'list_pages'}
+        with mock.patch.object(registry, 'capabilities', return_value=before):
+            call_command('mcp', 'lock', stdout=StringIO())
+        self.refused('not_found', 'list_pages')
+        self.assertNotIn('list_pages', [c.name for c in gateway.allowed({'cms:read'})])
+        self.ok('get_site_info')
+        out = StringIO()
+        call_command('mcp', 'status', stdout=out)
+        self.assertIn('New, closed: list_pages', out.getvalue())
+        self.browse_as(self.staff)
+        self.assertEqual((self.client.get('/mcp-admin/tools/').status_code, self.client.post('/mcp-admin/tools/', {'mode': 'all', 'tool': list(everything)}).status_code), (403, 403))
+        self.refused('not_found', 'list_pages')
+        self.browse_as(get_user_model().objects.create_superuser('mcp-boss', 'boss@example.com', 'pw-for-tests'))
+        shown = self.client.get('/mcp-admin/tools/').content.decode()
+        self.assertEqual((shown.count('>new<'), shown.count(' checked') - 1), (1, len(before)))
+        self.assertEqual(self.client.post('/mcp-admin/tools/', {'tool': ['list_pages']}).status_code, 403, 'half a form changes nothing')
+        self.client.post('/mcp-admin/tools/', {'mode': 'listed', 'tool': ['list_pages', 'no_such_tool']})
+        self.ok('list_pages')
+        self.refused('not_found', 'get_site_info')
+        self.assertEqual(McpControl.load().open_tools, ['list_pages'])
+
+    def test_closing_a_tool_in_the_open_mode_works_as_before(self):
+        self.browse_as(get_user_model().objects.create_superuser('mcp-boss', 'boss@example.com', 'pw-for-tests'))
+        everything = list(registry.capabilities())
+        self.client.post('/mcp-admin/tools/', {'mode': 'all', 'tool': [n for n in everything if n != 'list_pages']})
+        self.assertEqual(McpControl.load().disabled_tools, ['list_pages'])
+        self.refused('not_found', 'list_pages')
+        self.client.post('/mcp-admin/tools/', {'mode': 'listed', 'tool': everything})
+        self.ok('list_pages')
+
+    def test_the_closed_list_keeps_its_meaning_after_the_migration(self):
+        step = import_module('mcp_access.migrations.0004_only_listed_tools')
+        McpControl(disabled_tools=['publish_content', 'gone_long_ago']).save()
+        step.keep_closed(apps, None)
+        control = McpControl.load()
+        self.assertEqual(control.disabled_tools, ['publish_content', 'gone_long_ago'])
+        for name in registry.capabilities():
+            self.assertEqual(control.allows(name), name in step.BEFORE and name != 'publish_content', name)
+        self.assertFalse({'start_job', 'start_large_job', 'plan_job'} & {c.name for c in gateway.allowed(set(settings.MCP_SCOPES))})
+        McpControl(disabled_tools=[]).save()
+        step.keep_closed(apps, None)
+        self.assertFalse(McpControl.load().only_listed, 'who had closed nothing sees no change')
 
     def test_scopes_decide_what_is_offered_and_what_runs(self):
         self.assertFalse(McpCall.objects.filter(tool='tools/list').exists())

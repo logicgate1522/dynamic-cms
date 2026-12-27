@@ -6,6 +6,13 @@
 - `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
+# Upgrade Notes — New tools can stay closed
+
+- Migration `mcp_access/0004_only_listed_tools`. **If you had closed any tool** (`McpControl.disabled_tools`), the safe mode is switched on: your closed tools stay closed, the framework's
+  other tools stay open, and all new tools **and all tools of your own project** are closed until a superuser ticks them on `/mcp-admin/tools/`. If you had closed nothing, nothing changes.
+- **New:** `/mcp-admin/tools/`; `manage.py mcp lock` (keep what is open now, close whatever a release adds); `mcp status` names new closed tools. Recommended for every live site.
+- In code ask `McpControl.load().allows(name)`; never read `disabled_tools` yourself.
+
 # Upgrade Notes — Long jobs
 
 - **Action needed:** take `mcp_access/` and `mcp_server/` together, run `migrate` (`mcp_access/0003_long_jobs`: two new tables and one new column), and run

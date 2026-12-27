@@ -42,8 +42,8 @@ def redact(value):
 
 def allowed(scopes):
     """The capabilities this connection may see."""
-    off = set(McpControl.load().disabled_tools)
-    return [c for c in registry.capabilities().values() if c.scope in scopes and c.name not in off]
+    control = McpControl.load()
+    return [c for c in registry.capabilities().values() if c.scope in scopes and control.allows(c.name)]
 
 
 def _limit(user, kind, per_minute):
@@ -126,7 +126,7 @@ def _answer(tool, arguments, who):
 
 
 def _run(cap, tool, arguments, caller, call):
-    if cap is None or cap.name in McpControl.load().disabled_tools:
+    if cap is None or not McpControl.load().allows(cap.name):
         raise ToolError('not_found', f'There is no tool called {tool}.')
     if cap.scope not in caller.scopes:
         raise ToolError('permission_denied', f'This connection was not given the permission "{cap.scope}". Reconnect and tick it.')
@@ -229,7 +229,7 @@ def apply(ctx, approval_id):
             'failed': 'This was tried and failed. Check the current state, then prepare it again if needed.',
         }[status])
     cap = registry.capabilities().get(row.tool)
-    if cap is None or cap.risk != registry.SENSITIVE or cap.name in McpControl.load().disabled_tools:
+    if cap is None or cap.risk != registry.SENSITIVE or not McpControl.load().allows(cap.name):
         raise ToolError('not_found', 'This action is no longer available.')
     if cap.scope not in ctx.scopes:
         raise ToolError('permission_denied', f'This connection was not given the permission "{cap.scope}".')

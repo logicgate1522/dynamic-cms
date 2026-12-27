@@ -217,6 +217,20 @@ class Jobs(JobTools, McpTestCase):
         McpControl.objects.update(disabled_tools=['update_page_seo'])
         self.assertEqual(self.steps(self.finish(job)), ['done', 'failed', 'failed'])
 
+    def test_a_job_cannot_reach_a_closed_tool(self):
+        redirect, job = {'steps': [REDIRECT]}, self.turn(self.started())
+        McpControl.objects.update(only_listed=True, open_tools=['plan_job', 'start_job', 'get_job', 'create_redirect'])
+        self.assertEqual(self.steps(self.finish(job)), ['done', 'failed', 'failed'])
+        self.refused('permission_denied', 'plan_job', {'job': 'change_search_texts', 'options': texts(1)}, token=self.token)
+        made = self.planned('several_calls', redirect)['data']['job_id']
+        McpControl.objects.update(open_tools=['plan_job', 'start_job', 'get_job'])
+        self.ok('start_job', {'job_id': made}, token=self.token)
+        self.assertEqual(self.finish(McpJob.objects.get(pk=made)).status, 'paused')
+        self.assertFalse(Redirect.objects.exists())
+        McpControl.objects.update(open_tools=[])
+        for tool in ('plan_job', 'start_job', 'start_large_job'):
+            self.refused('not_found', tool, {'job_id': made}, token=self.token)
+
     def test_it_outlives_the_access_token_and_follows_a_real_renewal(self):
         self.app.redirect_uris, self.app.client_id = 'https://client.example/cb', 'test-client'
         self.app.save()

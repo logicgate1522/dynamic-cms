@@ -12,6 +12,7 @@ Claude / ChatGPT ──HTTPS──▶ mcp_server (FastMCP) ──private network
 - **Content changes are drafts** until published. **Sensitive actions** (refunds, prices, deletions, settings…) wait until a
   person approves exactly that action on a page of the website. An AI cannot approve.
 - **Off switch:** `/mcp-admin/`, or `manage.py mcp off`. The website keeps working.
+- **Open tools:** `/mcp-admin/tools/` (superuser). On a live site choose "stays closed until I tick it here", or run `manage.py mcp lock` once: then a release cannot open a tool by itself. It holds for the list, every call, approvals and every step of a long job.
 
 ---
 

@@ -1,4 +1,4 @@
-"""manage.py mcp status|apps|tools|coverage|pictures|on|off|disconnect <username>|cleanup — for the server's operator."""
+"""manage.py mcp status|apps|tools|coverage|pictures|on|off|lock|disconnect <username>|cleanup — for the server's operator."""
 import json
 from datetime import timedelta
 
@@ -17,7 +17,7 @@ class Command(BaseCommand):
     help = __doc__
 
     def add_arguments(self, parser):
-        parser.add_argument('action', choices=['status', 'apps', 'tools', 'coverage', 'pictures', 'on', 'off', 'disconnect', 'cleanup'])
+        parser.add_argument('action', choices=['status', 'apps', 'tools', 'coverage', 'pictures', 'on', 'off', 'lock', 'disconnect', 'cleanup'])
         parser.add_argument('username', nargs='?')
         parser.add_argument('--json', action='store_true')
         parser.add_argument('--days', type=int, default=365, help='cleanup: how long to keep the activity log')
@@ -30,6 +30,11 @@ class Command(BaseCommand):
         self.stdout.write(f'{settings.MCP_PROJECT}, framework {FRAMEWORK_VERSION}: {"on" if tokens.is_on() else "OFF"} '
                           f'(MCP_ENABLED={int(settings.MCP_ENABLED)}, switch={"on" if control.enabled else "off"})')
         self.stdout.write(f'Connect to {settings.MCP_PUBLIC_URL}\nSign-in  {settings.MCP_ISSUER_URL}\nTools    {len(registry.capabilities())}')
+        existing = list(registry.capabilities())
+        closed = [n for n in existing if not control.allows(n)]
+        new = [n for n in closed if control.known_tools and n not in control.known_tools]
+        self.stdout.write(f'Open     {len(existing) - len(closed)}, closed {len(closed)}; a new tool is {"closed until a person opens it" if control.only_listed else "OPEN at once"} (/mcp-admin/tools/)'
+                          + (f'\nNew, closed: {", ".join(new)}' if new else ''))
         open_ = McpJob.objects.filter(status__in=McpJob.OPEN).count()
         self.stdout.write(f'Jobs     {open_} open, worker {"running" if jobs.worker_alive() else "NOT running (manage.py mcp_worker)"}')
         latest = {}
@@ -78,6 +83,13 @@ class Command(BaseCommand):
     def _switch(self, on):
         control = McpControl.load()
         control.enabled = on
+        control.save()
+        self.status()
+
+    def lock(self, **_):
+        """Keep open what is open now, and close everything a release adds from here on."""
+        control, existing = McpControl.load(), list(registry.capabilities())
+        control.decide([n for n in existing if control.allows(n)], existing, True)
         control.save()
         self.status()
 

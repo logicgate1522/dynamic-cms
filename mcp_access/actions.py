@@ -22,14 +22,14 @@ class Action(BaseModel):
 
 def possible(ctx, *actions):
     """The actions as the assistant reads them. What this connection may not use is closed too, whatever the state."""
-    off, out = set(McpControl.load().disabled_tools), []
+    control, out = McpControl.load(), []
     for a in actions:
         cap = registry.capabilities().get(a.tool)
         unknown = {*a.arguments, *a.needs, *a.choices} - set(cap.args.model_fields) if cap else {a.tool}
         if unknown:
             raise registry.RegistryError(f'An action names something that does not exist: {a.tool} {sorted(unknown)}.')
         why = a.why_not
-        if cap.name in off:
+        if not control.allows(cap.name):
             why = 'Switched off by staff.'
         elif cap.scope not in ctx.scopes:
             why = f'This connection was not given the permission "{cap.scope}".'

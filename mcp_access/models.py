@@ -8,7 +8,10 @@ from django.db import models
 class McpControl(models.Model):
     """One row (pk=1): switch AI access off without touching the website or a deploy."""
     enabled = models.BooleanField(default=True)
-    disabled_tools = models.JSONField(default=list, blank=True)
+    disabled_tools = models.JSONField(default=list, blank=True)     # closed, whatever else is said
+    only_listed = models.BooleanField(default=False)                # True: only open_tools are open, so a tool that a release adds is closed
+    open_tools = models.JSONField(default=list, blank=True)
+    known_tools = models.JSONField(default=list, blank=True)        # what there was when a person last decided; the rest is shown as new
     jobs_seen_at = models.DateTimeField(null=True, blank=True, editable=False)  # the worker for long jobs was here
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
@@ -16,6 +19,16 @@ class McpControl(models.Model):
     @classmethod
     def load(cls):
         return cls.objects.filter(pk=1).first() or cls(pk=1)
+
+    def allows(self, tool):
+        """The one answer to "is this tool open here?", for lists, calls, approvals and jobs."""
+        return tool not in self.disabled_tools and (not self.only_listed or tool in self.open_tools)
+
+    def decide(self, ticked, existing, only_listed):
+        """A person's choice for all tools at once. Not ticked is closed, also a tool the form did not know yet."""
+        ticked, gone = set(ticked) & set(existing), [t for t in self.disabled_tools if t not in existing]
+        self.only_listed, self.known_tools, self.open_tools = only_listed, sorted(existing), sorted(ticked)
+        self.disabled_tools = gone if only_listed else sorted({*gone, *(set(existing) - ticked)})
 
     def save(self, *args, **kwargs):
         self.pk = 1

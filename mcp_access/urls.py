@@ -18,6 +18,7 @@ urlpatterns = [
     path('', include((oauth_patterns, 'oauth2_provider'))),
     path('mcp-admin/login/', views.StaffLogin.as_view(), name='mcp-login'),
     path('mcp-admin/', views.connections, name='mcp-connections'),
+    path('mcp-admin/tools/', views.tools, name='mcp-tools'),
     path('mcp-admin/approvals/', views.approvals, name='mcp-approvals'),
     path('mcp-admin/approvals/<uuid:pk>/', views.approval, name='mcp-approval'),
     path('mcp-admin/upload/<str:token>/', views.upload, name='mcp-upload'),

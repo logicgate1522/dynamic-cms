@@ -219,6 +219,33 @@ def approvals(request):
 
 
 @staff
+def tools(request):
+    """Which tools are open on this server, for every connection. With `only_listed`, what a release adds stays closed until it is ticked here."""
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    existing = registry.capabilities()
+    if request.method == 'POST':
+        if request.POST.get('mode') not in ('listed', 'all'):   # half a form must not open or close anything
+            raise PermissionDenied
+        with transaction.atomic():
+            McpControl.objects.get_or_create(pk=1)
+            control = McpControl.objects.select_for_update().get(pk=1)
+            before = {n for n in existing if control.allows(n)}
+            control.decide(request.POST.getlist('tool'), list(existing), request.POST['mode'] == 'listed')
+            control.updated_by = request.user
+            control.save(update_fields=['disabled_tools', 'only_listed', 'open_tools', 'known_tools', 'updated_by', 'updated_at'])
+        after = {n for n in existing if control.allows(n)}
+        log.info('mcp tools user=%s only_listed=%s opened=%s closed=%s', request.user.pk, control.only_listed, sorted(after - before), sorted(before - after))
+        messages.success(request, f'Saved. {len(after)} of {len(existing)} tools are open.')
+        return redirect('mcp-tools')
+    control, groups = McpControl.load(), {}
+    for c in existing.values():
+        groups.setdefault(c.scope, []).append({'name': c.name, 'title': c.title, 'risk': c.risk, 'open': control.allows(c.name), 'new': bool(control.known_tools) and c.name not in control.known_tools})
+    return page(request, 'mcp_access/tools.html', {'control': control, 'open': sum(control.allows(n) for n in existing), 'all': len(existing),
+                                                   'groups': [{'text': settings.MCP_SCOPES[s], 'scope': s, 'tools': t} for s, t in sorted(groups.items())]})
+
+
+@staff
 def connections(request):
     """Who is connected, how to connect, and the off switches."""
     control, boss = McpControl.load(), request.user.is_superuser
