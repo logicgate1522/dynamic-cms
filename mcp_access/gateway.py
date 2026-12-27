@@ -87,7 +87,7 @@ def invoke(tool, arguments, assertion):
             raise ToolError('conflict', 'This request was already used.') from None
         result = _run(cap, tool, arguments, token, call)
     except ToolError as exc:
-        result = Result(status='error', tool=tool, error=exc.info())
+        result = Result(status='error', tool=tool, error=exc.info(), resource=exc.resource)
     except Exception:
         log.exception('mcp tool failed tool=%s', tool)
         result = Result(status='error', tool=tool, error=ErrorInfo(

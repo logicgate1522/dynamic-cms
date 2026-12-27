@@ -55,10 +55,17 @@ call the tool once more, then attach the photo to the chat yourself. ChatGPT can
 | "Staff only" | Sign in with an account that has staff rights. |
 | A tool is missing | You unticked its permission, or the operator switched it off. Reconnect and tick it. |
 | "The draft was changed by someone" | Ask the assistant to read it again. This protects a colleague's work. |
-| "Pictures are only taken from the chat app itself" | The app stores files somewhere new. The log names the host; add it to `MCP_FILE_HOSTS` only if it belongs to that app. |
+| "The address at which the chat app keeps this file is not on the server's list" | Use the upload link the assistant offers now. For next time: "A new file host" below. |
 | "No block is called …" | That page was never opened in the editor. Open it once while signed in, or do step 6. |
 | "The approval expired" | Ask for the action again. Approvals last 30 minutes. |
 | It asks to sign in again | Normal after 30 days without use, or after *Disconnect all my assistants*. |
+
+**A new file host.** Chat apps move their files without notice, and OpenAI publishes no list of hosts (looked for on 27 December 2026).
+1. `manage.py mcp status` names each refused host, when, and which app sent it.
+2. Is it the app's? Attach a picture yourself, ask for `save_chat_image`, and see the same host appear at that minute. A host that turned up in a call nobody made
+   is a reason to look closer, not to add it: a tricked assistant could carry data out in an address.
+3. Add the **exact** host to `MCP_FILE_HOSTS` (commas between; it adds to the built-in list) and recreate the Django container. Never a whole domain where anybody can rent
+   space, such as `.blob.core.windows.net`, and no pattern of names: others can register a similar one. `manage.py check` refuses the known ones.
 
 ---
 

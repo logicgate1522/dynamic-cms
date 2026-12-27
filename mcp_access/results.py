@@ -65,9 +65,9 @@ class Preview(BaseModel):
 
 
 class ToolError(Exception):
-    def __init__(self, code, message, fields=None):
+    def __init__(self, code, message, fields=None, resource=''):
         super().__init__(message)
-        self.code, self.message, self.fields = code, message, fields
+        self.code, self.message, self.fields, self.resource = code, message, fields, resource  # resource: recorded with the call
 
     def info(self):
         return ErrorInfo(code=self.code, message=self.message, fields=self.fields)

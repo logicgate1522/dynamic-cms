@@ -4,8 +4,12 @@ Out: a small copy the model can look at. In: a file the chat app holds, fetched 
 nowhere else, so an address in a tool call can never be used to reach something else.
 """
 import base64
+import http.client
 import io
+import ipaddress
 import logging
+import re
+import socket
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -44,9 +48,28 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _get(url):
+def _public_connection(address, timeout=None, source_address=None):
+    """Connects only to the public internet, and to the very address that was checked: a name may point somewhere else a moment later."""
+    found = [row[4][0] for row in socket.getaddrinfo(*address, type=socket.SOCK_STREAM)]
+    if not found or not all(ipaddress.ip_address(ip.split('%')[0]).is_global for ip in found):
+        raise OSError('not a public address')
+    return socket.create_connection((found[0], address[1]), timeout, source_address)
+
+
+class _PublicConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _public_connection
+
+
+class _PublicOnly(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(_PublicConnection, request, context=self._context)
+
+
+def _get(url, public=False):
     # No proxy and no redirect: the address that was checked is the address that is read.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, *([_PublicOnly] if public else []))
     try:
         with opener.open(urllib.request.Request(url, headers={'User-Agent': 'mcp-access'}), timeout=20) as answer:
             data = answer.read(MAX_BYTES + 1)
@@ -75,9 +98,12 @@ def from_chat(file):
         host, port, url = '', None, None
     ours = any(host == h or (h.startswith('.') and host.endswith(h)) for h in settings.MCP_FILE_HOSTS)
     if not ours or url.scheme != 'https' or port not in (None, 443) or url.username or url.password:
-        log.warning('mcp file host refused: %s', host[:120])  # add it to MCP_FILE_HOSTS only if it belongs to the chat app
-        raise ToolError('permission_denied', 'Pictures are only taken from the chat app itself, never from another web address. Use create_image_upload_link instead.')
-    return _get(file.download_url)
+        host = re.sub(r'[^a-z0-9.:-]', '?', host)[:120]  # the host only: the rest of the address is a key to the file
+        log.warning('mcp file host refused: %s', host)
+        raise ToolError('permission_denied', "The address at which the chat app keeps this file is not on the server's list, so the picture was not fetched. "
+                        'Use create_image_upload_link now and give the link to the user. For next time: staff find the host in the log or with "manage.py mcp status" '
+                        'and add it to MCP_FILE_HOSTS if it belongs to the chat app.', resource='' if ours else f'file-host:{host}')
+    return _get(file.download_url, public=True)
 
 
 def from_site(origin, path):

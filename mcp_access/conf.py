@@ -24,8 +24,10 @@ SCOPES = {
 
 # Hosts whose published client document (CIMD) may ask staff for access.
 DEFAULT_CLIENT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'openai.com']
-# Where chat apps keep the files of a conversation. A picture is fetched from these hosts only (a leading dot: any subdomain).
-DEFAULT_FILE_HOSTS = ['.oaiusercontent.com']
+# Where chat apps keep the files of a conversation. A picture is fetched from these hosts only. A leading dot means any subdomain: only for a
+# domain that belongs to the app as a whole. OpenAI publishes no list; the second host is what ChatGPT really sent (27 December 2026, a user in
+# South Asia). It lies on storage that anybody can rent, where a name like it is free to register: exact names only, never a pattern.
+DEFAULT_FILE_HOSTS = ['.oaiusercontent.com', 'oaisdmntprindiasocentral.blob.core.windows.net']
 UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabilities.content',
                           'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
                           'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals',
@@ -52,7 +54,7 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         MCP_APPROVER=approver,
         MCP_LOGIN_CHECK=login_check,
         MCP_TEST_STAFF_COOKIES=staff_cookies,  # extra cookies that hold the staff session, for the tests only
-        MCP_FILE_HOSTS=[h.lower() for h in _list('MCP_FILE_HOSTS', DEFAULT_FILE_HOSTS)],
+        MCP_FILE_HOSTS=[h.lower() for h in [*DEFAULT_FILE_HOSTS, *_list('MCP_FILE_HOSTS', [])]],  # the environment adds hosts
         # The browser that looks at the website's own pages (site_eyes/). Empty: the tools say that it is not set up.
         MCP_EYES_URL=os.environ.get('MCP_EYES_URL', '').rstrip('/'),
         MCP_EYES_TOKEN=os.environ.get('MCP_EYES_TOKEN', ''),

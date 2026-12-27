@@ -35,6 +35,12 @@ class Command(BaseCommand):
             latest[c.client_name, c.user_id] = c
         for c in sorted(latest.values(), key=lambda c: c.pk, reverse=True)[:20]:
             self.stdout.write(f'{c.client_name[:40]} last asked for the list of tools on {c.created_at:%d %b %H:%M} UTC and got {c.resource}')
+        refused = {}
+        for c in McpCall.objects.filter(resource__startswith='file-host:').order_by('pk'):
+            if c.resource[10:] not in settings.MCP_FILE_HOSTS:
+                refused[c.resource[10:]] = c
+        for host, c in list(refused.items())[-10:]:
+            self.stdout.write(f'Picture refused on {c.created_at:%d %b %H:%M} UTC: {c.client_name[:40]} keeps it at {host}. MCP_GUIDE.md, "A new file host"')
 
     def apps(self, **_):
         """Would ChatGPT and Claude be let in with what they publish today? Reads their public documents, changes nothing."""

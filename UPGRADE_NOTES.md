@@ -3,6 +3,7 @@
 - Take `mcp_access/`, then **refresh the tool list in every connected app**. No migration.
 - `save_chat_image` and `files.new_photo`: a picture the person supplied is saved when they ask; one the assistant made is compared first, and the
   assistant asks (CMS-032). Remove "do not use it if it differs" from your own picture tools; the decision is made on the approval page.
+- `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
 # Upgrade Notes — Pictures are sent the way ChatGPT can read

@@ -15,8 +15,9 @@ from PIL import Image
 
 from api.builtin_content import save_blocks
 from api.models import BlogPost, ComponentData, ContentPage, DynamicSection, FormSubmission, PageSEO, Redirect, SiteSettings, UploadedImage
-from mcp_access import files, registry
+from mcp_access import checks, files, registry
 from mcp_access.models import McpApproval, McpCall, McpOnce
+from mcp_access.results import ToolError
 
 from .base import McpTestCase
 
@@ -350,7 +351,7 @@ class ChatPictures(McpTestCase):
     def test_saved_then_seen(self):
         saved = self.save()
         self.assertEqual(saved['status'], 'completed', saved)
-        self.assertEqual(self.fetch.call_args.args, (self.HERE,))
+        self.assertEqual((self.fetch.call_args.args, self.fetch.call_args.kwargs), ((self.HERE,), {'public': True}))
         seen = self.ok('view_image', {'image_id': saved['data']['image_id']})
         shown = Image.open(io.BytesIO(base64.b64decode(seen['image']['data'])))
         self.assertEqual((shown.size, shown.format, shown.mode), ((1024, 576), 'JPEG', 'RGB'))
@@ -374,6 +375,46 @@ class ChatPictures(McpTestCase):
     def test_an_app_that_sends_only_a_name_is_told_what_to_do(self):
         for image in ('file-1', {'file_id': 'file-1'}):
             self.assertIn('create_image_upload_link', self.refused('invalid_input', 'save_chat_image', {'image': image, 'alt_text': 'A clock'})['error']['message'])
+
+    RENTED = 'https://oaisdmntprindiasocentral.blob.core.windows.net/files/00000000/raw?se=2026&sig=private'
+
+    def test_the_host_chatgpt_really_used_and_no_neighbour_of_it(self):
+        """Anybody can open an account on this storage: only the exact name is the app's."""
+        saved = self.save(self.RENTED, self.picture(kind='WEBP'))
+        self.assertEqual(saved['status'], 'completed', saved)
+        self.assertTrue(UploadedImage.objects.get(pk=saved['data']['image_id']).image.name.endswith('.webp'))
+        for host in ('xoaisdmntprindiasocentral.blob.core.windows.net', 'oaisdmntprindiasocentral2.blob.core.windows.net', 'oaisdmntprsomewhere.blob.core.windows.net',
+                     'stranger.blob.core.windows.net', 'a.oaisdmntprindiasocentral.blob.core.windows.net', 'oaisdmntprindiasocentral.blob.core.windows.net.evil.test'):
+            with self.subTest(host), self.assertLogs('mcp', 'WARNING') as logged:
+                out = self.save(f'https://{host}/x?sig=private')
+                self.assertEqual(out['error']['code'], 'permission_denied')
+                self.fetch.assert_not_called()
+                self.assertIn(host, logged.output[0])
+                self.assertNotIn('private', json.dumps(out) + str(logged.output))
+        for words in ("not on the server's list", 'create_image_upload_link now', 'mcp status'):
+            self.assertIn(words, out['error']['message'])
+        shown = io.StringIO()
+        call_command('mcp', 'status', stdout=shown)
+        self.assertIn('stranger.blob.core.windows.net', shown.getvalue())
+        self.assertNotIn('private', shown.getvalue())
+
+    def test_a_domain_where_anybody_rents_space_is_refused_at_the_start(self):
+        with override_settings(MCP_FILE_HOSTS=['.blob.core.windows.net'], MCP_ENABLED=True):
+            self.assertIn('mcp.E005', [e.id for e in checks.mcp_configuration(None)])
+        with override_settings(MCP_FILE_HOSTS=['one.blob.core.windows.net'], MCP_ENABLED=True):
+            self.assertNotIn('mcp.E005', [e.id for e in checks.mcp_configuration(None)])
+
+    def test_a_name_that_leads_into_the_private_network_is_not_followed(self):
+        for ip in ('127.0.0.1', '10.0.0.5', '169.254.169.254', '172.19.0.2', '::1', '100.64.0.1'):
+            rows = [(0, 0, 0, '', ('93.184.216.34', 443)), (0, 0, 0, '', (ip, 443))]
+            with self.subTest(ip), mock.patch('socket.getaddrinfo', return_value=rows), mock.patch('socket.create_connection') as connect:
+                with self.assertRaises(ToolError):
+                    files._get(self.RENTED, public=True)
+                connect.assert_not_called()
+        # A public one is connected to by the address that was checked, not by asking for the name again.
+        with mock.patch('socket.getaddrinfo', return_value=rows[:1]), mock.patch('socket.create_connection', side_effect=OSError) as connect, self.assertRaises(ToolError):
+            files._get(self.RENTED, public=True)
+        self.assertEqual(connect.call_args.args[0], ('93.184.216.34', 443))
 
     def test_redirects_are_not_followed(self):
         self.assertIsNone(files._NoRedirect().redirect_request(None, None, 302, '', {}, 'http://127.0.0.1/'))
