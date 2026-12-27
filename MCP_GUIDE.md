@@ -258,8 +258,17 @@ real server.
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
 | Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; rebuild `site_eyes` with the newest Playwright (it brings the browser's security fixes); upgrade; run the tests above |
-| Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 to picture_test_6, one after the other. Each has a picture with a code (two words and a number). For each, tell me the code you read in the picture, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. For test 6, answer once more after its picture has appeared |
+| Does an app really see pictures? | On a **test copy** set `MCP_PICTURE_TEST=1`, recreate Django, refresh the app's tool list and send: *Use picture_test_1 to picture_test_6, one after the other. Each has a picture with a code (two words and a number). For each, tell me the code you read in the picture, or "no picture". Do not guess.* `manage.py mcp pictures` prints the right codes. The app does not have these tools and cannot refresh? A tool it knows carries tests 1 to 5: *Use view_image with image_id 900000001, then 900000002 … 900000005 and 900000011 … 900000013* (a project's own picture tool: for example `ref` g900000001). There, a code that is read proves that way; a failure of 2, 3 or 4 proves nothing, because such a tool promises details that they leave out and a strict app refuses the answer. 11, 12 and 13 keep the promise (picture before the text; picture without text; as a file). For test 6, answer once more after its picture has appeared |
 | Change the secret | New `MCP_SERVICE_TOKEN` in both places, recreate both containers (`up -d`, not `restart`). Connections survive |
+
+### After adding or changing tools
+Chat apps keep **their own copy** of the tool list. Our service cannot push a new one: each request stands alone, so it no longer claims that it can.
+1. **ChatGPT** (a server you added yourself): chatgpt.com/plugins → open the plugin → **Refresh** → check that the new tools are in the list → start a **new chat**.
+   In a workspace an admin does it, or switches on *Use dynamic tools*. **Claude:** settings of the connector; if the new tools are missing, a new chat.
+2. **See that it arrived:** `manage.py mcp status` prints when each app last asked for the list and how many tools it got. No line newer than your release: it
+   did not ask, so the person has to refresh. A line but no tool in the chat: the app kept its old copy; try a new chat first. Reconnecting is the last resort.
+3. Refreshing keeps the connection. A **new permission** is different: only connecting again can add it, so prefer tools that fit an existing one.
+4. Never change the meaning of an existing tool or argument: old copies stay in use for weeks. Adding an optional argument is safe.
 
 Health: `/healthz` (running) and `/readyz` (reaches Django) on the container's own port.
 

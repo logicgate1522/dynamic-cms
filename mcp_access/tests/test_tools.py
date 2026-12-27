@@ -404,6 +404,14 @@ class PictureTests(McpTestCase):
         for n, code in enumerate(seen, 1):
             self.assertRegex(out.getvalue(), rf'picture_test_{n}  {code}\n')
 
+    def test_a_tool_the_app_already_knows_carries_the_tests(self):
+        before = registry.capabilities()['view_image'].manifest()
+        for n, how in {1: 'beside', 2: 'plain', 3: 'alone', 4: 'file', 5: 'beside', 11: 'first', 12: 'bare', 13: 'file-too'}.items():
+            shown = self.ok('view_image', {'image_id': 900000000 + n})
+            self.assertEqual((shown['image']['as'], shown['resource']), (how, f'picture_test_{n}'))
+        self.refused('not_found', 'view_image', {'image_id': 900000006})
+        self.assertEqual({k: before[k] for k in ('name', 'input_schema', 'picture_as')}, {k: registry.capabilities()['view_image'].manifest()[k] for k in ('name', 'input_schema', 'picture_as')})
+
     def test_the_picture_can_be_opened_and_is_as_heavy_as_a_photo(self):
         shown = self.ok('picture_test_1')['image']
         self.assertEqual(Image.open(io.BytesIO(base64.b64decode(shown['data']))).size, (1024, 768))

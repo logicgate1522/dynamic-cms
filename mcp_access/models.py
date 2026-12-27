@@ -65,6 +65,9 @@ class McpOnce(models.Model):
         constraints = [models.UniqueConstraint(fields=['user', 'tool', 'key'], name='mcp_once_user_tool_key')]
 
 
+LISTED = 'tools/list'  # not a tool: an app fetched the list of tools
+
+
 class McpCall(models.Model):
     """Every tool call. `request_id` is the delegation's id: unique, so a delegation works once."""
     request_id = models.UUIDField(unique=True)

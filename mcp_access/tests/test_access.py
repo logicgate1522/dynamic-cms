@@ -79,6 +79,9 @@ class Doors(McpTestCase):
         self.ok('get_site_info')
 
     def test_scopes_decide_what_is_offered_and_what_runs(self):
+        self.assertFalse(McpCall.objects.filter(tool='tools/list').exists())
+        self.post('catalogue', {'token': self.make_token(scopes=['cms:read']).raw, 'listed': True})
+        self.assertRegex(McpCall.objects.get(tool='tools/list').resource, r'^\d+ tools$')     # staff can see that the app asked, and what it got
         offered = {t['name'] for t in self.post('catalogue', {'token': self.make_token(scopes=['cms:read']).raw}).json()['tools']}
         self.assertIn('get_content', offered)
         self.assertNotIn('publish_content', offered)

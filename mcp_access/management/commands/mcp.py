@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from mcp_access import clients, registry, tokens
 from mcp_access.conf import FRAMEWORK_VERSION
-from mcp_access.models import McpCall, McpControl, McpOnce, McpUpload
+from mcp_access.models import LISTED, McpCall, McpControl, McpOnce, McpUpload
 
 
 class Command(BaseCommand):
@@ -30,6 +30,11 @@ class Command(BaseCommand):
         self.stdout.write(f'{settings.MCP_PROJECT}, framework {FRAMEWORK_VERSION}: {"on" if tokens.is_on() else "OFF"} '
                           f'(MCP_ENABLED={int(settings.MCP_ENABLED)}, switch={"on" if control.enabled else "off"})')
         self.stdout.write(f'Connect to {settings.MCP_PUBLIC_URL}\nSign-in  {settings.MCP_ISSUER_URL}\nTools    {len(registry.capabilities())}')
+        latest = {}
+        for c in McpCall.objects.filter(tool=LISTED).order_by('pk')[:]:
+            latest[c.client_name, c.user_id] = c
+        for c in sorted(latest.values(), key=lambda c: c.pk, reverse=True)[:20]:
+            self.stdout.write(f'{c.client_name[:40]} last asked for the list of tools on {c.created_at:%d %b %H:%M} UTC and got {c.resource}')
 
     def apps(self, **_):
         """Would ChatGPT and Claude be let in with what they publish today? Reads their public documents, changes nothing."""
@@ -65,8 +70,8 @@ class Command(BaseCommand):
     def pictures(self, **_):
         """The right codes of the latest picture tests, to compare with what the chat app said."""
         from mcp_access.capabilities.picture_test import code
-        for c in McpCall.objects.filter(tool__startswith='picture_test_', status='completed').order_by('-pk')[:24]:
-            self.stdout.write(f'{c.created_at:%d %b %H:%M:%S} UTC  {c.client_name:<20.20}  {c.tool}  {code(c.request_id)}')
+        for c in McpCall.objects.filter(resource__startswith='picture_test_', status='completed').order_by('-pk')[:24]:
+            self.stdout.write(f'{c.created_at:%d %b %H:%M:%S} UTC  {c.client_name:<20.20}  {c.resource}  {code(c.request_id)}')
 
     def _switch(self, on):
         control = McpControl.load()

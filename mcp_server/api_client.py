@@ -37,8 +37,9 @@ class Backend:
     async def introspect(self, token):
         return await self._post('introspect/', {'token': token})
 
-    async def catalogue(self, token):
-        return await self._post('catalogue/', {'token': token})
+    async def catalogue(self, token, listed=False):
+        """`listed`: the app itself asked for the list; Django notes it, so staff can see which app knows which tools."""
+        return await self._post('catalogue/', {'token': token, 'listed': listed})
 
     async def run(self, token, tool, arguments):
         if not re.fullmatch(r'[a-z][a-z0-9_]{2,63}', tool):

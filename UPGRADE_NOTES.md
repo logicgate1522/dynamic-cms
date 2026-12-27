@@ -1,3 +1,8 @@
+# Upgrade Notes — Which app knows which tools
+
+- **Action needed:** take `mcp_access/` and `mcp_server/` together. No migration.
+- `manage.py mcp status` shows when each app last fetched the list of tools. After adding tools, follow "After adding or changing tools" in `MCP_GUIDE.md`.
+
 # Upgrade Notes — Server copies follow the consent setting
 
 - **Behaviour change** for sites with plan region "other": a form that arrives without consent details is no longer reported to Meta, TikTok or

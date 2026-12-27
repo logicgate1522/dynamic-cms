@@ -1,6 +1,8 @@
 """Three audiences: our MCP container (service_*), a client's browser window (OAuth), and staff (pages)."""
 import hashlib
 import json
+import logging
+import uuid
 from functools import wraps
 
 from django.conf import settings
@@ -26,9 +28,10 @@ from oauth2_provider.views import AuthorizationView
 from . import gateway, registry, tokens
 from .conf import FRAMEWORK_VERSION, is_our_resource
 from .context import Context
-from .models import McpApproval, McpCall, McpControl, McpUpload
+from .models import LISTED, McpApproval, McpCall, McpControl, McpUpload
 from .results import Result, ToolError
 
+log = logging.getLogger('mcp')
 MAX_BODY = 1024 * 1024
 
 
@@ -68,8 +71,12 @@ def catalogue(request, body):
     token = tokens.find_token(body.get('token'))
     if token is None:
         return JsonResponse({'error': 'unauthorised'}, status=403)
-    return JsonResponse({'project': settings.MCP_PROJECT, 'version': FRAMEWORK_VERSION, 'output_schema': Result.model_json_schema(mode='serialization'),
-                         'tools': [c.manifest() for c in gateway.allowed(tokens.token_scopes(token))]})
+    tools = [c.manifest() for c in gateway.allowed(tokens.token_scopes(token))]
+    if body.get('listed') is True:  # apps keep a copy of the list, sometimes for weeks: `manage.py mcp status` shows when each one last asked
+        McpCall.objects.create(request_id=uuid.uuid4(), user=token.user, client_name=tokens.client_name(token), tool=LISTED, risk=registry.READ,
+                               status='completed', resource=f'{len(tools)} tools')
+        log.info('mcp tools/list client=%s tools=%s', tokens.client_name(token), len(tools))
+    return JsonResponse({'project': settings.MCP_PROJECT, 'version': FRAMEWORK_VERSION, 'output_schema': Result.model_json_schema(mode='serialization'), 'tools': tools})
 
 
 @service
@@ -232,7 +239,7 @@ def connections(request):
         live = live.filter(user=request.user)
     return page(request, 'mcp_access/connections.html', {
         'control': control, 'boss': boss, 'configured': settings.MCP_ENABLED, 'address': settings.MCP_PUBLIC_URL, 'connections': live.order_by('-created')[:50],
-        'calls': McpCall.objects.filter(**({} if boss else {'user': request.user})).select_related('user')[:30],
+        'calls': McpCall.objects.filter(**({} if boss else {'user': request.user})).exclude(tool=LISTED).select_related('user')[:30],
         'active': get_access_token_model().objects.filter(user=request.user, expires__gt=timezone.now()).exists()})
 
 
