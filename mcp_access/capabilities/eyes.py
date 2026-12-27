@@ -6,6 +6,7 @@ from typing import Literal
 from PIL import Image
 from pydantic import Field
 
+from api import look
 from api.models import ComponentData, DynamicSection
 from api.section_views import _get_host
 
@@ -199,14 +200,14 @@ def check_page(ctx, args: Shown):
 
 
 class Draft(Shown):
-    block: str = Field('', max_length=255, pattern=r'^[-\w]*$', description='Only this draft: a block name, or section-<number>. Empty: all drafts of the page, the picture shows the first')
+    block: str = Field('', max_length=255, pattern=r'^[-\w]*$', description='Only this place: a block name, or section-<number>. Empty: all drafts of the page, the picture shows the first. A draft of the site-wide look is always shown too')
     part: int = Field(1, ge=1, le=60, description='A tall block comes in parts, from the top')
 
 
 def _drafts(ctx, path, only):
     """(what the page needs to show the drafts, how to publish each of them). Read from the CMS; the website itself never gets them."""
     rows = ComponentData.objects.filter(status='draft').exclude(draft_data={})
-    blocks = {c.name: c.draft_data for c in (rows.filter(name=only) if only else rows)}
+    blocks = {c.name: c.draft_data for c in (rows.filter(name__in=[only, look.NAME]) if only else rows)}     # a changed look shows in every block
     publish = {n: Action(tool='publish_content', arguments={'name': n, 'draft_version': digest(d)}) for n, d in blocks.items()}
     pages, marks, clean = {}, [], path.strip('/')
     for kind, host_kind, key in (('cms_page', 'content', clean), ('article', 'blog', clean.rsplit('/', 1)[-1])):

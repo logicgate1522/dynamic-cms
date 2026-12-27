@@ -968,6 +968,8 @@ pages only reachable through menus, generic anchors.
    import "./cms.css";
    import { AdminProvider } from "@/components/cms/AdminProvider";
    import AdminBar from "@/components/cms/AdminBar";
+   import CmsSection from "@/components/cms/CmsSection";
+   import SiteLook from "@/components/cms/SiteLook";
    import Analytics, { GtmNoScript, HeadTags } from "@/components/seo/Analytics";
    import WebVitals from "@/components/seo/WebVitals";
    // …site imports…
@@ -983,6 +985,8 @@ pages only reachable through menus, generic anchors.
            <GtmNoScript analytics={settings.analytics} />
            <WebVitals />
            <AdminProvider>
+             {/* Colours, fonts and spacing chosen by staff (lib/look.json). */}
+             <CmsSection names={["site-look"]}><SiteLook /></CmsSection>
              {children}
              <AdminBar />
              {/* Inside the provider: the cookie banner is editable (R32). */}
@@ -993,6 +997,10 @@ pages only reachable through menus, generic anchors.
      );
    }
    ```
+   Write the site's own colours and fonts into `lib/look.json`, with the CSS
+   variables they set, and use those variables in the components instead of
+   repeating the hex value: a colour written out in a class never changes with
+   the look. Copy the file next to the backend and set `SITE_LOOK` to it.
    Keep every existing provider, font and wrapper. **Delete** every
    hard-coded tracking snippet (GTM, gtag, Meta Pixel, …) and note its IDs
    for P7 (R25). `generateMetadata` and `generateViewport` come from
@@ -1542,6 +1550,7 @@ returns 403.
 | POST | `ai/keyword-prompt/` | admin | Body `{path, page_text?, <brief>}` → `{prompt}` |
 | POST | `ai/normalize/` | admin | Body `{kind: section\|page_assist\|seo\|keywords\|page, raw, current?, path?}` |
 | POST | `ai/assistants/` | admin | Body `{path?, about?: [{type, id, label?}], drafts?}` → `{enabled, project, connect_url, assistants: [{id, name, link, connected}], prompt, marker, no_request}`. Behind "Ask ChatGPT / Claude" (`AskAssistant.jsx`): the kit puts the admin's words in place of `marker` and opens `link` + the encoded prompt. Ids only, never content or personal data |
+| PATCH | `home/site-look/` | admin | The look: `{colours: {key: "#RRGGBB"}, fonts: {key: choice}, blocks: {name: {phone\|wide: {space, headline}}}}`. A normal block (draft, publish, history), but only what `lib/look.json` lists is accepted, and no text colour that is harder to read than allowed (`api/look.py`) |
 | POST | `content/built-in/` | admin | Body `{path, blocks: [{name, label, data}]}` → `{saved}`. `AdminProvider` sends each block's defaults once per page, so AI access can read and edit blocks nobody has saved yet and the first publish keeps an `original` revision. Never shown to visitors. See `MCP_GUIDE.md` step 6 |
 | GET | `ai/copy-structure-prompt/` | admin | Copy-structure prompt |
 

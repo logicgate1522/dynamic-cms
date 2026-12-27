@@ -258,6 +258,10 @@ tools has to refresh it. Without this service the five tools say that it is not 
 (`cms:preview`, kit file `lib/preview.js`). The website never holds it, so there is no secret address that could leak. A page whose kit is older says so
 instead of showing a wrong picture. Update the kit, `mcp_access` and `site_eyes` together.
 
+**The look.** `get_design` and `change_design` change colours, fonts, spacing and headline sizes, as a draft of the block `site-look`. The project decides what may
+be changed: `lib/look.json` in the frontend, and a copy for Django (`SITE_LOOK = BASE_DIR / 'site_look.json'`). Text that would become hard to read is refused. A colour
+that a component writes out as a hex value does not follow the look: use the CSS variable there. Layout, new sections and animations stay with developers.
+
 **Headlines in pieces.** `read_page` and `get_content` list every headline as visitors read it, with all the fields it is made of and words that are part of
 the design (`headlines`). `get_content` looks at the page once per text for that. Changing one piece of a headline brings a warning.
 
