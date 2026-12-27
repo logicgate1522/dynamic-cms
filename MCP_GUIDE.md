@@ -176,7 +176,15 @@ python manage.py migrate
 python manage.py test mcp_access                  # plus the project's own tests: see mcp_access/tests/base.py
 python3 -m venv mcp_server/.venv && mcp_server/.venv/bin/pip install -r mcp_server/requirements.txt
 mcp_server/.venv/bin/python mcp_server/tests/e2e.py --django-python "$(which python)" --manage path/to/manage.py
+python manage.py mcp apps                         # would ChatGPT and Claude be let in with what they publish today?
 ```
+
+Learned on the first real connections, and true for every check you add:
+- **Test as the real app, not only as a client of your own.** `mcp apps` uses the documents the apps publish. Before you say that connecting
+  works, a person connects a real account once.
+- **A check ends only the access it made itself** (`/oauth/revoke/`), never "disconnect me": that also cuts off the owner's own app.
+- **An audit judges what visitors get,** defaults included, not what was typed in. An AI does everything an audit tells it to.
+- **A text is searched as people see it,** also when the design stores it in pieces.
 
 ---
 
@@ -198,6 +206,7 @@ Claude and ChatGPT connect from their own servers.
    curl -s -o /dev/null -w '%{http_code}\n' -X POST https://mcp.example.com/mcp     # 401
    curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.example.com/api/mcp/v1/introspect/   # 404
    ```
+   On the server: `manage.py mcp apps` (it must reach the internet to read the apps' documents).
 
 Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site depends on it.
 
@@ -206,6 +215,7 @@ Roll back: `MCP_ENABLED=0` and stop the container. No other part of the site dep
 | When | What |
 |---|---|
 | Weekly (cron) | `manage.py mcp cleanup` removes expired tokens and activity older than a year (`--days`) |
+| Weekly, and when connecting fails | `manage.py mcp apps`: the apps may change the documents they introduce themselves with |
 | Someone leaves | Remove their staff rights: access ends at once. `manage.py mcp disconnect <username>` ends only the AI connections |
 | Something looks wrong | `/mcp-admin/` → switch off. Then read *Latest activity* there, or `McpCall` in Django admin |
 | Monthly | `pip-audit -r requirements.txt` and `pip-audit -r mcp_server/requirements.txt`; upgrade; run the tests above |

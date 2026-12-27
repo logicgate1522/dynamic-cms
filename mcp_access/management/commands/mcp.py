@@ -1,4 +1,4 @@
-"""manage.py mcp status|tools|coverage|on|off|disconnect <username>|cleanup — for the server's operator."""
+"""manage.py mcp status|apps|tools|coverage|on|off|disconnect <username>|cleanup — for the server's operator."""
 import json
 from datetime import timedelta
 
@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from mcp_access import registry, tokens
+from mcp_access import clients, registry, tokens
 from mcp_access.conf import FRAMEWORK_VERSION
 from mcp_access.models import McpCall, McpControl, McpOnce, McpUpload
 
@@ -17,7 +17,7 @@ class Command(BaseCommand):
     help = __doc__
 
     def add_arguments(self, parser):
-        parser.add_argument('action', choices=['status', 'tools', 'coverage', 'on', 'off', 'disconnect', 'cleanup'])
+        parser.add_argument('action', choices=['status', 'apps', 'tools', 'coverage', 'on', 'off', 'disconnect', 'cleanup'])
         parser.add_argument('username', nargs='?')
         parser.add_argument('--json', action='store_true')
         parser.add_argument('--days', type=int, default=365, help='cleanup: how long to keep the activity log')
@@ -30,6 +30,16 @@ class Command(BaseCommand):
         self.stdout.write(f'{settings.MCP_PROJECT}, framework {FRAMEWORK_VERSION}: {"on" if tokens.is_on() else "OFF"} '
                           f'(MCP_ENABLED={int(settings.MCP_ENABLED)}, switch={"on" if control.enabled else "off"})')
         self.stdout.write(f'Connect to {settings.MCP_PUBLIC_URL}\nSign-in  {settings.MCP_ISSUER_URL}\nTools    {len(registry.capabilities())}')
+
+    def apps(self, **_):
+        """Would ChatGPT and Claude be let in with what they publish today? Reads their public documents, changes nothing."""
+        refused = 0
+        for name, url in clients.APPS.items():
+            why = clients.why_refused(url)
+            refused += bool(why)
+            self.stdout.write(f'{"REFUSED" if why else "ok     "} {name}{": " + why if why else ""}')
+        if refused:
+            raise CommandError(f'{refused} of {len(clients.APPS)} apps cannot connect. See mcp_access/clients.py.')
 
     def tools(self, as_json, **_):
         rows = [c.manifest() for c in registry.capabilities().values()]

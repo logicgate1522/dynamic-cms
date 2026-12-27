@@ -165,6 +165,19 @@ class Pages(McpTestCase):
                                                            'client_id': url, 'resource': PUBLIC}, secure=True)
                 self.assertEqual(again.status_code, 200, again.content)
 
+    def test_the_operator_is_told_when_an_app_would_be_refused(self):
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+        out, real = StringIO(), {u: ({'client_id': u, **d}, 60) for u, d in self.APPS.items()}
+        with mock.patch('oauth2_provider.cimd.SafeMetadataFetcher.fetch', side_effect=lambda url: real[url]):
+            call_command('mcp', 'apps', stdout=out)
+            self.assertEqual(out.getvalue().count('ok '), 3)
+            real['https://chatgpt.com/oauth/client.json'][0]['token_endpoint_auth_methods_supported'] = ['private_key_jwt']
+            with self.assertRaisesMessage(CommandError, '1 of 3'):
+                call_command('mcp', 'apps', stdout=out)
+        self.assertIn('REFUSED ChatGPT', out.getvalue())
+
     def test_an_app_with_nothing_in_common_or_another_return_address_is_refused(self):
         self.browse_as(self.staff)
         url = 'https://chatgpt.com/oauth/client.json'

@@ -101,6 +101,7 @@ instructions the docs already answer.
 3. Done means, on this machine, with the output pasted in your report:
    - `manage.py test mcp_access` and the project's own tool tests are green;
    - `manage.py mcp coverage` ends with `0 undecided`;
+   - `manage.py mcp apps` lists every app as `ok`;
    - `mcp_server/tests/e2e.py --manage <manage.py>` ends with `0 failed`.
    Say plainly what you could not run (containers, public HTTPS, a real client).
 4. Never deploy, push to a protected branch, or run a real payment, refund,

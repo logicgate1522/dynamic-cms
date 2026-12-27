@@ -8,6 +8,7 @@
 
 - **Action needed:** take the new `mcp_access/` (one new file, `clients.py`; no migration). Without it both apps are refused at sign-in with
   "Invalid client_id parameter value".
+- **New:** `manage.py mcp apps` tells whether ChatGPT and Claude would be let in with what they publish today. Run it weekly.
 
 # Upgrade Notes — AI access knows every block, also those nobody has edited
 
