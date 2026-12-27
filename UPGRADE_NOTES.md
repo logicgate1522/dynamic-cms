@@ -6,6 +6,15 @@
 - `MCP_FILE_HOSTS` now **adds** to the built-in hosts instead of replacing them (CMS-035); `manage.py check` refuses rented storage as a whole domain.
 - Run the project's whole test suite on the production database (CMS-033), and give no real recipient as a default in code (CMS-034).
 
+# Upgrade Notes — Long jobs
+
+- **Action needed:** take `mcp_access/` and `mcp_server/` together, run `migrate` (`mcp_access/0003_long_jobs`: two new tables and one new column), and run
+  `manage.py mcp_worker` as a container of its own (`MCP_GUIDE.md`, "Long jobs"). Until then the tools say that nothing works on jobs; everything else works.
+  Refresh the tool list in every connected app. No new permission.
+- **New:** `plan_job`, `start_job`, `get_job`, `cancel_job`; the ready jobs `check_pages`, `change_search_texts`, `several_calls`; `@jobs.ready_job` for your own;
+  `@capability(…, alone=True)` for a tool that must never be a step; "Long jobs" with a Stop button on `/mcp-admin/`.
+- `Context.caller` holds the connection a call was made for. `gateway.invoke` is unchanged for callers.
+
 # Upgrade Notes — Pictures are sent the way ChatGPT can read
 
 - **Action needed:** take `mcp_access/` and `mcp_server/` together; in your own tools write `picture=True` instead of `picture_as='beside'`. **Refresh the tool list in every

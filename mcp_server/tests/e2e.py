@@ -190,6 +190,27 @@ async def scenarios():
                        headers={'Accept': 'application/json, text/event-stream', 'Authorization': f'Bearer {tok}'}).json()['result']['capabilities']
     check('no promise to announce new tools, which this service cannot keep', not hello['tools'].get('listChanged'), hello)
 
+    plan = await call(tok, 'plan_job', {'job': 'change_search_texts', 'options': {'changes': [{'path': '/e2e-page', 'title': 'Title from a long job'}]}})
+    early = await call(tok, 'start_job', {'job_id': plan['data']['job_id']})
+    check('a long job is planned, and without a worker it says so instead of waiting forever', plan['changes'][0]['after'] == 'Title from a long job' and early['error']['code'] == 'external_service_unavailable', (plan, early))
+    worker = start_worker()
+    try:
+        for _ in range(60):
+            begun = await call(tok, 'start_job', {'job_id': plan['data']['job_id']})
+            if begun['status'] == 'completed':
+                break
+            await asyncio.sleep(.5)
+        for _ in range(60):
+            job = await call(tok, 'get_job', {'job_id': plan['data']['job_id']})
+            if job['data']['status'] not in ('running', 'waiting'):
+                break
+            await asyncio.sleep(.5)
+        after = await call(tok, 'get_page_seo', {'path': '/e2e-page'})
+        check('the worker does it, on its own', job['data']['status'] == 'done' and after['data']['saved']['seoTitle'] == 'Title from a long job', (begun, job, after))
+    finally:
+        worker.terminate()
+        check('and it stops in peace when told to', worker.wait(20) == 0, worker.returncode)
+
     few = connect(web, [], keep=['cms:read']).json()['access_token']
     names = await tools(few)
     check('unticked permissions: the tools are not offered', 'get_content' in names and 'update_content_draft' not in names, list(names))
@@ -226,6 +247,10 @@ def wait(url):
         except httpx.HTTPError:
             time.sleep(.25)
     raise SystemExit(f'{url} did not start')
+
+
+def start_worker():
+    return subprocess.Popen([*dj, 'mcp_worker'], stdout=logs, stderr=logs, **run)
 
 
 SERVICE = secrets.token_urlsafe(40)

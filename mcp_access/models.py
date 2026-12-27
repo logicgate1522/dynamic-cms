@@ -9,6 +9,7 @@ class McpControl(models.Model):
     """One row (pk=1): switch AI access off without touching the website or a deploy."""
     enabled = models.BooleanField(default=True)
     disabled_tools = models.JSONField(default=list, blank=True)
+    jobs_seen_at = models.DateTimeField(null=True, blank=True, editable=False)  # the worker for long jobs was here
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
 
@@ -98,3 +99,69 @@ class McpUpload(models.Model):
     used_at = models.DateTimeField(null=True, blank=True)
     result = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class McpJob(models.Model):
+    """Work that takes longer than one answer: a fixed list of tool calls, made one by one by `manage.py mcp_worker` (jobs.py)."""
+    class Status(models.TextChoices):
+        PLANNED = 'planned', 'Planned, not started'
+        RUNNING = 'running', 'Running'
+        WAITING = 'waiting', 'Waiting for approval'
+        PAUSED = 'paused', 'Needs a decision'
+        DONE = 'done', 'Done'
+        CANCELLED = 'cancelled', 'Cancelled'
+        STOPPED = 'stopped', 'Stopped'
+    OPEN = (Status.RUNNING, Status.WAITING)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=64)
+    title = models.CharField(max_length=200)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    client_name = models.CharField(max_length=200, blank=True)
+    # The connection that pressed start, and what it was allowed. Asked again before every step.
+    scopes = models.JSONField(default=list)
+    family = models.UUIDField(null=True)
+    token_id = models.BigIntegerField(null=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLANNED)
+    reason = models.TextField(blank=True)
+    # The worker that has it now. Every later change by a worker requires that it still does.
+    worker = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    next_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True)
+    deadline = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['status', 'next_at'], name='mcp_job_due')]
+
+
+class McpJobStep(models.Model):
+    class Status(models.TextChoices):
+        READY = 'ready', 'Not yet'
+        RUNNING = 'running', 'Running'
+        ASKED = 'asked', 'Waiting for approval'
+        DONE = 'done', 'Done'
+        FAILED = 'failed', 'Not done'
+        UNCLEAR = 'unclear', 'Unclear'
+        SKIPPED = 'skipped', 'Skipped'
+
+    job = models.ForeignKey(McpJob, on_delete=models.CASCADE, related_name='steps')
+    number = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=300)
+    tool = models.CharField(max_length=80)
+    arguments = models.JSONField(default=dict)
+    state_hash = models.CharField(max_length=64, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.READY)
+    # Saved before the call and unique in McpCall: whatever happens to the worker, this call cannot be made a second time.
+    request_id = models.UUIDField(null=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    approval = models.ForeignKey(McpApproval, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    result = models.JSONField(null=True, blank=True)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['number']
+        constraints = [models.UniqueConstraint(fields=['job', 'number'], name='mcp_job_step_number')]

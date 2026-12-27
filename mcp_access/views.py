@@ -25,10 +25,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 from oauth2_provider.models import get_access_token_model, get_refresh_token_model
 from oauth2_provider.views import AuthorizationView
 
-from . import gateway, registry, tokens
+from . import gateway, jobs, registry, tokens
 from .conf import FRAMEWORK_VERSION, is_our_resource
 from .context import Context
-from .models import LISTED, McpApproval, McpCall, McpControl, McpUpload
+from .models import LISTED, McpApproval, McpCall, McpControl, McpJob, McpUpload
 from .results import Result, ToolError
 
 log = logging.getLogger('mcp')
@@ -230,6 +230,13 @@ def connections(request):
             elif action in ('off', 'on') and boss:
                 control.enabled, control.updated_by = action == 'on', request.user
                 control.save()
+            elif action == 'stop-job':
+                job = get_object_or_404(McpJob, pk=request.POST.get('job'), **({} if boss else {'user': request.user}))
+                try:
+                    jobs.cancel(job, 'Stopped by staff.')
+                except ToolError as exc:
+                    messages.error(request, exc.message)
+                    return redirect('mcp-connections')
             else:
                 raise PermissionDenied
         messages.success(request, 'Saved.')
@@ -239,6 +246,7 @@ def connections(request):
         live = live.filter(user=request.user)
     return page(request, 'mcp_access/connections.html', {
         'control': control, 'boss': boss, 'configured': settings.MCP_ENABLED, 'address': settings.MCP_PUBLIC_URL, 'connections': live.order_by('-created')[:50],
+        'jobs': McpJob.objects.filter(status__in=(*McpJob.OPEN, McpJob.Status.PAUSED), **({} if boss else {'user': request.user})).select_related('user')[:50],
         'calls': McpCall.objects.filter(**({} if boss else {'user': request.user})).exclude(tool=LISTED).select_related('user')[:30],
         'active': get_access_token_model().objects.filter(user=request.user, expires__gt=timezone.now()).exists()})
 

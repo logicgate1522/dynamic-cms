@@ -8,11 +8,13 @@ import hashlib
 import hmac
 import json
 import uuid
+from dataclasses import dataclass
+from datetime import timedelta
 
 from django.conf import settings
 from django.core import signing
 from django.utils import timezone
-from oauth2_provider.models import get_access_token_model
+from oauth2_provider.models import get_access_token_model, get_refresh_token_model
 
 from .conf import is_our_resource
 from .models import McpControl
@@ -39,7 +41,11 @@ def is_on():
 
 def _usable(token):
     """An unexpired token of an active staff member, issued for THIS MCP address."""
-    if token is None or token.is_expired() or token.user is None:
+    return token is not None and not token.is_expired() and _staff_and_ours(token)
+
+
+def _staff_and_ours(token):
+    if token.user is None:
         return False
     if not (token.user.is_active and token.user.is_staff):
         return False
@@ -65,6 +71,46 @@ def token_scopes(token):
 
 def client_name(token):
     return (token.application.name or token.application.client_id)[:200] if token.application else ''
+
+
+@dataclass(frozen=True)
+class Caller:
+    """Who a call is made for. `token` is the access token it rests on right now."""
+    user: object
+    client_name: str
+    scopes: frozenset
+    token: object
+
+
+def caller(token):
+    return Caller(token.user, client_name(token), frozenset(token_scopes(token)), token)
+
+
+# ---- a long job outlives the 15 minutes of an access token, but never the connection that started it
+
+def connection(token):
+    """What identifies this connection from one access token to the next: {'family'} when the app may renew it, else {'token_id'}."""
+    renewal = get_refresh_token_model().objects.filter(access_token_id=token.pk, revoked__isnull=True).first()
+    return {'family': renewal.token_family, 'token_id': None} if renewal and renewal.token_family else {'family': None, 'token_id': token.pk}
+
+
+def still_connected(user_id, family, token_id, scopes):
+    """The Caller if that connection could be used right now, else None. The same conditions as for a normal call, except that the
+    access token itself may have run out while the app is idle and could renew it. Never more than `scopes`."""
+    if not is_on():
+        return None
+    if family:
+        idle = timezone.now() - timedelta(seconds=settings.OAUTH2_PROVIDER['REFRESH_TOKEN_EXPIRE_SECONDS'])
+        renewal = get_refresh_token_model().objects.select_related('access_token__user', 'access_token__application').filter(
+            user_id=user_id, token_family=family, revoked__isnull=True, access_token__expires__gt=idle).order_by('-pk').first()
+        token = renewal.access_token if renewal else None
+        good = token is not None and _staff_and_ours(token)
+    else:
+        token = _tokens().filter(pk=token_id, user_id=user_id).first()
+        good = _usable(token)
+    if not good:
+        return None
+    return Caller(token.user, client_name(token), frozenset(token_scopes(token) & set(scopes)), token)
 
 
 def delegate(token, tool, arguments):
