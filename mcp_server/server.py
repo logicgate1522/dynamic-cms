@@ -3,13 +3,16 @@
 It has no database, no business rules and no permission of its own. Tools are defined in Django (mcp_access), so
 this file is identical in every project.
 """
+import hashlib
 import json
 import logging
 import os
 import sys
+from pathlib import Path
 
 import fastmcp
 from fastmcp import FastMCP
+from fastmcp.apps import AppConfig, ResourceCSP
 from fastmcp.server.auth import RemoteAuthProvider, TokenVerifier
 from fastmcp.server.auth.auth import AccessToken
 from fastmcp.server.dependencies import get_access_token
@@ -24,6 +27,8 @@ from api_client import Backend, BackendError
 from config import Config
 
 log = logging.getLogger('mcp')
+PANEL = Path(__file__).with_name('panel.html').read_text()
+PANEL_URI = f'ui://panel/{hashlib.sha256(PANEL.encode()).hexdigest()[:12]}.html'    # apps keep a copy under its address: a new page needs a new one
 
 
 class DjangoVerifier(TokenVerifier):
@@ -53,10 +58,11 @@ class GatewayTool(Tool):
             result = await backend.run(_token(), self.name, arguments)
         except BackendError as exc:
             result = {'status': 'error', 'tool': self.name, 'error': {'code': exc.code, 'message': exc.message}}
-        image = result.pop('image', None)
+        image, view = result.pop('image', None), result.pop('view', None)
         if image:
             return _with_picture(result, image)
-        return ToolResult(structured_content=result, is_error=result['status'] == 'error')
+        # The view repeats the answer for the panel: kept out of what the model reads.
+        return ToolResult(structured_content=result, meta={'view': view} if view else None, is_error=result['status'] == 'error')
 
 
 def _with_picture(result, image):
@@ -87,6 +93,10 @@ def _tool(t, output_schema):
     meta = {}
     if t.get('file_input'):  # ChatGPT hands a file of the conversation to the fields named here
         meta['openai/fileParams'] = [t['file_input']]
+    # A panel may only read by itself. Whatever changes something goes through the chat, where the person sees it.
+    ui = {**({'resourceUri': PANEL_URI} if t.get('panel') else {}), **({} if read else {'visibility': ['model']})}
+    if ui:
+        meta['ui'] = ui
     return GatewayTool(name=t['name'], title=t['title'], description=t['description'], parameters=t['input_schema'], picture=picture,
                        output_schema=None if picture else output_schema, meta=meta or None,
                        annotations=ToolAnnotations(title=t['title'], read_only_hint=read, destructive_hint=t['risk'] in ('write', 'sensitive'),
@@ -121,6 +131,10 @@ def build(config=None, transport=None):
 
     # Every request stands alone, so this service can never tell an app that its tools changed. It must not promise to: the app has to ask again.
     mcp._mcp_server.notification_options = NotificationOptions()
+
+    @mcp.resource(PANEL_URI, name='Panel', description='Shows an answer as a small page', app=AppConfig(csp=ResourceCSP(connect_domains=[], resource_domains=[]), prefers_border=True))
+    def panel():
+        return PANEL
 
     @mcp.custom_route('/healthz', methods=['GET'])
     async def healthz(request):

@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 from pydantic import ValidationError
 
-from . import registry, tokens
+from . import panels, registry, tokens
 from .context import Context, plain
 from .models import McpApproval, McpCall, McpControl, McpOnce
 from .results import ApprovalInfo, ErrorInfo, Outcome, Result, ToolError
@@ -80,7 +80,9 @@ def invoke(tool, arguments, assertion):
     def who():
         request_id, token = tokens.accept_delegation(assertion, tool, arguments)
         return request_id, tokens.caller(token)
-    return _answer(tool, arguments, who)
+    out = _answer(tool, arguments, who)
+    view = panels.of(registry.capabilities().get(tool), out)
+    return {**out, 'view': view} if view else out
 
 
 def invoke_for(caller, tool, arguments, request_id):

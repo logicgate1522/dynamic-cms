@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --only-binary :all: -r requirements.txt && useradd --system --uid 10001 --no-create-home app
-COPY server.py config.py api_client.py ./
+COPY server.py config.py api_client.py panel.html ./
 USER app
 ENV MCP_BIND=0.0.0.0 MCP_PORT=8100
 EXPOSE 8100

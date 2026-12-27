@@ -59,6 +59,8 @@ def configure(g, *, project, capability_modules=(), extra_scopes=None, approver=
         # The browser that looks at the website's own pages (site_eyes/). Empty: the tools say that it is not set up.
         MCP_EYES_URL=os.environ.get('MCP_EYES_URL', '').rstrip('/'),
         MCP_EYES_TOKEN=os.environ.get('MCP_EYES_TOKEN', ''),
+        # Answers as small pages inside chat apps that can show them (panels.py). Off: every app gets text, as before.
+        MCP_PANELS=os.environ.get('MCP_PANELS', '0') == '1',
         MCP_CALLS_PER_MINUTE=int(os.environ.get('MCP_CALLS_PER_MINUTE', '120')),
         MCP_WRITES_PER_MINUTE=int(os.environ.get('MCP_WRITES_PER_MINUTE', '30')),
         MCP_APPROVAL_MINUTES=int(os.environ.get('MCP_APPROVAL_MINUTES', '30')),

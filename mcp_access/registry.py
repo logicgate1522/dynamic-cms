@@ -54,6 +54,7 @@ class Capability:
     alone: bool = False  # never a step of a long job
     many: int = 0        # a long job with more calls of it than this starts only from the approval page (0: no such limit)
     picture: bool = False  # the answer has a picture: it then goes out as text and picture (mcp_server/server.py)
+    panel: typing.Callable | None = None  # data -> panels.View: how a chat app that can shows the answer
 
     @property
     def group(self):
@@ -68,6 +69,7 @@ class Capability:
             'name': self.name, 'title': self.title, 'description': self.full_description(), 'group': self.group,
             'scope': self.scope, 'risk': self.risk, 'approval': self.risk == SENSITIVE, 'idempotent': self.risk in (READ, DRAFT) or self.once,
             'input_schema': self.input_schema(), 'file_input': self.file_input, 'picture': self.picture,
+            'panel': bool(settings.MCP_PANELS and not self.picture and (self.panel or self.risk == SENSITIVE)),
         }
 
     def input_schema(self):
@@ -95,7 +97,7 @@ class Capability:
 _found = {}
 
 
-def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, file_input='', picture=False, alone=False, many=0):
+def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, file_input='', picture=False, alone=False, many=0, panel=None):
     def register(fn):
         hints = typing.get_type_hints(fn)
         params = list(inspect.signature(fn).parameters)
@@ -117,7 +119,7 @@ def capability(name, *, scope, title, risk=READ, preview=None, untrusted=False, 
             problem = f'file_input names no field: {file_input}'
         if problem:
             raise RegistryError(f'MCP capability "{name}" ({fn.__module__}): {problem}.')
-        _found[name] = Capability(name, title, ' '.join(inspect.getdoc(fn).split()), scope, risk, args, fn, preview, untrusted, fn.__module__, file_input, alone or picture or bool(file_input), many, picture)
+        _found[name] = Capability(name, title, ' '.join(inspect.getdoc(fn).split()), scope, risk, args, fn, preview, untrusted, fn.__module__, file_input, alone or picture or bool(file_input), many, picture, panel)
         return fn
     return register
 
