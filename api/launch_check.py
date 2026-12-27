@@ -13,6 +13,7 @@ import re
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.utils.module_loading import import_string
 
 from .settings_validation import lift_site_settings
 
@@ -276,6 +277,10 @@ def run_launch_check():
             "; ".join(f"{i['path']}: {i['text']}" for i in bad[:6]) + (" …" if len(bad) > 6 else ""),
             "Site tools → SEO → Internal links: fix each one (the suggestions list ready-made links), then scan again.",
             where=[{"where": i["path"], "text": i["text"]} for i in bad])
+
+    # 9. What only this project knows (settings.LAUNCH_CHECKS): functions that get `add`.
+    for path in getattr(settings, "LAUNCH_CHECKS", ()):
+        import_string(path)(add)
 
     blockers = [i for i in items if i["level"] == "blocker"]
     return {"ready": not blockers, "blockers": len(blockers),

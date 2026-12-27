@@ -78,3 +78,17 @@ class PreparedCorrection(TestCase):
         ComponentData.objects.update(draft_data={"items": []})
         with self.assertRaises(CommandError):
             self.run_it(apply=True, by="boss")
+
+
+def a_check_of_the_project(add):
+    add("no-receipts", "blocker", "Customers can pay, but no receipt can be sent", "The mail key is missing.", "Set it.")
+
+
+class ProjectChecks(TestCase):
+    def test_a_project_adds_its_own_blockers(self):
+        from api.launch_check import run_launch_check
+        before = run_launch_check()["blockers"]
+        with override_settings(LAUNCH_CHECKS=["api.tests_product_facts.a_check_of_the_project"]):
+            result = run_launch_check()
+        self.assertEqual((result["blockers"], result["ready"]), (before + 1, False))
+        self.assertIn("no-receipts", [i["id"] for i in result["items"]])

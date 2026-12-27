@@ -1,3 +1,8 @@
+# Upgrade Notes — A project's own launch checks
+
+- New optional setting `LAUNCH_CHECKS = ['app.module.function']`: each function gets `add(id, level, label, detail, fix)` and adds its own blockers and warnings to the launch
+  check. Use it for what only the project knows, such as "customers can pay, but no receipt can be sent" (CMS-044). Empty: nothing changes.
+
 # Upgrade Notes — Texts that contradict the shop
 
 - New optional setting `PRODUCT_FACTS = 'app.module.function'` (`api/product_facts.py`): which prices, discounts and delivery dates are true now. Launch check, `check_page`,
