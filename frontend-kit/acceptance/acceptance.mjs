@@ -970,7 +970,13 @@ try {
                 await v.locator("[data-cms-consent='accept']").click();
                 check("consent: accepting loads the marketing tag", !!(await poll(async () => fb.length > 0, { tries: 30, every: 400 })), `requests: ${fb.length}`);
                 check("consent: with consent the profile is kept", !!(await poll(async () => v.evaluate(() => { try { return !!localStorage.getItem("cms_profile"); } catch { return false; } }))));
-                await v.locator("[data-cms-consent-open]").first().click();
+                // "Accept all" may load the page once more (reloadForConsent): on a slow machine that would close the banner opened here.
+                await poll(async () => {
+                    await v.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+                    if (!(await banner.count())) await v.locator("[data-cms-consent-open]").first().click({ timeout: 5000 });
+                    await sleep(600);
+                    return (await banner.count()) > 0;
+                }, { tries: 5, every: 500 });
                 await v.locator("[data-cms-consent='reject']").click();
                 check("consent: withdrawing deletes the stored profile", !!(await poll(async () => v.evaluate(() => { try { return !localStorage.getItem("cms_profile"); } catch { return true; } }))));
             }

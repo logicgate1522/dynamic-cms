@@ -229,6 +229,8 @@ try {
 
         // A5. Header and footer navigation.
         await v.goto(`${SITE}/`);
+        await v.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {}); // a click before the page is ready is an ordinary page load
+        await sleep(1000);
         const headerLink = v.locator("header a[href^='/']:visible").filter({ hasNotText: /^$/ }).nth(1);
         if (await headerLink.count()) {
             await headerLink.click();
