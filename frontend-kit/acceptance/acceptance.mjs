@@ -10,6 +10,7 @@
      SITE_URL=http://localhost:3000 API_URL=http://localhost:8000 \
      CMS_USER=<staff username or email> CMS_PASSWORD=<password> \
      [CMS_PAGE=/] [CMS_DYNAMIC_PAGE=/some-cms-page] \
+     [CMS_NO_BAR_PAGE=/dashboard]  a page in an area named in <AdminBarGate hideOn> \
      node acceptance.mjs
 
    The backend's FRONTEND_REVALIDATE_URL must point at SITE_URL/api/revalidate
@@ -565,15 +566,14 @@ try {
     await bar().waitFor({ timeout: 15000 });
     const barBox = await bar().boundingBox();
     check("responsive: admin bar fits a phone screen", !!barBox && barBox.x >= 0 && barBox.x + barBox.width <= 391);
-    // A window of the site itself keeps its buttons free, also at the bottom of a phone; one that is only prepared (hidden, inert) does not count.
-    const barWith = (attributes) => page.evaluate((html) => {
-        document.body.insertAdjacentHTML("beforeend", html);
-        const shown = getComputedStyle(document.querySelector("[data-cms-adminbar]")).display !== "none";
-        document.getElementById("cms-test-window").remove();
-        return shown;
-    }, `<div id="cms-test-window" role="dialog" aria-modal="true" ${attributes}></div>`);
-    const steps = [await barWith(""), await barWith("inert"), await barWith("hidden")];
-    check("the admin bar leaves a window of the site alone", steps.join() === "false,true,true", steps.join());
+    if (process.env.CMS_NO_BAR_PAGE) {
+        await page.goto(`${SITE}${process.env.CMS_NO_BAR_PAGE}`);
+        await page.waitForLoadState("networkidle").catch(() => {});
+        await page.waitForTimeout(1500);
+        check(`the admin bar stays away from ${process.env.CMS_NO_BAR_PAGE}`, (await bar().count()) === 0);
+        await page.goto(`${SITE}${PAGE}`);
+        await bar().waitFor({ timeout: 15000 });
+    }
     const more = bar().getByRole("button", { name: /More/ });
     check("responsive: secondary admin actions collapse behind “More” on phones", (await more.count()) === 1);
     const phoneRows = await page.locator("[data-cms-bar-row]").evaluate((row) => new Set([...row.querySelectorAll(":scope > button, :scope > a, :scope > div > button")]

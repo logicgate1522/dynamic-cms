@@ -1,9 +1,11 @@
-# Optional: run the heavy checks on GitHub instead of a small laptop. Manual start only.
+# Optional: run the heavy checks on GitHub instead of a small laptop. By hand, or by a push to a feature/ branch.
 #   gh workflow run heavy-tests.yml --ref <branch>
 # In a site's own repository, copy this file and set BACKEND to the folder that holds manage.py.
 name: Heavy tests
 on:
   workflow_dispatch: {}
+  push:
+    branches: ["feature/**"]
 permissions:
   contents: read
 concurrency:
@@ -39,3 +41,30 @@ jobs:
           python-version: "3.13"
       - run: pip install -q -r site_eyes/requirements.txt && playwright install --with-deps --only-shell chromium
       - run: python -m unittest discover -s site_eyes/tests
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r "$BACKEND/requirements.txt" && python -m venv ~/mcp && ~/mcp/bin/pip install -q -r mcp_server/requirements.txt
+      - env:
+          DEBUG: "True"
+          SECRET_KEY: ci-only-not-a-secret
+        run: |
+          python "$BACKEND/manage.py" mcp coverage | tail -1 | tee /dev/stderr | grep -q ' 0 undecided'
+          python "$BACKEND/manage.py" mcp apps
+          ~/mcp/bin/python mcp_server/tests/e2e.py --django-python "$(which python)" --manage "$BACKEND/manage.py"
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node frontend-kit/acceptance/redirects.mjs
+      - run: mkdir -p ~/next && cd ~/next && npm init -y > /dev/null && npm install --no-audit --no-fund next@16 react@19 react-dom@19 tailwindcss@4 @tailwindcss/postcss@4
+      - run: NODE_MODULES=$HOME/next/node_modules node frontend-kit/acceptance/fresh-install.mjs

@@ -1,6 +1,7 @@
 # Upgrade Notes — Pages in more than one language
 
-- `cms.css`: the admin bar is not shown while a dialog of the site is open (CMS-053).
+- `components/cms/AdminGates.jsx`: `<AdminBarGate hideOn={["/dashboard"]} />` keeps the bar away from the project's own dashboard (CMS-053). Without it nothing changes.
+- Take `lib/cms-middleware.js`: a saved redirect to the same page no longer goes round for ever (CMS-054).
 - New site file `lib/languages.js`; as delivered it changes nothing. Take `components/cms/useCms.jsx` and `CmsSection.jsx`. A site that had changed those two files moves its
   translations into `lib/languages.js` and takes the kit's files again.
 

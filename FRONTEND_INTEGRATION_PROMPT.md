@@ -830,7 +830,10 @@ that is reformatted while typing — normalise on blur or on save.
 origin. If the site proxies the CMS through Next `rewrites()` (one origin, no CORS)
 then: set `skipTrailingSlashRedirect: true` (Next otherwise strips the slash the
 kit sends, Django redirects back, and every panel stalls until a timeout);
-redirect trailing slashes for *pages* yourself in `middleware`/`proxy`; exclude
+redirect trailing slashes for *pages* yourself in `middleware`/`proxy` (build the
+address from the site's public origin and strip leading slashes: a cloned `nextUrl`
+puts the slash back and goes round for ever, and `new URL("//other.com", …)` leaves
+the site); exclude
 `cms/` from the matcher (the kit's `proxy.js` already does); and in
 production route `/cms/api/` straight to the backend in the web server. Proof:
 open the SEO panel and Page AI assist — each must load in well under a second

@@ -72,10 +72,14 @@ export async function middleware(request) {
 
     if (!match) return NextResponse.next();
 
+    // "/about/" → "/about" matches its own target again: following it would never end.
+    const target = new URL(match.to, request.url);
+    if (target.host === request.nextUrl.host && normalise(target.pathname) === normalise(pathname)) return NextResponse.next();
+
     // Fire-and-forget hit counter.
     fetch(`${API}/redirects/resolve/?path=${encodeURIComponent(match.source)}`, { headers: SERVER_HEADERS }).catch(() => {});
 
-    const destination = new URL(match.to, request.url);
+    const destination = target;
     if (!destination.search && search) destination.search = search;
     const status = ALLOWED_STATUS.has(Number(match.status)) ? Number(match.status) : 301;
 
