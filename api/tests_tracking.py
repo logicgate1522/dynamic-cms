@@ -3,15 +3,18 @@ No network: every tool call goes through tracking_adapters.base.http_json,
 which these tests replace."""
 
 import json
+import threading
+import time
 from datetime import timedelta
 from unittest import mock
 
 from cryptography.fernet import Fernet
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import override_settings
+from django.db import connection
+from django.test import TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
-from rest_framework.test import APITestCase
+from rest_framework.test import APIRequestFactory, APITestCase, force_authenticate
 
 from . import tracking_verify
 from .models import (ComponentData, Contact, ContactGroup, ContentPage, EventOutbox, FormSubmission, PageSEO, SiteSettings,
@@ -963,3 +966,36 @@ class GtmContainerNativeGa4Tests(TrackingBase):
         self.assertEqual(r.status_code, 200)
         tags = [t["name"] for t in json.loads(r.content)["containerVersion"]["tag"]]
         self.assertNotIn("CMS - Google tag", tags)
+
+
+class ContactAtTheSameTimeTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_a_status_and_a_note_sent_together_are_both_kept(self):
+        from . import contacts as cx
+        from .contact_views import ContactDetailView
+        boss = User.objects.create_user("boss@acme.test", password="x", is_staff=True)
+        contact = Contact.objects.create(email="jo@acme.test", name="Jo")
+        answers, reading, real = [], threading.Event(), cx.set_status
+
+        def slow(*args):      # the status request has read the contact and saves it late
+            reading.set()
+            time.sleep(0.5)
+            return real(*args)
+
+        def send(body):
+            try:
+                request = APIRequestFactory().patch("/", body, format="json")
+                force_authenticate(request, boss)
+                answers.append(ContactDetailView.as_view()(request, pk=contact.pk).status_code)
+            finally:
+                connection.close()
+        with mock.patch.object(cx, "set_status", slow):
+            first = threading.Thread(target=send, args=({"status": "contacted"},))
+            first.start()
+            self.assertTrue(reading.wait(10))
+            second = threading.Thread(target=send, args=({"note": "Called"},))
+            second.start()
+            first.join(20)
+            second.join(20)
+        contact.refresh_from_db()
+        self.assertEqual((answers, contact.status, [n["text"] for n in contact.notes]), ([200, 200], "contacted", ["Called"]))

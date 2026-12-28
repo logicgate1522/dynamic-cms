@@ -16,6 +16,7 @@
 
 import re
 
+from django.db import transaction
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -106,8 +107,9 @@ class ContactDetailView(APIView):
         data["statuses"] = cx.settings_data()["statuses"]
         return Response(data)
 
+    @transaction.atomic
     def patch(self, request, pk):
-        c = Contact.objects.filter(pk=pk).first()
+        c = Contact.objects.select_for_update().filter(pk=pk).first()  # a status and a note sent together: neither is lost
         if not c:
             return Response(status=status.HTTP_404_NOT_FOUND)
         d = request.data if isinstance(request.data, dict) else {}
