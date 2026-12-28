@@ -112,7 +112,7 @@ ADAPT = [
     "lib/blog.js",
 ]
 # Files with the site's own rules or styles in them: the kit keeps its plain version instead of copying them.
-KEPT = ["proxy.js", "app/admin.css", "lib/look.json"]
+KEPT = ["proxy.js", "app/admin.css", "lib/look.json", "lib/languages.js"]
 BRAND = '''// The site's display name — used in titles, the admin UI and defaults.
 // Set NEXT_PUBLIC_SITE_NAME, or replace the fallback below.
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "My Site";

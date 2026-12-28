@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 
 import { useAdmin } from "@/components/cms/AdminProvider";
 import { useCmsInitial } from "@/components/cms/CmsDataProvider";
@@ -8,6 +9,7 @@ import Binder from "@/components/cms/Binder";
 import { FloatingTools, PLACE, useFloating } from "@/components/cms/floating";
 import { createInline } from "@/components/cms/inline";
 import { API, apiRequest, isEmpty, mergeDefaults, setPath } from "@/lib/api";
+import { langOf, localizeLinks, SOURCE, translateDeep } from "@/lib/languages";
 import { usePreview } from "@/lib/preview";
 import { HIDDEN_KEY, isHidden, stripHidden } from "@/lib/visibility";
 
@@ -57,7 +59,18 @@ import { HIDDEN_KEY, isHidden, stripHidden } from "@/lib/visibility";
 
 const AUTOSAVE_MS = 700;
 
-export function useCms(name, defaults, options = {}) {
+export function useCms(baseName, baseDefaults, options = {}) {
+    // A page in another language shows (and edits) its own copy of the block, "<block>-<language>",
+    // which starts as the published words translated (lib/languages.js). One language: nothing of this happens.
+    const params = useParams();
+    const locale = typeof params?.locale === "string" ? params.locale : "";
+    const lang = langOf(locale);
+    const source = useCmsInitial(baseName);
+    const name = lang === SOURCE ? baseName : `${baseName}-${lang}`;
+    const defaults = useMemo(
+        () => (lang === SOURCE ? baseDefaults : translateDeep(lang, mergeDefaults(baseDefaults, isEmpty(source) ? undefined : source))),
+        [lang, baseDefaults, source]
+    );
     const initial = useCmsInitial(name);
     const [remote, setRemote] = useState(initial);
     const [draft, setDraft] = useState(null);
@@ -82,8 +95,8 @@ export function useCms(name, defaults, options = {}) {
     const preview = usePreview("blocks", name);
     const shown = preview ?? remote;
     const published = useMemo(
-        () => mergeDefaults(defaults, isEmpty(shown) ? undefined : shown),
-        [defaults, shown]
+        () => localizeLinks(mergeDefaults(defaults, isEmpty(shown) ? undefined : shown), locale),
+        [defaults, shown, locale]
     );
 
     // Admins edit (and see) the latest draft.

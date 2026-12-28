@@ -1,3 +1,8 @@
+# Upgrade Notes — Pages in more than one language
+
+- New site file `lib/languages.js`; as delivered it changes nothing. Take `components/cms/useCms.jsx` and `CmsSection.jsx`. A site that had changed those two files moves its
+  translations into `lib/languages.js` and takes the kit's files again.
+
 # Upgrade Notes — A scene knows where the product stands
 
 - Migration `api/0015_scene_place`: one empty column, `UploadedImage.product_place`. Take `mcp_access/`, `api/models.py` and `api/serializers.py`; refresh the tool list in connected apps (CMS-050).

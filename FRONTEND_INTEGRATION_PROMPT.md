@@ -1865,7 +1865,10 @@ by the backend. Respect the 50k-URL / 50MB split via the index. Staging: set
 
 Reciprocal tags on every locale + `x-default`. Per-locale `generateMetadata`.
 `Content-Language` header. Locale-prefixed routes. `resolved.hreflang` feeds
-`alternates.languages`.
+`alternates.languages`. Translated words: only through `lib/languages.js`
+(ADAPT), never by changing `useCms` or `CmsSection` (R1). Words the code swaps
+by comparing them with an English sentence (for example "we email you", when
+no email can be sent) must be known in every language too (CMS-051).
 
 ### Core Web Vitals
 
