@@ -84,10 +84,6 @@
 .cms-layer > * {
     pointer-events: auto;
 }
-/* A window of the site itself (a dialog that blocks the page) keeps its own buttons free: the admin bar waits until it is closed. */
-body:has([aria-modal="true"]:not(.cms-ui, .cms-ui *, [inert], [inert] *, [hidden], [aria-hidden="true"])) [data-cms-adminbar] {
-    display: none;
-}
 .cms-floating {
     z-index: 10;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;

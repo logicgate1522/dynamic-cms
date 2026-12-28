@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 
 import { useAdmin } from "@/components/cms/AdminProvider";
 
@@ -10,9 +11,13 @@ import { useAdmin } from "@/components/cms/AdminProvider";
 const AdminBarLazy = dynamic(() => import("@/components/cms/AdminBar"), { ssr: false });
 const SeoEditPanelLazy = dynamic(() => import("@/components/cms/SeoEditPanel"), { ssr: false });
 
-export function AdminBarGate() {
+// hideOn: parts of the site that are not edited here, such as the project's own dashboard ("/dashboard").
+// There the bar would only cover their buttons.
+export function AdminBarGate({ hideOn = [] }) {
     const { isAdmin } = useAdmin();
-    return isAdmin ? <AdminBarLazy /> : null;
+    const path = usePathname() || "/";
+    const hidden = hideOn.some((area) => path === area || path.startsWith(`${area}/`));
+    return isAdmin && !hidden ? <AdminBarLazy /> : null;
 }
 
 export function SeoPanelGate({ path }) {
