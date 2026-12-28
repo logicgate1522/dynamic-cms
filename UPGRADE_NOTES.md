@@ -1,6 +1,7 @@
 # Upgrade Notes — Named system for browser checks
 
-- In the project's GitHub workflows replace `ubuntu-latest` with `ubuntu-24.04` (CMS-057), also in a copy of `tracking-checks.github-workflow.yml`.
+- In the project's GitHub workflows replace `ubuntu-latest` with a named system (CMS-057): `ubuntu-24.04` for jobs with a browser, also in a copy of `tracking-checks.github-workflow.yml`; for a job that
+  rehearses a release, the same system as the server.
 
 # Upgrade Notes — Unfilled placeholders in SEO text
 
