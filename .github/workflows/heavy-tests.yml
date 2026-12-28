@@ -16,7 +16,7 @@ env:
   RESOURCE_PROFILE: ci
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
           SECRET_KEY: ci-only-not-a-secret
         run: python manage.py test
   eyes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
       - run: pip install -q -r site_eyes/requirements.txt && playwright install --with-deps --only-shell chromium
       - run: python -m unittest discover -s site_eyes/tests
   mcp:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +58,7 @@ jobs:
           python "$BACKEND/manage.py" mcp apps
           ~/mcp/bin/python mcp_server/tests/e2e.py --django-python "$(which python)" --manage "$BACKEND/manage.py"
   kit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

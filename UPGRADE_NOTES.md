@@ -1,3 +1,7 @@
+# Upgrade Notes — Named system for browser checks
+
+- In the project's GitHub workflows replace `ubuntu-latest` with `ubuntu-24.04` (CMS-057), also in a copy of `tracking-checks.github-workflow.yml`.
+
 # Upgrade Notes — Unfilled placeholders in SEO text
 
 - Take `api/launch_check.py`: the launch check names stored SEO text that still contains a `{placeholder}` (CMS-056). No migration.
