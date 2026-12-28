@@ -116,6 +116,7 @@ function SectionEditorDrawer({ entry, initialTab = "fields", onClose, onAsk }) {
 
 function SectionAi({ entry }) {
     const pathname = usePathname();
+    const { seoPath } = useAdmin();
     const [strategy, setStrategy] = useState("expand");
     const [keyword, setKeyword] = useState("");
     const [instruction, setInstruction] = useState("");
