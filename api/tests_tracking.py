@@ -974,7 +974,7 @@ class ContactAtTheSameTimeTests(TransactionTestCase):
         from . import contacts as cx
         from .contact_views import ContactDetailView
         boss = User.objects.create_user("boss@acme.test", password="x", is_staff=True)
-        contact = Contact.objects.create(email="jo@acme.test", name="Jo")
+        contact = Contact.objects.create(email_norm="jo@acme.test", name="Jo")
         answers, reading, real = [], threading.Event(), cx.set_status
 
         def slow(*args):      # the status request has read the contact and saves it late
