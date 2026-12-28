@@ -11,7 +11,8 @@ import { configureConsent, getConsent, needsBanner, openConsentSettings, setCons
    clicked (any element with data-cms-consent-open, or openConsentSettings()).
    - "Accept all" and "Reject all" are equally prominent (UK ICO guidance)
    - "Choose" lets the visitor pick analytics / marketing separately
-   - sits at the bottom, never covers more than ~40% of a phone screen
+   - sits at the bottom; on a phone it is a slim strip (the whole text, the link to
+     the policy, one row of buttons) until "Choose" opens the details
    - every word is editable in place (useCms "consent-banner")
    Theme with CSS variables: --consent-bg, --consent-fg, --consent-muted,
    --consent-accent, --consent-accent-fg, --consent-border.
@@ -76,7 +77,8 @@ export default function ConsentBanner({ consent = null }) {
         if (!editMode) setOpen(false);
     };
 
-    const button = "inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg px-4 text-[14px] font-semibold transition sm:flex-none";
+    const button = "inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-[14px]";
+    const slim = !choosing && !editMode; // phone: just the essentials until the visitor asks for detail
     const solid = `${button} bg-[var(--consent-accent,#0F766E)] text-[var(--consent-accent-fg,#fff)] hover:brightness-110`;
 
     return (
@@ -84,13 +86,13 @@ export default function ConsentBanner({ consent = null }) {
             role="region"
             aria-label={data.title}
             data-cms-consent-banner
-            className="fixed inset-x-0 bottom-0 z-[1500] max-h-[42vh] overflow-y-auto border-t border-[var(--consent-border,rgba(255,255,255,0.12))] bg-[var(--consent-bg,#0F172A)] text-[var(--consent-fg,#F8FAFC)] shadow-[0_-12px_40px_rgba(0,0,0,0.25)]"
+            className={`fixed inset-x-0 bottom-0 z-[1500] ${slim ? "max-h-[42vh]" : "max-h-[60vh]"} overflow-y-auto border-t border-[var(--consent-border,rgba(255,255,255,0.12))] bg-[var(--consent-bg,#0F172A)] text-[var(--consent-fg,#F8FAFC)] shadow-[0_-12px_40px_rgba(0,0,0,0.25)]`}
         >
             {editButton}
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-4 sm:px-6 md:flex-row md:items-end md:gap-6">
+            <div className={`mx-auto flex w-full max-w-6xl flex-col px-4 sm:px-6 md:flex-row md:items-end md:gap-6 ${slim ? "gap-2 py-2.5 sm:gap-3 sm:py-4" : "gap-3 py-4"}`}>
                 <div className="min-w-0 flex-1">
-                    <h2 className="text-[16px] font-bold"><E.Text path="title" /></h2>
-                    <p className="mt-1 text-[13px] leading-6 text-[var(--consent-muted,#CBD5E1)]">
+                    <h2 className={`font-bold ${slim ? "sr-only sm:not-sr-only sm:text-[16px]" : "text-[16px]"}`}><E.Text path="title" /></h2>
+                    <p className={`text-[13px] text-[var(--consent-muted,#CBD5E1)] ${slim ? "leading-5 sm:mt-1 sm:leading-6" : "mt-1 leading-6"}`}>
                         <E.Text path="text" multiline />{" "}
                         <a href={data.policyHref} className="underline underline-offset-2"><E.Text path="policyText" /><E.Link path="policyHref" /></a>
                     </p>
@@ -111,7 +113,7 @@ export default function ConsentBanner({ consent = null }) {
                         </div>
                     ) : null}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className={`flex gap-2 ${slim ? "flex-nowrap sm:flex-wrap" : "flex-wrap"}`}>
                     <button type="button" className={solid} data-cms-consent="reject" onClick={() => done({ analytics: false, marketing: false })}>
                         <E.Text path="rejectText" />
                     </button>
