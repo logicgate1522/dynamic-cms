@@ -1,3 +1,7 @@
+# Upgrade Notes — Unfilled placeholders in SEO text
+
+- Take `api/launch_check.py`: the launch check names stored SEO text that still contains a `{placeholder}` (CMS-056). No migration.
+
 # Upgrade Notes — Pages in more than one language
 
 - `components/cms/AdminGates.jsx`: `<AdminBarGate hideOn={["/dashboard"]} />` keeps the bar away from the project's own dashboard (CMS-053). Without it nothing changes.

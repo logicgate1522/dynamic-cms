@@ -2386,6 +2386,14 @@ class LaunchCheckTests(AdminAuthMixin, APITestCase):
         _, ids = self._ids()
         self.assertNotIn("formsubmit-alias", ids)
 
+    def test_names_seo_text_with_an_unfilled_placeholder(self):
+        self.admin_client.patch("/api/settings/site/", {"seoDefaults": {"titleTemplate": "{title} | Acme"}}, format="json")
+        self.admin_client.patch("/api/seo/paris/", {"seoTitle": "Repairs in Paris", "keywords": {"primary": "repairs paris"}}, format="json")
+        self.assertNotIn("seo-placeholders", self._ids()[1])
+        self.admin_client.patch("/api/seo/rome/", {"focusKeyword": "repairs {city} rome", "keywords": {"primary": "repairs {city} rome"}}, format="json")
+        item = self._ids()[1]["seo-placeholders"]
+        self.assertEqual({h["where"] for h in item["where"]}, {"SEO /rome → focusKeyword", "SEO /rome → keywords.primary"})
+
     def test_admin_only(self):
         self.assertEqual(self.client.get("/api/launch-check/").status_code, 401)
 

@@ -25,6 +25,8 @@ PLACEHOLDER = re.compile(
     r"|\bNew section\b|Write the first paragraph|Describe the offer in one|What it does\b|\bEyebrow\b",
     re.IGNORECASE,
 )
+# A template that nobody filled in: "Clocks in {city}". The setup or a template stored it, no person typed it.
+UNFILLED = re.compile(r"\{[A-Za-z_][\w .-]{0,40}\}")
 # Claims a new business can't usually back up: client counts, ratings,
 # percentages, credentials and price promises. Each must be confirmed by the
 # owner (or removed) before launch — R26.
@@ -61,6 +63,15 @@ def _strings(value, path=""):
 def placeholder_hits():
     """Placeholder text in anything visitors can see (published data only)."""
     return published_hits(PLACEHOLDER)
+
+
+def unfilled_seo():
+    """Stored SEO text with an unfilled {placeholder}, search phrases included: they are in the page's source."""
+    from .models import PageSEO, SiteSettings
+    site = SiteSettings.objects.filter(pk=1).first()
+    defaults = {k: v for k, v in (((site.data or {}) if site else {}).get("seoDefaults") or {}).items() if k != "titleTemplate"}
+    rows = [("site settings → seoDefaults", defaults)] + [(f"SEO /{row.path}", row.data or {}) for row in PageSEO.objects.all()]
+    return [{"where": f"{where} → {path}", "text": text[:90]} for where, data in rows for path, text in _strings(data) if UNFILLED.search(text)]
 
 
 def claim_hits():
@@ -205,6 +216,13 @@ def run_launch_check():
         add("placeholders", "blocker", f"Placeholder text is published ({len(hits)})",
             "; ".join(f"{h['text']} in {h['where']}" for h in hits[:8]) + (" …" if len(hits) > 8 else ""),
             "Replace each with real details (click it on the page).", where=hits)
+
+    # 5a. SEO text with a {placeholder} nobody filled in.
+    raw = unfilled_seo()
+    if raw:
+        add("seo-placeholders", "warning", f"SEO text with an unfilled placeholder ({len(raw)})",
+            "; ".join(f"“{h['text']}” in {h['where']}" for h in raw[:8]) + (" …" if len(raw) > 8 else ""),
+            "Open the page's SEO panel and write the real word where the {…} stands.", where=raw)
 
     # 5b. Claims the owner must confirm are true (R26).
     claims = claim_hits()
