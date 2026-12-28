@@ -1,4 +1,4 @@
-import { DENIED_REGIONS } from "@/lib/consentRegions";
+import { decideConsent, DENIED_REGIONS, ELSEWHERE, OUTSIDE } from "@/lib/consentRegions";
 import AnalyticsEvents from "@/components/seo/AnalyticsEvents";
 import ConsentBanner from "@/components/seo/ConsentBanner";
 import ConsentedTags from "@/components/seo/ConsentedTags";
@@ -17,7 +17,12 @@ import { getTrackingConfig } from "@/lib/cms";
         other → denied unless Settings → Consent default is "granted"),
         then the stored choice
      3. the data-layer variables an admin defined ({ key: value } pairs)
-     4. GTM, GA4 and Google Ads
+     4. without marketing consent: gtm.blocklist. Consent Mode only steers Google's own tags;
+        a Meta pixel pasted into the container as custom HTML ignores it. The list holds every
+        tag in the container that can run other companies' code, whoever added it, and leaves
+        Google's tags to Consent Mode. Google applies it when the container loads, so after
+        "Accept" the page is loaded once more (reloadForConsent)
+     5. GTM, GA4 and Google Ads
    Meta Pixel, TikTok and LinkedIn load only with marketing consent, Clarity
    and Hotjar only with analytics consent (<ConsentedTags>). The consent
    banner shows when any tag is set and the visitor hasn't chosen.
@@ -64,23 +69,32 @@ async function googleSetup(given) {
     return { analytics, tracking, gtm, ga4, ads, variables, region, consentDefault, consentVersion };
 }
 
+// Classes from Google's "Restrict tag deployment". Any list also blocks custom templates (sandboxed scripts).
+const HELD = ["customScripts", "customPixels", "nonGoogleScripts", "nonGooglePixels", "nonGoogleIframes"];
+
 const consentState = (value) => ({ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value });
 
 /** In <head> (root layout), so Consent Mode defaults are set before Google Tag Manager loads, and GTM loads early. */
 export async function HeadTags({ analytics: given }) {
-    const { gtm, ga4, ads, variables, consentDefault, consentVersion } = await googleSetup(given);
+    const { gtm, ga4, ads, variables, region, consentDefault, consentVersion } = await googleSetup(given);
     if (!(gtm || ga4 || ads || Object.keys(variables).length)) return null;
 
-    // The stored choice (cms_consent cookie) is applied before any tag runs,
-    // so a returning visitor's consent is in place for the first hit.
-    const storedChoice = `try{var m=document.cookie.match(/(?:^|; )cms_consent=([^;]*)/);if(m){var c=JSON.parse(decodeURIComponent(m[1]));if(c.v===${inline(consentVersion)}){var a=c.analytics?'granted':'denied',k=c.marketing?'granted':'denied';gtag('consent','update',{analytics_storage:a,ad_storage:k,ad_user_data:k,ad_personalization:k});}}}catch(e){}`;
+    // What this visitor agreed to is known before any tag runs, by the same function the rest of the site uses
+    // (stored choice, region, time zone, Global Privacy Control). If it can't be worked out: no consent.
+    const cfg = { region, fallback: consentDefault, version: consentVersion, outside: OUTSIDE, elsewhere: ELSEWHERE };
+    const decision = `var d={analytics:false,marketing:false,decided:true};try{var m=document.cookie.match(/(?:^|; )cms_consent=([^;]*)/),c=null,z='';try{c=m?JSON.parse(decodeURIComponent(m[1])):null}catch(e){}try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}d=(${decideConsent.toString()})(${inline(cfg)},c,navigator.globalPrivacyControl===true,z)}catch(e){}`;
+    const applied = `if(d.decided||${consentDefault === "granted"}){var a=d.analytics?'granted':'denied',k=d.marketing?'granted':'denied';gtag('consent','update',{analytics_storage:a,ad_storage:k,ad_user_data:k,ad_personalization:k});}`;
     const bootstrap = [
         "window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){dataLayer.push(arguments);};",
         // Region-specific default first, then the general one.
         `gtag('consent','default',${inline({ ...consentState("denied"), region: DENIED_REGIONS, wait_for_update: 500 })});`,
         `gtag('consent','default',${inline({ ...consentState(consentDefault), wait_for_update: 500 })});`,
-        storedChoice,
+        "(function(){",
+        decision,
+        applied,
         Object.keys(variables).length ? `dataLayer.push(${inline(variables)});` : "",
+        gtm ? `if(!d.marketing){window.__cmsTagsHeld=true;dataLayer.push({'gtm.blocklist':${inline(HELD)}});}` : "",
+        "})();",
         gtm
             ? `window.__cmsGtm=true;(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer',${inline(gtm)});`
             : "",
@@ -118,7 +132,7 @@ export default async function Analytics({ analytics: given }) {
     const clarity = id(analytics, "clarityId");
     const hotjar = id(analytics, "hotjarId");
     const google = gtm || ga4 || ads;
-    const hasTags = Boolean(google || pixel || tiktok || linkedin || clarity || hotjar || (analytics.customHead || []).length);
+    const hasTags = Boolean(google || pixel || tiktok || linkedin || clarity || hotjar || [analytics.customHead, analytics.customBodyStart, analytics.customBodyEnd].some((list) => (list || []).length));
 
     return (
         <>

@@ -35,7 +35,7 @@ const FORM_PAGE = process.env.FORM_PAGE || "/contact";
 // FORM_PATH is the bare path used wherever the page is matched rather than opened.
 const FORM_PATH = FORM_PAGE.split("?")[0];
 const STAMP = `edge${Date.now().toString(36)}`;
-// EDGE_ONLY=A,D runs only those sections (A capture, B consent, C profile, D panel, E contacts, F phone).
+// EDGE_ONLY=A,D runs only those sections (A capture, B consent, C profile, D panel, E contacts, F phone, G tags in the container).
 const ONLY = (process.env.EDGE_ONLY || "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
 const want = (section) => !ONLY.length || ONLY.includes(section);
 if (!CMS_USER || !CMS_PASSWORD) {
@@ -435,6 +435,53 @@ try {
     await adminWrite("settings/site/", "PATCH", { analytics: { metaPixelId: originalSettings.analytics?.metaPixelId || "", clarityId: originalSettings.analytics?.clarityId || "", ga4Id: originalSettings.analytics?.ga4Id || "" } });
     }
 
+    /* ================================================== G. tags inside the container, and pasted code */
+    if (want("G")) {
+        const { checkConsentTags } = await import("./consent-tags.mjs");
+        const second = pages.find((p) => p.path && p.path !== "/" && !p.path.includes("["))?.path || "/";
+        // G1. A container with a Meta pixel as custom HTML, as an owner or an agency adds it. The stand-in obeys gtm.blocklist as Google's does.
+        const container = `(function(){var held=(window.dataLayer||[]).some(function(e){return e&&e['gtm.blocklist']&&e['gtm.blocklist'].indexOf('customScripts')>=0});if(held)return;var s=document.createElement('script');s.src='https://connect.facebook.net/en_US/fbevents.js';document.head.appendChild(s);})();`;
+        const fake = (url) => {
+            if (url.pathname === "/gtm.js") return { body: container };
+            if (url.hostname === "connect.facebook.net") return { body: "document.cookie='_fbp=fb.1.2.3; Path=/; Max-Age=9999';window.fbq=window.fbq||function(){};" };
+            if (/google|facebook/.test(url.hostname)) return { body: "" };
+            return null;
+        };
+        const pasted = '<script src="https://static.hotjar.com/c/pasted-by-the-owner.js"></script>';
+        await adminWrite("settings/site/", "PATCH", { analytics: { gtmId: "GTM-EDGE0001", ga4Id: "", metaPixelId: "", clarityId: "", customHead: [pasted, '<meta name="edge-check" content="1">'] } });
+        await waitForPage(page, "GTM-EDGE0001");
+        const { alone, failed } = await checkConsentTags({ browser, site: SITE, gtmId: "GTM-EDGE0001", check, fake, paths: ["/", second], label: "consent (container)" });
+        check("consent: a tag inside the Tag Manager container waits for consent, and runs after it", alone.length > 0 && !failed.length, failed.join("; "));
+        {
+            const ctx = await visitorContext({ test: false });
+            const req = [];
+            await ctx.route(/hotjar|googletagmanager|facebook/, (r) => { req.push(r.request().url()); return r.fulfill({ status: 200, contentType: "application/javascript", body: "" }); });
+            const v = await ctx.newPage();
+            await v.goto(`${SITE}/`);
+            await v.locator("[data-cms-consent-banner]").waitFor({ timeout: 8000 }).catch(() => {});
+            await sleep(1500);
+            check("consent (pasted code): a script from Settings waits for consent", !req.some((u) => u.includes("hotjar")));
+            check("consent (pasted code): … while a <meta> is there at once", (await v.locator('meta[name="edge-check"]').count()) === 1);
+            // Typed words survive: no reload over them.
+            await v.evaluate(() => { window.__same = 1; const i = document.createElement("input"); i.type = "text"; i.value = "half an address"; document.body.prepend(i); });
+            await v.locator("[data-cms-consent='accept']").click();
+            await sleep(2000);
+            check("consent (pasted code): it runs after “Accept all”", req.some((u) => u.includes("hotjar")));
+            check("consent: the page never reloads over something typed", await v.evaluate(() => window.__same === 1).catch(() => false));
+            await ctx.close();
+        }
+        // G2. The container this site really uses, from Google.
+        // GTM_ID: a test site without it in Settings (so its other checks don't count as visits) can still be checked with it.
+        const own = originalSettings.analytics?.gtmId || "";
+        const real = own || process.env.GTM_ID || "";
+        await adminWrite("settings/site/", "PATCH", { analytics: { gtmId: real, ga4Id: originalSettings.analytics?.ga4Id || "", metaPixelId: originalSettings.analytics?.metaPixelId || "",
+            clarityId: originalSettings.analytics?.clarityId || "", customHead: originalSettings.analytics?.customHead || [] } });
+        if (real) {
+            await waitForPage(page, real);
+            await checkConsentTags({ browser, site: SITE, gtmId: real, check, paths: ["/", second], label: "consent (the site's own container)" });
+        } else console.log("      no Tag Manager container in Settings: the site's own container was NOT checked");
+    }
+
     /* ================================================== C. profile → enquiry */
     if (want("C")) {
         const ctx = await visitorContext();
@@ -667,6 +714,7 @@ try {
         if (originalSettings) {
             await adminWrite("settings/site/", "PATCH", { analytics: {
                 ...(originalSettings.analytics || {}), plan: undefined,
+                gtmId: originalSettings.analytics?.gtmId || "", customHead: originalSettings.analytics?.customHead || [],
                 metaPixelId: originalSettings.analytics?.metaPixelId || "", clarityId: originalSettings.analytics?.clarityId || "",
                 ga4Id: originalSettings.analytics?.ga4Id || "", consentVersion: originalSettings.analytics?.consentVersion || "1",
                 events: { ...(originalSettings.analytics?.events || {}), engagement: originalSettings.analytics?.events?.engagement ?? true },

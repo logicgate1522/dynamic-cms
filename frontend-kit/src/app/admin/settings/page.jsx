@@ -405,7 +405,7 @@ function TrackingCard({ value, onChange }) {
                 <summary className="cursor-pointer text-[13px] font-semibold text-[#334155]">Other tags (custom code)</summary>
                 {[["customHead", "In <head>"], ["customBodyStart", "Start of <body>"], ["customBodyEnd", "End of <body>"]].map(([k, l]) => (
                     <label key={k} className="mt-3 block">
-                        <Label help="Paste the vendor's snippet exactly; one snippet per box. Tag Manager, Analytics, Meta, TikTok, LinkedIn, Clarity and Hotjar snippets become their ID above when you save.">{l}</Label>
+                        <Label help="Paste the vendor's snippet exactly; one snippet per box. Tag Manager, Analytics, Meta, TikTok, LinkedIn, Clarity and Hotjar snippets become their ID above when you save. A script waits until the visitor accepts marketing cookies; add data-consent='necessary' to one the site can not do without.">{l}</Label>
                         <textarea rows={3} className={`${inputClass} font-mono text-[12px]`} value={(value[k] || []).join("\n\n<!-- next -->\n\n")} onChange={(e) => set({ [k]: e.target.value.split("\n\n<!-- next -->\n\n").filter((x) => x.trim()) })} />
                     </label>
                 ))}

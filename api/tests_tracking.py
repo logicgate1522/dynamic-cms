@@ -13,6 +13,7 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from . import tracking_verify
 from .models import (ComponentData, Contact, ContactGroup, ContentPage, EventOutbox, FormSubmission, PageSEO, SiteSettings,
                      TrackingConnection, TrackingDaily, TrackingScan, TrackingSyncItem, VerificationRun)
 
@@ -843,6 +844,20 @@ class LaunchAndAiTests(TrackingBase):
         ids = {i["id"]: i for i in run_launch_check()["items"]}
         self.assertIn("tracking-checks", ids)
         self.assertNotIn("tracking-plan", ids)
+
+    def test_tags_that_run_without_consent_block_launch(self):
+        """CMS-049: a pixel inside the Tag Manager container ignored the visitor's choice, and nothing said so."""
+        from .launch_check import run_launch_check
+        item = lambda: {i["id"]: i for i in run_launch_check()["items"]}.get("consent-tags")
+        self.assertIsNone(item())
+        SiteSettings.objects.update_or_create(pk=1, defaults={"data": {"analytics": {"gtmId": "GTM-TEST123"}}})
+        self.assertEqual(item()["level"], "warning")         # never looked at
+        self.approved_plan()
+        for status, level in (("fail", "blocker"), ("ok", None)):
+            run = tracking_verify.create_run(trigger="schedule")
+            tracking_verify.record_results(run, {"results": [{"conversion": "_consent:tags", "step": "sent", "status": status, "detail": "cookie _fbp"}], "done": True})
+            self.assertEqual((item() or {}).get("level"), level)
+            self.assertEqual("_consent:tags" in run.summary["failing"], status == "fail")
 
     @override_settings(TRACKING_SECRET_KEY="")
     def test_connections_without_a_key_block_launch(self):

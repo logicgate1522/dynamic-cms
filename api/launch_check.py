@@ -287,6 +287,22 @@ def run_launch_check():
             "warnings": len(items) - len(blockers), "items": items}
 
 
+def consent_tags_item(analytics, add):
+    """Tags in a Tag Manager container and pasted code can't be judged from here: only a real browser sees what they send
+    (verify-tracking.mjs, `_consent:tags`). Its last answer decides; no answer is a warning, never silence."""
+    from .models import VerificationResult
+    if not (str(analytics.get("gtmId") or "").strip() or any(analytics.get(k) for k in ("customHead", "customBodyStart", "customBodyEnd"))):
+        return
+    last = VerificationResult.objects.filter(conversion_id="_consent:tags").order_by("-id").first()
+    how = "Run `node verify-tracking.mjs --schedule` against the live site (LAUNCH_GUIDE.md, Cookie consent)."
+    if last is None:
+        add("consent-tags", "warning", "Nobody has checked what your tags do without consent",
+            "A tag inside Tag Manager, or pasted code, can send data before a visitor agrees.", how)
+    elif last.status != "ok":
+        add("consent-tags", "blocker", "Tags run, or cookies stay, without the visitor's consent", last.detail[:600],
+            "Update the site to the current kit. If it stays, remove the named tag from the Tag Manager container. " + how)
+
+
 def tracking_items(site, add):
     from datetime import timedelta
 
@@ -325,6 +341,7 @@ def tracking_items(site, add):
         elif run.status != "passed":
             add("tracking-checks", "warning", "Tracking checks are failing",
                 ", ".join((run.summary.get("failing") or []) + (run.summary.get("unplaced") or []))[:300], "Site tools → Tracking → Checks.")
+    consent_tags_item(analytics, add)
     conns = list(TrackingConnection.objects.all())
     if conns and not has_key():
         add("tracking-key", "blocker", "Tool credentials can't be decrypted",

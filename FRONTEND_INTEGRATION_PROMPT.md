@@ -689,7 +689,14 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   EEA, UK and Switzerland are opt-in whatever the region says
   (`lib/consentRegions.js`). Meta, TikTok and LinkedIn load only
   with marketing consent, Clarity and Hotjar only with analytics consent
-  (`components/seo/ConsentedTags.jsx`). When any tag is set, the kit's
+  (`components/seo/ConsentedTags.jsx`). Tags that somebody added **inside
+  the Tag Manager container** (a Meta pixel as custom HTML ignores Consent
+  Mode) are held with `gtm.blocklist` until marketing consent; Google's own
+  tags stay with Consent Mode. Pasted code from Settings waits too, unless
+  its element says `data-consent="necessary"` or `"analytics"`. Google applies
+  the list when the container loads, so "Accept" loads the page once more,
+  never over typed text. Without consent, cookies those tools left earlier
+  are removed on every page. When any tag is set, the kit's
   `ConsentBanner` shows to every visitor who is opt-in (editable text, Accept all and Reject all equally
   prominent, Choose per category) and every page has a "Cookie settings"
   control (`data-cms-consent-open` / `<CookieSettingsLink>`). Without
@@ -705,7 +712,11 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   consent and profile modules); acceptance "consent: …" checks (denied → no
   Meta/TikTok/LinkedIn requests and no `_fbp`; accepted → tags load;
   withdrawn → stored profile gone); site-audit (banner and Cookie settings
-  present when tags are set; privacy page keywords); `tracking-edge.mjs` (edge cases).
+  present when tags are set; privacy page keywords); `tracking-edge.mjs` (edge cases;
+  section G opens a container with a pixel in it, then **the site's real container**: from
+  Settings, or `GTM_ID=GTM-… ` when the test site has none, and it prints when it had neither);
+  on the live site `verify-tracking.mjs` or `SITE_URL=… node consent-tags.mjs`, and the
+  launch check `consent-tags` shows the runner's last answer.
 
 #### R33 — Contacts are privacy-safe
 - **Must:** every stored, non-test enquiry with an email or phone creates or
@@ -2105,7 +2116,8 @@ any of these, stop and undo it.
   configure events inside a tool; a plan nobody approved or checked; a
   valid but thin plan (a lead form, offering page, booking page or segment
   option it doesn't cover); a Checks run that tested no lead form.
-- **R32** Tags that load before consent; a pre-ticked or hard-to-find
+- **R32** Tags that load before consent, also those inside the Tag Manager
+  container; a consent check that never opened the real container; a pre-ticked or hard-to-find
   "Reject"; visitor data in `localStorage`/`sessionStorage`/cookies written
   by site code; no "Cookie settings" link; a privacy page that doesn't
   mention analytics cookies or enquiry records.
@@ -2209,7 +2221,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R29** One primary CTA wording site-wide; contact page has real content; keyword H1 first; no footer headings; pricing explained when it varies. (site-audit headings/contact page, review)
 - [ ] **R30** Editing on moves nothing; tools float, never covered, inside the screen; the bar is one line at every width; every list has item tools and "+ Add". (`check:inline`, acceptance edit-mode checks)
 - [ ] **R31** The plan was scanned, built from the business, complete (no `report.gaps`), approved, and every conversion passes Checks with every lead form tested; blocks render `{editButton}`, forms have `data-cms-form`. (`check:inline`, acceptance "tracking: …", site-audit, verify-tracking, launch-check)
-- [ ] **R32** Consent Mode defaults first; non-Google tags only after consent; banner + "Cookie settings"; no visitor storage without consent; the privacy page covers analytics and enquiry records. (`check:inline`, acceptance "consent: …", site-audit)
+- [ ] **R32** Consent Mode defaults first; non-Google tags only after consent, also inside the real Tag Manager container; banner + "Cookie settings"; no visitor storage without consent; the privacy page covers analytics and enquiry records. (`check:inline`, acceptance "consent: …", tracking-edge "consent: a tag inside the Tag Manager container…", site-audit)
 - [ ] **R33** Contacts are admin-only, opt-in is unticked, only opted-in people reach ad lists, retention + export + erase work. (backend tests, `check:inline`, acceptance "contacts: …")
 - [ ] **R34** The SEO baseline was taken in P0; every baseline failure is fixed; every page has its own primary keyword; no orphan, buried or menu-only page; offerings and articles link each other in context; anchors are descriptive; the report has before/after numbers. (seo-baseline, site-audit "links: …", launch-check, report)
 - [ ] **R35** Staff connect Claude or ChatGPT as themselves; drafts and approvals hold; `mcp coverage` shows 0 undecided. (`mcp-access`)

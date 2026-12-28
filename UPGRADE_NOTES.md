@@ -1,3 +1,11 @@
+# Upgrade Notes — Tags inside Tag Manager wait for consent
+
+- Take `components/seo/Analytics.jsx`, `ConsentBanner.jsx`, `RawHtmlInjector.jsx`, `lib/consent.js` and `lib/consentRegions.js` together, and `api/launch_check.py` (CMS-049). No migration.
+- **Behaviour change:** without marketing consent, `gtm.blocklist` holds every tag in the container that can run another company's code, and all custom templates. Google's own tags
+  stay with Consent Mode. After "Accept all" the page loads once more. Pasted code waits for marketing consent; write `data-consent="necessary"` or `"analytics"` on an element
+  that may run earlier, for example a chat widget the visitor needs.
+- Then run `SITE_URL=<live site> node consent-tags.mjs`. The launch check warns until `verify-tracking.mjs` has looked at the live site.
+
 # Upgrade Notes — A project's own launch checks
 
 - New optional setting `LAUNCH_CHECKS = ['app.module.function']`: each function gets `add(id, level, label, detail, fix)` and adds its own blockers and warnings to the launch

@@ -15,9 +15,15 @@
    setConsent({analytics, marketing})   stores, updates Google Consent Mode, notifies
    onConsent(fn)           subscribe (returns unsubscribe)
    openConsentSettings()   re-opens the banner (footer "Cookie settings")
+   reloadForConsent(prev, next)   from the banner's buttons only: one reload when a choice
+                           can't take effect on the page as it is
+
+   Tags inside the Tag Manager container are held by <HeadTags> with gtm.blocklist until
+   marketing consent. Without consent, cookies that marketing and analytics tools left on
+   this domain are removed on every page, not only at the moment of refusing.
 ========================================= */
 
-import { visitorInDeniedRegion } from "@/lib/consentRegions";
+import { decideConsent, ELSEWHERE, OUTSIDE, timeZone } from "@/lib/consentRegions";
 
 const COOKIE = "cms_consent";
 const MAX_AGE = 60 * 60 * 24 * 180;
@@ -50,22 +56,18 @@ function gpc() {
     return typeof navigator !== "undefined" && navigator.globalPrivacyControl === true;
 }
 
-// Opt-in for this visitor: denied until they choose, with a banner.
-function optIn() {
-    return cfg.region === "uk_eu" || (cfg.region === "other" && cfg.fallback !== "granted") || visitorInDeniedRegion();
+function decide() {
+    return decideConsent({ ...cfg, outside: OUTSIDE, elsewhere: ELSEWHERE }, readCookie(), gpc(), timeZone());
 }
 
-function defaults() {
-    return optIn() ? { analytics: false, marketing: false } : { analytics: true, marketing: !gpc() };
+// Opt-in for this visitor: denied until they choose, with a banner.
+function optIn() {
+    return decide().optIn;
 }
 
 function compute() {
-    const saved = readCookie();
-    if (saved && saved.v === cfg.version) {
-        const marketing = Boolean(saved.marketing) && !(cfg.region === "us" && gpc());
-        return finish({ analytics: Boolean(saved.analytics), marketing, decided: true });
-    }
-    return finish({ ...defaults(), decided: false });
+    const { analytics, marketing, decided } = decide();
+    return finish({ analytics, marketing, decided });
 }
 
 function finish(s) {
@@ -82,6 +84,7 @@ export function configureConsent({ region, consentDefault, version, hasTags } = 
     const prev = state;
     state = compute();
     googleUpdate(state);
+    forgetVendors(state);
     // Components that read consent before this ran (e.g. tags loading
     // while tracking was still suspended) catch up now.
     if (prev && (prev.analytics !== state.analytics || prev.marketing !== state.marketing)) {
@@ -118,7 +121,8 @@ export function setConsent({ analytics, marketing }) {
     writeCookie({ v: cfg.version, analytics: next.analytics, marketing: next.marketing, at: Date.now() });
     state = next;
     googleUpdate(next);
-    if (prev.marketing && !next.marketing) revokeMarketing();
+    if (!next.marketing) revokeMarketing();
+    forgetVendors(next);
     listeners.forEach((fn) => {
         try {
             fn(next, prev);
@@ -158,6 +162,40 @@ function revokeMarketing() {
     } catch {
         /* vendors may not be loaded */
     }
+}
+
+// Cookies the tools set on this site's own domain. A refusal removes them, also those from an earlier visit.
+const MARKETING_COOKIES = /^(_fbp|_fbc|_gcl_[a-z]+|_ttp|_tt_enable_cookie|_uetsid|_uetvid|_uetmsclkid|_pin_unauth|_epik|_scid|_scid_r|_rdt_uuid|_twclid|_li_fat_id|li_fat_id|_kla_id|cto_bundle)$/;
+const ANALYTICS_COOKIES = /^(_ga|_ga_.+|_gid|_gat.*|_clck|_clsk|_hj.*)$/;
+
+function forgetVendors(s) {
+    if (typeof document === "undefined" || (s.marketing && s.analytics)) return;
+    try {
+        const host = location.hostname.split(".");
+        const domains = ["", ...host.map((_, i) => host.slice(i).join(".")).filter((d) => d.includes("."))];
+        for (const name of document.cookie.split("; ").map((c) => c.split("=")[0])) {
+            if (!((!s.marketing && MARKETING_COOKIES.test(name)) || (!s.analytics && ANALYTICS_COOKIES.test(name)))) continue;
+            for (const d of domains) document.cookie = `${name}=; Max-Age=0; Path=/${d ? `; Domain=${d}` : ""}`;
+        }
+    } catch {
+        /* blocked cookies: nothing was stored either */
+    }
+}
+
+/* A container that was loaded with its tags held keeps them held until the next full page load, and a
+   vendor script that is running can't be unloaded. So one reload, only from the banner's buttons, only
+   when the choice was really stored, and never over something the visitor has typed. */
+export function reloadForConsent(prev, next) {
+    const start = next.marketing && window.__cmsTagsHeld;
+    const stop = prev.marketing && !next.marketing && ((window.__cmsGtm && !window.__cmsTagsHeld) || window.fbq || window.ttq || window.lintrk);
+    if (!(start || stop)) return false;
+    const saved = readCookie();
+    if (!saved || Boolean(saved.marketing) !== next.marketing) return false;
+    const typed = [...document.querySelectorAll("textarea, input")].some((el) =>
+        (el.tagName === "TEXTAREA" || ["text", "email", "tel", "password", "url", "search"].includes(el.type)) && el.value.trim() !== "" && el.offsetParent);
+    if (typed) return false;
+    window.setTimeout(() => window.location.reload(), 250); // consent updates already on their way get out first
+    return true;
 }
 
 // Verification runs force a consent state (granted, or denied for the

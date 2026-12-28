@@ -151,7 +151,14 @@ consent (UK GDPR / PECR, EU GDPR / ePrivacy). The site handles it:
    `other` (follows Settings → Tracking → **Consent default**).
 3. Google tags start in Consent Mode "denied" and update when the visitor
    chooses; Meta, TikTok and LinkedIn don't load at all without consent;
-   nothing is stored on the visitor's device without consent.
+   nothing is stored on the visitor's device without consent. Tags that you or
+   an agency add **inside Tag Manager** (other than Google's own) and code
+   pasted under "Other tags" wait for marketing consent as well. After
+   "Accept all" the page loads once more, so that they can start.
+   Whether that holds on your live site only a real browser can see: run
+   `SITE_URL=https://your-domain node consent-tags.mjs` in
+   `frontend-kit/acceptance`, or the scheduled tracking checks, whose answer
+   appears in the launch check. Run it again after every change in Tag Manager.
 4. Your privacy/cookie policy must mention analytics cookies, enquiry
    records and how long you keep them. Suggested wording:
 

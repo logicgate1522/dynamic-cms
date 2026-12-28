@@ -22,6 +22,8 @@
 
 import { chromium } from "playwright";
 
+import { checkConsentTags } from "./consent-tags.mjs";
+
 const SITE = (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 const API = `${(process.env.API_URL || "http://localhost:8000").replace(/\/+$/, "")}/api`;
 const SECRET = process.env.RUNNER_SECRET || process.env.REVALIDATE_SECRET || "";
@@ -91,6 +93,19 @@ for (const test of tests) {
         extra.push({ conversion: test.conversion, step: "trigger", status: "fail", detail: `runner: ${err.message.split("\n")[0]}` });
     }
     await context.close();
+}
+// R32 with the real container: does anything run, or stay, without consent? The launch check shows the answer.
+const pasted = ["customHead", "customBodyStart", "customBodyEnd"].some((k) => (a[k] || []).length);
+if (Object.values(tools).some(Boolean) || pasted) {
+    process.stdout.write("… tags and cookies without consent ");
+    const wrong = [];
+    try {
+        await checkConsentTags({ browser, site: SITE, gtmId: tools.gtm ? String(a.gtmId).trim() : "", check: (name, ok, detail) => { if (!ok) wrong.push(`${name}${detail ? ` (${detail})` : ""}`); } });
+    } catch (err) {
+        wrong.push(`the check could not run: ${err.message.split("\n")[0]}`);
+    }
+    console.log(wrong.length ? `FAIL\n    ${wrong.join("\n    ")}` : "ok");
+    extra.push({ conversion: "_consent:tags", step: "sent", status: wrong.length ? "fail" : "ok", detail: wrong.join("; ") || "nothing before consent, nothing after a refusal; the tags run after “Accept all”" });
 }
 await browser.close();
 

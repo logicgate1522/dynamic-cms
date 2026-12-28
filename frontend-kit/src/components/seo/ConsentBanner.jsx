@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { useCms } from "@/components/cms/useCms";
-import { configureConsent, getConsent, needsBanner, openConsentSettings, setConsent } from "@/lib/consent";
+import { configureConsent, getConsent, needsBanner, openConsentSettings, reloadForConsent, setConsent } from "@/lib/consent";
 
 /* =========================================
    Cookie consent banner (R32). Shown when any tracking tag is set and the
@@ -73,8 +73,11 @@ export default function ConsentBanner({ consent = null }) {
     if (hidden || !open) return null;
 
     const done = (c) => {
-        setConsent(c);
-        if (!editMode) setOpen(false);
+        const prev = getConsent();
+        const next = setConsent(c);
+        if (editMode) return;
+        setOpen(false);
+        reloadForConsent(prev, next);
     };
 
     const button = "inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-[14px]";
