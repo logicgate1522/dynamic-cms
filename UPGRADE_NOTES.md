@@ -1,5 +1,6 @@
 # Upgrade Notes — Pages in more than one language
 
+- `cms.css`: the admin bar is not shown while a dialog of the site is open (CMS-053).
 - New site file `lib/languages.js`; as delivered it changes nothing. Take `components/cms/useCms.jsx` and `CmsSection.jsx`. A site that had changed those two files moves its
   translations into `lib/languages.js` and takes the kit's files again.
 

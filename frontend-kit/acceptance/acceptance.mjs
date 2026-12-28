@@ -565,6 +565,15 @@ try {
     await bar().waitFor({ timeout: 15000 });
     const barBox = await bar().boundingBox();
     check("responsive: admin bar fits a phone screen", !!barBox && barBox.x >= 0 && barBox.x + barBox.width <= 391);
+    // A window of the site itself keeps its buttons free, also at the bottom of a phone; one that is only prepared (hidden, inert) does not count.
+    const barWith = (attributes) => page.evaluate((html) => {
+        document.body.insertAdjacentHTML("beforeend", html);
+        const shown = getComputedStyle(document.querySelector("[data-cms-adminbar]")).display !== "none";
+        document.getElementById("cms-test-window").remove();
+        return shown;
+    }, `<div id="cms-test-window" role="dialog" aria-modal="true" ${attributes}></div>`);
+    const steps = [await barWith(""), await barWith("inert"), await barWith("hidden")];
+    check("the admin bar leaves a window of the site alone", steps.join() === "false,true,true", steps.join());
     const more = bar().getByRole("button", { name: /More/ });
     check("responsive: secondary admin actions collapse behind “More” on phones", (await more.count()) === 1);
     const phoneRows = await page.locator("[data-cms-bar-row]").evaluate((row) => new Set([...row.querySelectorAll(":scope > button, :scope > a, :scope > div > button")]
