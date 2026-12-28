@@ -123,6 +123,9 @@ class UploadedImage(models.Model):
     focal_x = models.FloatField(default=0.5)
     focal_y = models.FloatField(default=0.5)
 
+    # An empty scene can say where a product belongs in it: {"width", "centre", "bottom"} in percent (place_product_on_scene)
+    product_place = models.JSONField(null=True, blank=True)
+
     # Best-effort back-references: [{"type": "...", "ref": "..."}]
     usage = models.JSONField(default=list, blank=True)
 

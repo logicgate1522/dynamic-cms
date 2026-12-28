@@ -118,11 +118,17 @@ def move_images(ctx, args: Move):
                    recovery='Move them back to the folders named in changes.')
 
 
+GUESS = {'width': 35, 'centre': 50, 'bottom': 75}
+LOOK_FIRST = ('Look at the picture in this answer before you show it to the user. Does the product stand wholly on ONE surface (or hang on the wall), at a believable size, not half '
+              'in front of an edge or in the air? If not, call the tool again with better numbers and delete the poor one with delete_image. When it is right and the user likes it, keep the '
+              'numbers with the scene: update_image_details with product_place. The product itself was not redrawn. Is this a way it is really used? Then ask the user.')
+
+
 class Place(Args):
     scene_image_id: int = Field(ge=1, description='A picture from the library WITHOUT the product: an empty wall, a shelf, a table')
-    width_percent: int = Field(35, ge=5, le=95, description='Width of the product, in percent of the scene')
-    centre_percent: int = Field(50, ge=0, le=100, description='Middle of the product from the left')
-    bottom_percent: int = Field(75, ge=5, le=100, description='Lower edge of the product from the top: where it stands or hangs')
+    width_percent: int | None = Field(None, ge=5, le=95, description='Width of the product, in percent of the scene. Leave the three numbers out to use the place kept with the scene')
+    centre_percent: int | None = Field(None, ge=0, le=100, description='Middle of the product from the left')
+    bottom_percent: int | None = Field(None, ge=5, le=100, description='Lower edge of the product from the top: where it stands or hangs')
     shadow: Literal['none', 'stands', 'hangs'] = Field('stands', description='A soft shadow under it (stands) or behind it (hangs). Only a use the product really has')
     alt_text: str = Field(min_length=3, max_length=255, description='What the finished picture shows')
 
@@ -141,12 +147,18 @@ def stored(pk):
 
 def placed(ctx, args, product, source):
     """Put the untouched product onto the scene, save the picture in the library, and show it."""
-    data, facts = files.place(stored(args.scene_image_id), product, args.width_percent, args.centre_percent, args.bottom_percent, args.shadow)
+    scene = stored(args.scene_image_id)
+    kept = UploadedImage.objects.get(pk=args.scene_image_id).product_place or {}
+    asked = {'width': args.width_percent, 'centre': args.centre_percent, 'bottom': args.bottom_percent}
+    place = {k: v if v is not None else kept.get(k, GUESS[k]) for k, v in asked.items()}
+    guessed = [f'{k}_percent' for k, v in asked.items() if v is None and k not in kept]
+    data, facts = files.place(scene, product, place['width'], place['centre'], place['bottom'], args.shadow)
     upload = SimpleUploadedFile(f'scene-{secrets.token_hex(6)}.jpg', data, content_type='image/jpeg')
     saved = ctx.call(UploadedImageViewSet, method='POST', data={'category': 'composed', 'alt_text': args.alt_text, 'caption': f'Made from {source} on image {args.scene_image_id}'}, files={'image': upload})
     return Outcome(data={'image_id': saved['id'], 'image_url': saved.get('image_url'), 'folder': 'composed', **facts,
+                         'place': {f'{k}_percent': v for k, v in place.items()}, 'place_guessed': guessed,
                          'made_of': {'product': source, 'scene_image_id': args.scene_image_id}}, image=files.for_the_model(data), resource=f'image:{saved["id"]}',
-                   warnings=['The product itself was not redrawn. Check the size against the room, the light and the place: is this a way it is really used? Then ask the user.'],
+                   warnings=[([f'NOT READY to show: {", ".join(guessed)} was only a guess; nobody has looked at this scene. '] if guessed else [''])[0] + LOOK_FIRST],
                    recovery='Delete it with delete_image.')
 
 

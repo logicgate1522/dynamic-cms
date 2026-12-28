@@ -33,6 +33,14 @@ class UploadedImageSerializer(serializers.ModelSerializer):
         validate_upload(value)
         return value
 
+    def validate_product_place(self, value):
+        if value is None:
+            return value
+        if not isinstance(value, dict) or set(value) - {"width", "centre", "bottom"} or any(
+                isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 100 for v in value.values()):
+            raise serializers.ValidationError("Give width, centre and bottom, each a number from 0 to 100.")
+        return value
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data.setdefault("duplicate", False)

@@ -31,19 +31,24 @@ class ImageSearch(Args):
 
 @capability('list_images', scope='media:read', title='List images')
 def list_images(ctx, args: ImageSearch):
-    """Uploaded images, newest first, 30 at a time."""
-    from django.db.models import Q
+    """Uploaded images, newest first, 30 at a time. Every word of `search` must appear; without a hit the answer names the folders."""
+    from django.db.models import Count, Q
     rows = UploadedImage.objects.all()
     if args.missing_alt_text:
         rows = rows.filter(alt_text='')
     if args.folder:
         rows = rows.filter(category__iexact=args.folder)
-    if args.search:
-        rows = rows.filter(Q(alt_text__icontains=args.search) | Q(title__icontains=args.search) | Q(category__icontains=args.search) | Q(image__icontains=args.search))
+    for word in args.search.split():
+        rows = rows.filter(Q(alt_text__icontains=word) | Q(title__icontains=word) | Q(caption__icontains=word) | Q(category__icontains=word) | Q(image__icontains=word))
     total, start = rows.count(), (args.page - 1) * 30
     ids = list(rows.values_list('pk', flat=True)[start:start + 30])
     items = [ctx.call(RetrieveImage, pk=pk) for pk in ids]
-    return {'total': total, 'page': args.page, 'images': [{k: i.get(k) for k in SHOWN} for i in items], 'more': total > start + 30}
+    found = {'total': total, 'page': args.page, 'images': [{k: i.get(k) for k in SHOWN} for i in items], 'more': total > start + 30}
+    if total or not (args.search or args.folder):
+        return found
+    folders = [{'folder': r['category'], 'images': r['n']} for r in UploadedImage.objects.values('category').annotate(n=Count('pk')).order_by('category')]
+    return {**found, 'folders': folders[:60], 'next': 'Nothing found, which does not mean there is no such picture: the search reads only the words people wrote about it. '
+            'Open a likely folder with `folder` and no `search` (list_image_folders lists them all), or look at a picture with view_image.'}
 
 
 class OneImage(Args):
@@ -54,7 +59,7 @@ class OneImage(Args):
 def get_image(ctx, args: OneImage):
     """One image with its details and where the website uses it."""
     image = ctx.call(RetrieveImage, pk=args.image_id)
-    return {**{k: image.get(k) for k in SHOWN}, 'usage': ctx.call(ImageUsageView, pk=args.image_id)['usage']}
+    return {**{k: image.get(k) for k in SHOWN}, 'product_place': UploadedImage.objects.get(pk=args.image_id).product_place, 'usage': ctx.call(ImageUsageView, pk=args.image_id)['usage']}
 
 
 @capability('view_image', scope='media:read', title='Look at an image', picture=True)
@@ -101,15 +106,22 @@ def create_image_upload_link(ctx, args: UploadLink):
     return Outcome(data={'upload_url': settings.MCP_ISSUER_URL + reverse('mcp-upload', args=[raw]), 'expires_at': row.expires_at, 'images': args.images})
 
 
+class ProductPlace(Args):
+    width: int = Field(ge=5, le=95, description='Width of the product, in percent of the scene')
+    centre: int = Field(ge=0, le=100, description='Middle of the product from the left, in percent')
+    bottom: int = Field(ge=5, le=100, description='Lower edge of the product from the top, in percent')
+
+
 class ImageDetails(OneImage):
     alt_text: str | None = Field(None, min_length=3, max_length=255)
     title: str | None = Field(None, max_length=255)
     caption: str | None = Field(None, max_length=500)
+    product_place: ProductPlace | None = Field(None, description='Only for an empty scene: where a product stands well in it. Used when a product is placed without numbers')
 
 
 @capability('update_image_details', scope='media:manage', title='Edit image details', risk=WRITE)
 def update_image_details(ctx, args: ImageDetails):
-    """Change an image's alt text, title or caption. This is LIVE at once wherever the image takes its text from the library."""
+    """Change an image's alt text, title or caption, or keep the good place for a product in an empty scene. Texts are LIVE at once wherever the image takes them from the library."""
     patch = args.model_dump(exclude={'image_id'}, exclude_none=True)
     if not patch:
         raise ToolError('invalid_input', 'Give at least one field to change.')

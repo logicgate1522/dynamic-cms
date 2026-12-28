@@ -272,7 +272,8 @@ reading tool, or open a page of this server. It cannot approve. Test: `python mc
 connector in each app: the link between a tool and its panel is part of the tool list.
 
 **Real product pictures.** Image generators redraw products. `place_product_on_scene` puts the real cut-out (transparent PNG or WebP) onto a scene without the product. A
-project whose products are not in the image library can call `brand.placed()` with its own picture, as `place_product_on_scene` does.
+project whose products are not in the image library can call `brand.placed()` with its own picture, as `place_product_on_scene` does. A scene can keep the place where a product
+stands well in it (`update_image_details` with `product_place`); without it the answer calls its numbers a guess.
 
 **Headlines in pieces.** `read_page` and `get_content` list every headline as visitors read it, with all the fields it is made of and words that are part of
 the design (`headlines`). `get_content` looks at the page once per text for that. Changing one piece of a headline brings a warning.

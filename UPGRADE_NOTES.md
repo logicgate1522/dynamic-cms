@@ -1,3 +1,7 @@
+# Upgrade Notes — A scene knows where the product stands
+
+- Migration `api/0015_scene_place`: one empty column, `UploadedImage.product_place`. Take `mcp_access/`, `api/models.py` and `api/serializers.py`; refresh the tool list in connected apps (CMS-050).
+
 # Upgrade Notes — Tags inside Tag Manager wait for consent
 
 - Take `components/seo/Analytics.jsx`, `ConsentBanner.jsx`, `RawHtmlInjector.jsx`, `lib/consent.js` and `lib/consentRegions.js` together, and `api/launch_check.py` (CMS-049). No migration.

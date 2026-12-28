@@ -137,6 +137,38 @@ class Pictures(McpTestCase):
         self.assertEqual((row.category, row.alt_text, row.caption), ('composed', 'A lamp on a table', f'Made from image {product.pk} on image {scene.pk}'))
         self.assertTrue(base64.b64decode(made['image']['data']).startswith(b'\xff\xd8'))
 
+    def test_a_scene_keeps_its_own_good_place(self):
+        """CMS-050: with nothing given, the product stood half on the floor and half in front of a platform, and the answer called it done."""
+        scene, product = self.store(picture((1000, 800), 'white'), 'scenes'), self.store(picture((500, 500), None, hole=50))
+        ask = {'scene_image_id': scene.pk, 'product_image_id': product.pk, 'alt_text': 'A lamp on a table'}
+        def made(**more):
+            r = self.ok('place_product_on_scene', {**ask, **more})
+            self.addCleanup(lambda: UploadedImage.objects.get(pk=r['data']['image_id']).image.delete(save=False))
+            return r['data'], ' '.join(r['warnings'])
+        data, said = made()
+        self.assertEqual(data['place_guessed'], ['width_percent', 'centre_percent', 'bottom_percent'])
+        self.assertIn('NOT READY to show', said)
+        self.assertIn('Look at the picture in this answer before you show it', said)
+        place = {'width': 30, 'centre': 74, 'bottom': 77}
+        self.ok('update_image_details', {'image_id': scene.pk, 'product_place': place})
+        self.assertEqual(self.ok('get_image', {'image_id': scene.pk})['data']['product_place'], place)
+        data, said = made()
+        self.assertEqual((data['place'], data['place_guessed']), ({'width_percent': 30, 'centre_percent': 74, 'bottom_percent': 77}, []))
+        self.assertNotIn('NOT READY', said)
+        self.assertEqual(data['product']['top'] + data['product']['height'], 616)
+        self.assertEqual(made(width_percent=20)[0]['place'], {'width_percent': 20, 'centre_percent': 74, 'bottom_percent': 77}, 'what is asked for wins')
+        self.refused('invalid_input', 'update_image_details', {'image_id': scene.pk, 'product_place': {**place, 'bottom': 300}})
+
+    def test_a_search_without_a_hit_names_the_folders(self):
+        """CMS-050: a search for a word nobody had written down looked like "there is no such picture"."""
+        row = self.store(picture((20, 20), 'red'), 'scenes')
+        UploadedImage.objects.filter(pk=row.pk).update(alt_text='An empty room with a round platform')
+        none = self.ok('list_images', {'search': 'marble'})['data']
+        self.assertEqual((none['images'], none['folders']), ([], [{'folder': 'scenes', 'images': 1}]))
+        self.assertIn('list_image_folders', none['next'])
+        self.assertEqual(self.ok('list_images', {'search': 'platform empty'})['data']['total'], 1)
+        self.assertNotIn('folders', self.ok('list_images', {'search': 'platform'})['data'])
+
     def test_folders(self):
         a, b = self.store(picture((20, 20), 'red')), self.store(picture((20, 20), 'blue'))
         self.ok('move_images', {'image_ids': [a.pk], 'folder': 'logos'})
