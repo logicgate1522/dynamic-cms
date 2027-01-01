@@ -1,5 +1,6 @@
 # Upgrade Notes — The project's own user model; two gate fixes
 
+- Journeys records a lead from the stored submission and builds funnels only for lead forms (CMS-064); the tracking library no longer takes review quotes for customer types (CMS-065). Take `api/`; no migration.
 - `FRONTEND_REVALIDATE_URL` may list several webhooks separated by commas (CMS-063): a backend behind two domains refreshes both sites.
 - `api/models.py`: `CustomUser` is swappable and every CMS key follows `settings.AUTH_USER_MODEL` (CMS-060). A project that keeps
   `auth.User` (or its own model) mounts the CMS without switching users; `api_customuser` is then never created. Projects that use

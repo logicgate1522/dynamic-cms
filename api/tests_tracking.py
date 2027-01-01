@@ -999,3 +999,21 @@ class ContactAtTheSameTimeTests(TransactionTestCase):
             second.join(20)
         contact.refresh_from_db()
         self.assertEqual((answers, contact.status, [n["text"] for n in contact.notes]), ([200, 200], "contacted", ["Called"]))
+
+
+class SegmentDetectionTests(TrackingBase):
+    """CMS-065: stories and reviews are not customer types; only short names in a 'who we help' block are."""
+
+    def test_quotes_and_empty_items_are_not_segments(self):
+        from .site_facts import get_facts
+        from .tracking_library import build_plan
+        TrackingScan.objects.update_or_create(pk=1, defaults={"data": {"pages": [
+            {"path": "/", "title": "Home", "blocks": [
+                {"name": "who-we-help", "heading": "Who we help", "itemLabels": ["Contractors", "", "A very long sentence that is clearly somebody's quote about us."]},
+                {"name": "client-stories", "heading": "Client stories", "itemLabels": ["Back to running after ten years", "Sam"]}]},
+            {"path": "/contact", "title": "Contact", "forms": [{"name": "quote"}]}]}})
+        plan = build_plan(get_facts())
+        labels = [s["label"] for s in plan["segments"] if s.get("match", {}).get("blocks")]
+        self.assertIn("Contractors", labels)
+        self.assertFalse({"", "Sam", "Back to running after ten years"} & set(labels))
+        self.assertFalse(any("client-stories" in s["match"]["blocks"] for s in plan["segments"]))

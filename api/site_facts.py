@@ -23,6 +23,8 @@ FAQ_RE = re.compile(r"(^|/)(faqs?|help|questions)(/|$)", re.I)
 ABOUT_RE = re.compile(r"(^|/)(about|team|our-story|who-we-are)(/|$)", re.I)
 PRICING_RE = re.compile(r"pric|fee|plan|package|cost", re.I)
 SEGMENT_BLOCK_RE = re.compile(r"who|help|audience|industr|sector|client|customer", re.I)
+# Reviews and stories name clients too, but their items are quotes, not customer types (CMS-065).
+NOT_SEGMENT_BLOCK_RE = re.compile(r"stor(y|ies)|testimon|review|quote|case-stud|results?\b|rating|feedback", re.I)
 
 CURRENCY_BY_COUNTRY = {"GB": "GBP", "US": "USD", "IE": "EUR", "DE": "EUR", "FR": "EUR", "ES": "EUR", "IT": "EUR",
                        "NL": "EUR", "BE": "EUR", "AT": "EUR", "PT": "EUR", "FI": "EUR", "CA": "CAD", "AU": "AUD",
@@ -182,7 +184,8 @@ def merge_scan(facts, scan):
                 info["paths"].append(path)
             if PRICING_RE.search(name) or PRICING_RE.search(b.get("heading") or ""):
                 pricing.append({"block": name, "path": path})
-            if SEGMENT_BLOCK_RE.search(name) or SEGMENT_BLOCK_RE.search(b.get("heading") or ""):
+            if (SEGMENT_BLOCK_RE.search(name) or SEGMENT_BLOCK_RE.search(b.get("heading") or "")) and not (
+                    NOT_SEGMENT_BLOCK_RE.search(name) or NOT_SEGMENT_BLOCK_RE.search(b.get("heading") or "")):
                 segment_blocks.append({"block": name, "path": path, "items": b.get("itemLabels") or []})
         for c in page.get("ctas") or []:
             ctas.append({"label": str(c.get("label") or "")[:60], "target": norm_path(c.get("target")), "block": c.get("block") or "", "path": path})

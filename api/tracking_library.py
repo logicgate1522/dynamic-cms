@@ -186,7 +186,13 @@ def _segments(facts):
                              "createdBy": "library"})
     for sb in facts.get("segmentBlocks") or []:
         for label in sb.get("items") or []:
+            label = str(label or "").strip()
+            # A customer type is a short name ("Contractors"), never empty and never a sentence (CMS-065).
+            if not label or len(label) > 40 or len(label.split()) > 5 or label.endswith((".", "!", "?")):
+                continue
             sid = slug_id(label)
+            if not sid:
+                continue
             match = next((s for s in segments if s["id"] == sid or set(words(s["label"])) & set(words(label))), None)
             if match:
                 if sb["block"] not in match["match"]["blocks"]:
