@@ -344,3 +344,5 @@ def nightly():
     VerificationRun.objects.filter(created_at__lt=now - timedelta(days=60)).delete()
     VerificationRun.objects.filter(trigger="acceptance", created_at__lt=now - timedelta(days=1)).delete()
     VerificationRun.objects.filter(status__in=("pending", "running"), created_at__lt=now - timedelta(hours=2)).update(status="error")
+    from .journeys import purge as purge_journeys
+    purge_journeys(now)

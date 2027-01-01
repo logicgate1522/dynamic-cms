@@ -23,6 +23,7 @@
 ========================================= */
 
 import { notePageTime } from "@/lib/intentProfile";
+import { journeyFlush, journeyLeave } from "@/lib/journey";
 import { flush, track, trackingPlan } from "@/lib/track";
 
 const DOWNLOAD_RE = /\.(pdf|docx?|xlsx?|csv|zip|pptx?|txt|rtf|odt|ods)(\?|#|$)/i;
@@ -278,6 +279,7 @@ function leavePage() {
     if (!page) return;
     tick();
     notePageTime(page.visible);
+    journeyLeave(page.path, page.visible, page.maxScroll);
     abandonForms();
     for (const t of timers.values()) clearTimeout(t);
     timers.clear();
@@ -315,6 +317,14 @@ export function startCapture() {
     window.addEventListener("pagehide", () => {
         leavePage();
         flush();
+        journeyFlush();
+    });
+    // Phones often never fire pagehide: when the tab is hidden, the reading time so far goes out (the server keeps the longest).
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "hidden" || !page) return;
+        tick();
+        journeyLeave(page.path, page.visible, page.maxScroll);
+        journeyFlush();
     });
     window.addEventListener("pageshow", (e) => e.persisted && startPage());
     setInterval(tick, 1000);

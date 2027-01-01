@@ -179,6 +179,7 @@ def run_launch_check():
 
     # 2c. Tracking plan, checks and connections (R31–R33).
     tracking_items(site, add)
+    journeys_items(add)
 
     # 3. Leads must reach someone: FormSubmit (Settings → Form notifications)
     #    is the standard; backend SMTP (FORM_NOTIFICATION_EMAIL) is optional.
@@ -319,6 +320,25 @@ def consent_tags_item(analytics, add):
     elif last.status != "ok":
         add("consent-tags", "blocker", "Tags run, or cookies stay, without the visitor's consent", last.detail[:600],
             "Update the site to the current kit. If it stays, remove the named tag from the Tag Manager container. " + how)
+
+
+def journeys_items(add):
+    """R36: the site's own record of visits and funnels."""
+    from .journeys import health
+    h = health()
+    if not h["enabled"]:
+        add("journeys-off", "warning", "Journeys is switched off",
+            "The site keeps no record of visits, so you can't see where people come from, how far they get or where they stop.",
+            "Site tools → Journeys → Settings → switch it on. See LAUNCH_GUIDE.md, Journeys.")
+        return
+    if h["lastVisit"] is None:
+        add("journeys-silent", "warning", "Journeys has not recorded a visit yet",
+            "No visit has reached the CMS. The site may run an older kit without lib/journey.js, or its address is not the Public site URL.",
+            "Open the site in a private window, then Site tools → Journeys → Live. See LAUNCH_GUIDE.md, Journeys.")
+    if not h["funnels"]:
+        add("journeys-funnels", "warning", "No funnels yet",
+            "Funnels show how many visitors go from arriving to enquiring, step by step, and where they stop.",
+            "Site tools → Journeys → Funnels → Build from the site. See LAUNCH_GUIDE.md, Journeys.")
 
 
 def tracking_items(site, add):

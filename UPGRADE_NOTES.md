@@ -1,3 +1,19 @@
+# Upgrade Notes — Journeys: the whole customer journey (R36)
+
+- **New rule R36** (spec §0, five places) and gate lines in `tracking-edge.mjs` section J; rules go to R1–R36.
+- Migration `api/0016_journeys` (five new tables). Take `api/` (new `journeys.py`, `journey_views.py`, `tests_journeys.py`; changed
+  `urls.py`, `models.py`, `contacts.py`, `contact_views.py`, `tracking_views.py`, `tracking_verify.py`, `launch_check.py`, `throttles.py`,
+  `views.py`), `mcp_access/` (new `capabilities/journeys.py`, scopes `analytics:read` and `analytics:manage`) and the kit
+  (new `lib/journey.js`, `app/admin/journeys/page.jsx`, `components/admin/journeys/*`; changed `lib/track.js`, `lib/trackCapture.js`,
+  `components/cms/SiteTools.jsx`, `components/admin/AdminShell.jsx`, `components/admin/contacts/ContactsPanel.jsx`).
+- Add the throttle rate `'journeys': os.getenv('THROTTLE_RATE_JOURNEYS', '120/minute')` to `DEFAULT_THROTTLE_RATES` (a fallback exists).
+- **Behaviour change:** every visit is now recorded first-party (`journeys/collect/`). Without analytics consent nothing is stored on the
+  device and the server keeps a key that changes daily; switch cookieless counting or Journeys off in Site tools → Journeys → Settings.
+  Add the privacy sentence from LAUNCH_GUIDE.md §6. The tracking worker's nightly run purges old visits (13 months; steps 6 months).
+- Refresh the tool list in every connected chat app (new tools); on a locked site tick them on `/mcp-admin/tools/`.
+- The launch check names "Journeys has not recorded a visit yet", "No funnels yet" and "Journeys is switched off".
+- `sync_kit.py` now lists `SetupCard.jsx`, `GtmGuide.jsx` and `AskAssistant.jsx` (CMS-059): a sync no longer deletes them, and kit-verbatim compares them.
+
 # Upgrade Notes — Named system for browser checks
 
 - In the project's GitHub workflows replace `ubuntu-latest` with a named system (CMS-057): `ubuntu-24.04` for jobs with a browser, also in a copy of `tracking-checks.github-workflow.yml`; for a job that

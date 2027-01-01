@@ -299,6 +299,7 @@ REST_FRAMEWORK = {
         'form_submit': os.getenv('THROTTLE_RATE_FORM_SUBMIT', '5/minute'),
         # Tracking beacons (R31) and verification results (token-gated).
         'events': os.getenv('THROTTLE_RATE_EVENTS', '60/minute'),
+        'journeys': os.getenv('THROTTLE_RATE_JOURNEYS', '120/minute'),
         'verify': os.getenv('THROTTLE_RATE_VERIFY', '240/minute'),
         # Admin login — brute-force resistance independent of form_submit.
         'login': os.getenv('THROTTLE_RATE_LOGIN', '10/minute'),

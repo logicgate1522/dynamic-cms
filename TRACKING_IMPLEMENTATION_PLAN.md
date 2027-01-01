@@ -49,8 +49,13 @@ first, then applied to the reference site. Everything below is generic.
   optional plugin hook only (§12.9).
 - **Recording every click or mouse move:** Clarity and Hotjar do this. They
   are supported by ID, gated by consent.
-- **Rebuilding GA4 reports inside the CMS.** The CMS keeps only daily
-  aggregate counts, for health checks and "last seen".
+- **Rebuilding GA4 reports inside the CMS.** Changed by R36 (Journeys): the
+  CMS now keeps its own record of visits and their steps so staff can see
+  funnels and whole journeys without a Google account. It stays first-party,
+  pseudonymous and bounded: no IP, user agent or personal data is stored;
+  without consent a visit is joined up by a key that changes daily and
+  cannot be followed to another day; retention is an owner setting. GA4 and
+  the ad tools still get the events through the tracking plan.
 - **Bypassing ad-platform policy** (special ad categories, audience
   restrictions). Sync reports refusals; it never works around them.
 

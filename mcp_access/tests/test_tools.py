@@ -467,3 +467,39 @@ class PictureFacts(SimpleTestCase):
         facts = files.facts(out.getvalue())
         self.assertEqual((facts['width'], facts['height'], facts['shape'], facts['transparent_background']), (300, 100, 'landscape', True))
         self.assertEqual(facts['main_colours'][0]['colour'], '#c81010')
+
+
+class Journeys(McpTestCase):
+    """R36: traffic, funnels, flows and single visits, without personal details."""
+    def setUp(self):
+        super().setUp()
+        from api.models import JourneyEvent, JourneySession, JourneyVisitor
+        from django.utils import timezone
+        now = timezone.now()
+        visitor = JourneyVisitor.objects.create(key='k' * 40, remembered=True, sessions=1)
+        self.visit = JourneySession.objects.create(sid='a' * 32, visitor=visitor, started_at=now, last_at=now, landing_path='/',
+                                                   exit_path='/contact', pages=2, channel='organic_search', stage=5, converted=True)
+        for seq, (name, path) in enumerate((('page_view', '/'), ('page_view', '/contact'), ('generate_lead', '/contact')), 1):
+            JourneyEvent.objects.create(session=self.visit, seq=seq, at=now, name=name, path=path)
+
+    def test_the_reads_answer(self):
+        for tool, args in (('get_site_analytics', {}), ('list_funnels', {}), ('get_journey_flow', {}), ('get_page_performance', {}),
+                           ('list_visits', {'reached_stage': 5}), ('get_live_visitors', {})):
+            with self.subTest(tool=tool):
+                self.ok(tool, args)
+        self.assertEqual(self.ok('get_site_analytics')['data']['kpis']['conversions'], 1)
+        visit = self.ok('get_visit', {'sid': self.visit.sid})['data']
+        self.assertEqual([s['name'] for s in visit['steps']], ['page_view', 'page_view', 'generate_lead'])
+        self.assertNotIn('contactId', visit)
+
+    def test_a_funnel_is_saved_and_reported(self):
+        saved = self.ok('save_funnel', {'label': 'Home to lead', 'steps': [
+            {'label': 'Home', 'any': [{'event': 'page_view', 'path': '/'}]},
+            {'label': 'Lead', 'any': [{'event': 'generate_lead'}]}]})['data']
+        report = self.ok('get_funnel_report', {'funnel_id': saved['id'], 'breakdown': 'channel'})['data']
+        self.assertEqual([s['reached'] for s in report['steps']], [1, 1])
+        self.assertEqual(report['breakdown']['rows'][0]['key'], 'organic_search')
+
+    def test_reading_needs_the_analytics_scope(self):
+        result = self.run_tool('get_site_analytics', {}, scopes=['cms:read'])
+        self.assertNotEqual(result.get('status'), 'completed')

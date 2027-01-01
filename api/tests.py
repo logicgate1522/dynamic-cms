@@ -1001,6 +1001,7 @@ class PermissionAuditTests(APITestCase):
         "auth-logout": "ends the caller's own session; a no-op when anonymous",
         "events-ingest": "tracking beacon (R31): throttled (events), origin-checked, size-capped, allowlisted names",
         "events-forget": "consent withdrawn: unlinks a visitor id; throttled + origin-checked",
+        "journeys-collect": "journey beacon (R36): throttled (journeys), origin-checked, size-capped, bots/staff dropped, no personal data",
         "tracking-verify-results": "verification results: authorised by a signed, short-lived run token",
     }
 
@@ -2864,3 +2865,19 @@ class OriginalContentIsKeptTests(APITestCase):
                 change()
                 self.assertEqual(self.client.get("/api/home/seeded/").data, {"heading": "New"})
                 self.assert_original_restorable()
+
+
+class KitManifestTests(APITestCase):
+    """CMS-059: every kit file is in sync_kit.py, or a sync deletes it and kit-verbatim never checks it."""
+
+    def test_every_kit_file_is_listed(self):
+        import ast
+        from pathlib import Path
+        kit = Path(__file__).resolve().parent.parent / "frontend-kit"
+        tree = ast.parse((kit / "sync_kit.py").read_text())
+        listed = set()
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in ("CORE", "ADAPT", "KEPT"):
+                listed.update(ast.literal_eval(node.value))
+        files = {str(p.relative_to(kit / "src")) for p in (kit / "src").rglob("*") if p.is_file()} - {"lib/brand.js"}
+        self.assertEqual(sorted(files - listed), [], "add these to CORE (or ADAPT/KEPT) in frontend-kit/sync_kit.py")

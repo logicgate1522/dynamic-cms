@@ -18,6 +18,8 @@ SCOPES = {
     'forms:read': 'Read form submissions, which include personal details',
     'forms:manage': 'Mark form submissions as read or spam',
     'tracking:read': 'Read the tracking plan and its health',
+    'analytics:read': 'See traffic, funnels, page-to-page journeys and single visits (no personal details)',
+    'analytics:manage': 'Create and change the funnels shown in Journeys',
     'settings:read': 'Read site settings and launch readiness',
     'settings:manage': 'Change the business name, contact details and other site settings',
 }
@@ -32,7 +34,8 @@ UNIVERSAL_CAPABILITIES = ['mcp_access.capabilities.site', 'mcp_access.capabiliti
                           'mcp_access.capabilities.seo', 'mcp_access.capabilities.media',
                           'mcp_access.capabilities.operations', 'mcp_access.capabilities.approvals',
                           'mcp_access.capabilities.eyes', 'mcp_access.capabilities.jobs',
-                          'mcp_access.capabilities.design', 'mcp_access.capabilities.brand']
+                          'mcp_access.capabilities.design', 'mcp_access.capabilities.brand',
+                          'mcp_access.capabilities.journeys']
 
 
 def _list(name, default):

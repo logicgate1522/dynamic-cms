@@ -14,7 +14,7 @@ instructions the docs already answer.
 ## Job A — "Integrate this CMS into <frontend>"
 
 1. Read `FRONTEND_INTEGRATION_PROMPT.md` in full, starting with "How to use
-   this file". Rules R1–R35 are mandatory; each has a rule card (Must / Never
+   this file". Rules R1–R36 are mandatory; each has a rule card (Must / Never
    / Proven by), a phase that builds it, an anti-pattern and a checklist line.
 2. Read `frontend-kit/MANIFEST.md`. Install the kit verbatim; change only the
    ADAPT files, and only as the manifest says.
@@ -25,7 +25,7 @@ instructions the docs already answer.
    gate (dependencies, kit-verbatim, check-inline, check-sections, production-build,
    visual, acceptance, tracking-edge, verify-tracking, seo-baseline,
    site-audit, report)
-   against the production build and maps the results to R1–R35
+   against the production build and maps the results to R1–R36
    (`rules-map.json`):
    - P0: `node frontend-kit/acceptance/visual.mjs --baseline --dir <frontend>/.gates/visual`
      and `AUDIT_JSON=<frontend>/.gates/seo-baseline.json node frontend-kit/acceptance/site-audit.mjs`
@@ -82,6 +82,10 @@ instructions the docs already answer.
      menus, use "read more"/"click here" anchors, link to a redirected URL,
      or skip the P0 SEO baseline (R34 — Site tools → SEO → Internal links;
      inline links are `[anchor](/path)` in a section's `content`)
+   - add an analytics collector, beacon or visitor id of the site's own, or
+     write funnels/stages in code (R36 — Site tools → Journeys; the kit's
+     `lib/journey.js` records every visit from `track()`, funnels are built
+     from the business with "Build from the site")
    - register site chrome or a multi-route component without `shared: true`
      — also through `withCmsProps` / `cmsCopy` / a helper around them (R5, F1)
    - coerce a controlled input on every keystroke (use `NumberInput`, F2);
@@ -170,6 +174,12 @@ and add one entry to `ISSUE_REGISTRY.md`. Read that file before an audit.
     body copy: `ai_normalize.LINKABLE_FIELDS` / `INTERNAL_LINK`, mirrored by
     `frontend-kit/src/components/dynamic/EditableParagraphs.jsx`. Tests:
     `api/tests_links.py`.
+  - Journeys (R36): first-party visits, funnels and flows — `api/journeys.py`
+    (identity, attribution, stage ladder, funnels, flow, pages, purge),
+    `api/journey_views.py` (`journeys/*`; one public beacon `journeys/collect/`),
+    models `Journey*` in `api/models.py`, MCP tools `mcp_access/capabilities/journeys.py`;
+    kit `lib/journey.js` (fed by `lib/track.js` + `lib/trackCapture.js`) and
+    `components/admin/journeys/*`. Tests: `api/tests_journeys.py`.
   - AI access (R35): `mcp_access/` — `registry.py` (what exists), `gateway.py`
     (the one path every call takes), `tokens.py` (who is calling), `capabilities/`
     (universal tools), `coverage.py`; the protocol service is `mcp_server/` and

@@ -47,7 +47,7 @@ class StaffExemptUserRateThrottle(UserRateThrottle):
 
 
 # Scopes added after a deployment's settings were written still get a limit.
-FALLBACK_RATES = {"events": "60/minute", "verify": "240/minute"}
+FALLBACK_RATES = {"events": "60/minute", "verify": "240/minute", "journeys": "120/minute"}
 
 
 class SiteAwareScopedRateThrottle(ScopedRateThrottle):

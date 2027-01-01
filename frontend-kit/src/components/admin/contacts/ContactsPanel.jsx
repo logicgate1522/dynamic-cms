@@ -5,6 +5,8 @@ import { Fragment, useEffect, useState } from "react";
 import { formatDate, useApi } from "@/components/admin/useApi";
 import { buttonStyles } from "@/components/cms/Drawer";
 import { Empty, input, Pill, Section } from "@/components/admin/tracking/ui";
+import { StageTrack } from "@/components/admin/journeys/charts";
+import { VisitTimeline } from "@/components/admin/journeys/JourneysPanel";
 import { apiFetch, apiRequest } from "@/lib/api";
 
 /* =========================================
@@ -200,6 +202,7 @@ function ContactDetail({ id, onBack }) {
                     </div>
                 ))}
             </Section>
+            {(data.journeys || []).length ? <ContactJourneys visits={data.journeys} /> : null}
             {(data.events || []).length ? (
                 <Section title="Visits since (with their consent)">
                     {data.events.map((e, i) => <p key={i} className="text-[12px] text-[#475569]">{formatDate(e.at)} · {e.name.replace(/_/g, " ")} {e.params?.intent ? `· ${e.params.intent}` : ""} {e.params?.page_path || ""}</p>)}
@@ -353,4 +356,23 @@ function Audit() {
             {data.map((a, i) => <p key={i} className="p-2"><span className="text-[#64748B]">{formatDate(a.at)}</span> · {a.user} · {a.action.replace(/_/g, " ")} {a.target}</p>)}
         </div>
     ) : <Empty>Nothing yet.</Empty>;
+}
+
+/** R36: the visits before (and after) the enquiry — only for people who accepted analytics cookies. */
+function ContactJourneys({ visits }) {
+    const [open, setOpen] = useState("");
+    return (
+        <Section title="Their journey" description="Every visit of this person, from Journeys (only when they accepted analytics cookies).">
+            {visits.map((v, i) => (
+                <div key={i} className="mb-1 rounded-lg border border-[#E2E8F0]">
+                    <button type="button" onClick={() => setOpen(open === v.sid ? "" : v.sid)} className="flex w-full flex-wrap items-center gap-2 px-2 py-1.5 text-left text-[12px] hover:bg-[#F8FAFC]">
+                        <span className="w-36 shrink-0 text-[#475569]">{formatDate(v.startedAt)}</span>
+                        <span className="min-w-0 flex-1 truncate">{v.channelLabel} · {v.landing}{v.exit && v.exit !== v.landing ? ` → ${v.exit}` : ""} · {v.pages} page(s)</span>
+                        <StageTrack stage={v.stage} converted={v.converted} />
+                    </button>
+                    {open === v.sid ? <div className="border-t border-[#E2E8F0] p-3"><VisitTimeline sid={v.sid} onOpen={setOpen} /></div> : null}
+                </div>
+            ))}
+        </Section>
+    );
 }

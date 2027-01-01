@@ -25,7 +25,7 @@ this file wins.
 >    and the `cms.css` theme block), never edit `rules-map.json`, a gate
 >    script or a check to make it pass, never skip or comment out a check,
 >    never delete content to dodge a check. Fix the cause.
-> 5. **Every rule R1–R35 is checked by a machine** (`rules-map.json` maps
+> 5. **Every rule R1–R36 is checked by a machine** (`rules-map.json` maps
 >    each rule to the gate lines that prove it). Your report ticks every rule
 >    with its evidence and quotes the pass-2 fingerprint; pass 3 checks this.
 >
@@ -36,7 +36,7 @@ this file wins.
 
 1. **Read all of it before writing code.** Every rule below exists because it
    was missed once and broke a real site.
-2. **There are 35 rules, R1–R35 (§0).** Each rule is stated five times, on
+2. **There are 36 rules, R1–R36 (§0).** Each rule is stated five times, on
    purpose. A test (`IntegrationSpecTests`) fails the CMS build if any copy is
    missing:
    - the **rule index** (§0.1): one line, its gate, its phase
@@ -60,7 +60,7 @@ this file wins.
 
 **Definition of done (no exceptions).** `run-gates.mjs` runs every gate
 below against the running **production build** (`rm -rf .next && next build
-&& next start`, never `next dev`), maps every result to R1–R35, and is green
+&& next start`, never `next dev`), maps every result to R1–R36, and is green
 only when every gate passed AND every rule has its evidence in the same run:
 
 ```
@@ -141,6 +141,7 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
 | R33 | Contacts | Contacts are privacy-safe: unticked opt-in, retention, export/erase, admin-only | backend tests, `check:inline`, acceptance | P4, P7 |
 | R34 | SEO audit | The site is SEO-audited before and after, and every page is properly linked: no orphans, ≤3 clicks, contextual links with descriptive anchors | seo-baseline, site-audit, launch-check, report | P0, P5, P7 |
 | R35 | AI access | Staff can run the site from Claude or ChatGPT: signed in as themselves, drafts first, sensitive actions approved by a person; every part of the application has a tool or a stated reason | mcp-access | P7 |
+| R36 | Journeys | Every visit is recorded first-party, step by step, consent-aware; funnels come from the business; staff see the whole journey in Site tools → Journeys | tracking-edge, mcp-access | P1, P7 |
 
 ### §0.2 Rule cards
 
@@ -803,6 +804,39 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   MCP client against this project's code on a throwaway database — discovery,
   consent, wrong address, missing permission, draft → publish, approval, replay,
   disconnect, coverage); backend tests (`mcp_access/tests/`).
+#### R36 — Journeys: the whole customer journey, first-party
+- **Must:** the kit's `lib/journey.js` records every visit on the site's own
+  server (`POST journeys/collect/`, `api/journeys.py`): each page with its
+  real reading time and scroll depth, every click, FAQ, form step, lead and
+  purchase that `track()` sees, where the visit came from (channel, source,
+  campaign, referrer site, ad click id by name, AI assistants), device and
+  country. It is fed by `lib/track.js` and `lib/trackCapture.js` only, so a
+  site needs no code of its own: every block renders `{editButton}` and every
+  form has `data-cms-form` (R31), and the steps carry them. Without analytics
+  consent nothing is written on the device: the server joins a visit's pages
+  with a key that changes every day and keeps no IP, user agent or personal
+  data; with consent the profile's visitor id (hashed) follows a visitor over
+  visits and an enquiry shows the visits before it on its contact card (R33).
+  Staff read it in **Site tools → Journeys**: overview against the period
+  before, the stage ladder (Arrived → Engaged → Interested → Ready to act →
+  Started → Converted), funnels, the page-to-page flow, pages (reading time,
+  exits, conversion lift), single visits step by step and live. In P7 open
+  Journeys → Funnels → **Build from the site**: there is a funnel ending in
+  each lead form's lead (and the shop's purchase), built from the business,
+  not from code. Retention, cookieless counting and stage names are
+  owner settings (Journeys → Settings); the privacy page says visits are
+  counted without cookies (LAUNCH_GUIDE.md).
+- **Never:** a second analytics collector, beacon or visitor id written by
+  the site; a funnel or stage list in code; an IP address, user agent, name,
+  email or phone in a step; visitor storage without consent; signed-in staff
+  or bots counted as visitors; a contact's visits shown without their
+  analytics consent.
+- **Proven by:** `tracking-edge` section J (a test visit's pages, reading
+  time and clicks stored in order; counted without consent with nothing on
+  the device; an admin's browsing not recorded; a funnel for every lead form;
+  every Journeys tab opens); `mcp-access` (the analytics tools answer through
+  the gateway); backend tests (`api/tests_journeys.py`: channels, stages,
+  ordered funnels, visitor funnels, flow, pages, purge, forget, erase).
 ---
 
 ## §0.3 — Field notes (lessons from production integrations)
@@ -959,7 +993,7 @@ pages only reachable through menus, generic anchors.
 
 **Exit check P0:** the audit table covers every file under `src/app` and `src/components` (count them); the owner-details list exists; `<frontend>/.gates/visual/baseline/index.json` and `<frontend>/.gates/seo-baseline.json` exist; every baseline failure has a phase that fixes it. No file changed (`git status` clean, `.gates/` aside).
 
-**P1 — Install the kit. Rules: R1, R4, R5, R6, R7, R8, R15, R17, R19, R25, R30, R32.**
+**P1 — Install the kit. Rules: R1, R4, R5, R6, R7, R8, R15, R17, R19, R25, R30, R32, R36.**
 1. Copy `frontend-kit/src/**` into `src/` (R1). Do not overwrite site files
    that aren't in the manifest; if a path collides, stop and report it. The
    kit brings the API client (R4), prompt/paste UI (R5, R6), revalidate route
@@ -1122,7 +1156,7 @@ report covers them.
 
 **Exit check P6:** `/sitemap.xml` lists every public route and no noindex page; `/robots.txt` has a Sitemap line on the canonical origin; a CMS redirect returns its status.
 
-**P7 — Seed. Rules: R5, R21, R22, R24, R25, R26, R27, R28, R31, R32, R33, R34, R35.** A `scripts/seed-cms.mjs` that
+**P7 — Seed. Rules: R5, R21, R22, R24, R25, R26, R27, R28, R31, R32, R33, R34, R35, R36.** A `scripts/seed-cms.mjs` that
 fills the CMS:
 - site settings, **including the `ai` block (R5) and `collections` (§6.3)**,
   with the blog's `fields.category.options` set to the site's real topics
@@ -1167,9 +1201,18 @@ business details (R22).
 `manage.py mcp coverage` to 0 undecided, and add the service to the deployment.
 MCP stays off (`MCP_ENABLED=0`) until the owner has its address and certificate.
 
-**Exit check P7:** run the seed **twice**; the second run changes nothing (idempotent); `GET settings/site/` shows `ai`, `collections`, `contact`, `seoDefaults.defaultOgImage` and the moved `analytics` IDs; no invented business detail was written; `GET tracking/plan/` shows an approved plan with no dangling triggers and `report.gaps` empty, and the latest check passed; `GET launch-check/` has no `article-categories` item; `GET seo/links/` shows `summary.fail` = 0.
+**Journeys (R36).** Nothing to code: `<Analytics>` starts the capture and
+`lib/journey.js` sends every step. Browse the production build once as a
+visitor (a private window), then Site tools → Journeys → **Live** shows the
+visit and **Funnels → Build from the site** makes one funnel per lead form
+(plus "Visit to enquiry", "Reading to enquiry" and the shop when there is one).
+Add the privacy sentence about counting without cookies (LAUNCH_GUIDE.md §5,
+Journeys; §6 wording). Rename the stages in Journeys → Settings if the owner
+uses other words (for example "Booked a call").
 
-**P8 — Verify (three passes). Rules: all, R1–R35.** One green run is not
+**Exit check P7:** run the seed **twice**; the second run changes nothing (idempotent); `GET settings/site/` shows `ai`, `collections`, `contact`, `seoDefaults.defaultOgImage` and the moved `analytics` IDs; no invented business detail was written; `GET tracking/plan/` shows an approved plan with no dangling triggers and `report.gaps` empty, and the latest check passed; `GET launch-check/` has no `article-categories` item; `GET seo/links/` shows `summary.fail` = 0; `GET journeys/funnels/` has a funnel ending in each lead form's `generate_lead`, and `GET journeys/overview/` counts the visits you made.
+
+**P8 — Verify (three passes). Rules: all, R1–R36.** One green run is not
 proof: a fix for one gate can break another. `run-gates.mjs` enforces the
 order; you cannot skip a pass.
 
@@ -1540,7 +1583,11 @@ returns 403.
 | GET · POST | `tracking/gtm/` | admin | Container JSON download · push a workspace (`?publish=<path>` publishes) |
 | POST | `ai/tracking-plan/prompt/` · `ai/tracking-plan/apply/` | admin | Plan prompt (ends with FINAL CHECK) · paste reply → fitted proposal + diff + dropped items |
 | POST | `events/` · `events/forget/` | public (origin-checked, throttled) | Beacon for conversion-level events (text/plain JSON) · consent withdrawn: unlink a visitor id |
-| GET/PATCH · POST | `contacts/` · `contacts/<id>/` (`erase/`, `export/`, `merge/`) | admin | Contacts list/detail/status/notes · erase (confirm "ERASE"), access export, manual merge (R33) |
+| GET/PATCH · POST | `contacts/` · `contacts/<id>/` (`erase/`, `export/`, `merge/`) | admin | Contacts list/detail/status/notes · erase (confirm "ERASE"), access export, manual merge (R33); detail and export carry `journeys` (the person's visits, analytics consent only, R36) |
+| POST | `journeys/collect/` | public (origin-checked, throttled `journeys`, 32 KB) | The kit's journey beacon (`lib/journey.js`, text/plain JSON `{s, k?, consent, c?, e:[{n,p,t,d}], verify?, w?}`); bots, webdriver and signed-in staff are dropped; `k` (the profile's visitor id) only with analytics consent (R36) |
+| GET | `journeys/overview/` · `journeys/flow/` · `journeys/pages/` · `journeys/visits/` · `journeys/visits/<sid>/` · `journeys/live/` | admin, never cached | KPIs vs the period before, daily series, channels/sources/campaigns/landing/exit/devices/countries, stage ladder, insights · page-to-page flow (`mode=landing\|from\|converting`, `page`, `depth`) and top paths · per-page reading time, scroll, exits, conversion lift · visits (`stage`, `stopped`, `converted`, `offset`) · one visit step by step · live. All take `days` or `from`/`to` and the filters `channel, source, campaign, medium, device, browser, os, country, landing, in_app, converted, returning, page` |
+| GET/POST · GET/PUT/DELETE · POST | `journeys/funnels/` · `journeys/funnels/<id>/` · `journeys/funnels/suggest/` | admin | Funnels (built from the business on first use; `{label, steps:[{label, any:[{event, path, pathPrefix, pageType, intentPage, form, block, conversion}]}], scope: session\|visitor, windowDays}`) · report (`breakdown=channel\|device\|…`) / edit (no longer automatic) / delete · rebuild the automatic ones |
+| GET/PUT | `journeys/settings/` | admin | `SiteSettings.data.journeys` (private): `enabled`, `cookieless`, `retentionDays` 30–1825 (395), `stepRetentionDays` 7–1825 (190), `sessionMinutes` 5–240 (30), `excludePaths`, `stageLabels`, `timezone`; plus `health` |
 | GET/POST/PATCH/DELETE | `contacts/groups/` · `contacts/settings/` · `contacts/export/` · `contacts/audit/` | admin | Groups (auto + custom rules, Meta sync) · retention/statuses/webhooks · CSV · audit log |
 | GET | `launch-check/` | admin | `{ready, blockers, warnings, items:[{id, level: blocker\|warning, label, detail, fix, where?}]}` (R22; owner steps for the warnings: `LAUNCH_GUIDE.md`) |
 | GET | `settings/site/schema/organization/` | public | Organization + WebSite JSON-LD |
@@ -1645,6 +1692,10 @@ Blog posts mirror all of these under `blog/<slug>/…`.
   "contacts": { "enabled": true, "retentionMonths": 24, "deleteSubmissionsOnErase": true,
                 "statuses": ["new", "contacted", "consultation_done", "client", "not_proceeding"],
                 "webhooks": [ { "url", "secret", "events": [] } ] },
+  // R36 — admin-only (journeys/settings/): the site's own record of visits.
+  "journeys": { "enabled": true, "cookieless": true, "retentionDays": 395, "stepRetentionDays": 190,
+                "sessionMinutes": 30, "excludePaths": ["/admin"], "timezone": "",
+                "stageLabels": { "arrived", "engaged", "interested", "ready", "started", "converted" } },
   "schema": { "organizationType": "Organization", "enabled": true },
   // Injected into EVERY AI prompt. Seed it (P7) — prompts are generic without it.
   "ai": {
@@ -2140,12 +2191,15 @@ any of these, stop and undo it.
   for "any" query, URL or command; money moved without a person approving that
   exact action; routes nobody decided about; claiming a tool works without
   having run it.
+- **R36** A second analytics script or visitor id of the site's own; funnels
+  or stages written in code; an IP, user agent or personal detail in a
+  journey step; staff or bots counted; a lead form without a funnel.
 
 ## §12 — Fill-in prompt
 
 ```
 Integrate this frontend with dynamic-cms. Follow FRONTEND_INTEGRATION_PROMPT.md
-exactly — every rule R1–R35, no exceptions. Read the whole file first.
+exactly — every rule R1–R36, no exceptions. Read the whole file first.
 Kit: dynamic-cms/frontend-kit.
 Backend: <NEXT_PUBLIC_API_URL>   Site: <NEXT_PUBLIC_SITE_URL>
 Do: <Autonomous mode | Input router for: <files>>
@@ -2176,7 +2230,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 ### Rules
 - [x] **R1** <the rule> — evidence: kit-verbatim green (74 files); check-sections green
 - [x] **R2** … — evidence: <gate line(s) from .gates/pass-2-rules.md>
-… one line for EVERY rule R1–R35 …
+… one line for EVERY rule R1–R36 …
 
 §0.3 field notes: F1–F10 each ticked with evidence (e.g. F1: AI assist's "Site-wide, not counted" line lists header, footer, cookie banner; F3: panel load times; F7: app links set → footer QR + buttons)
 
@@ -2231,6 +2285,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R33** Contacts are admin-only, opt-in is unticked, only opted-in people reach ad lists, retention + export + erase work. (backend tests, `check:inline`, acceptance "contacts: …")
 - [ ] **R34** The SEO baseline was taken in P0; every baseline failure is fixed; every page has its own primary keyword; no orphan, buried or menu-only page; offerings and articles link each other in context; anchors are descriptive; the report has before/after numbers. (seo-baseline, site-audit "links: …", launch-check, report)
 - [ ] **R35** Staff connect Claude or ChatGPT as themselves; drafts and approvals hold; `mcp coverage` shows 0 undecided. (`mcp-access`)
+- [ ] **R36** Journeys records a test visit's pages, reading time and clicks in order, with nothing on the device without consent; admins aren't counted; every lead form has a funnel; every Journeys tab opens. (`tracking-edge` "journeys: …", `mcp-access`)
 
 **Also checked by the gates**
 - [ ] Exactly one `<h1>` in each page's HTML. (acceptance, site-audit)
@@ -2261,7 +2316,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 4. Is every kit CORE file untouched (only ADAPT files and the `cms.css`
    theme block differ), and is every gate, check and `rules-map.json` exactly
    as shipped?
-5. Does `CMS_REPORT.md` tick every rule R1–R35 with evidence, quote the
+5. Does `CMS_REPORT.md` tick every rule R1–R36 with evidence, quote the
    pass-2 fingerprint, confirm the §11 sweep, give the SEO audit's
    before/after numbers, and list "Defaults taken" and "Needs from the
    owner" — with no invented business detail?

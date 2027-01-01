@@ -50,6 +50,7 @@ from .section_views import (
 from .auth_views import CsrfTokenView, LogoutView, SessionStatusView
 from . import contact_views as cv
 from . import tracking_views as tv
+from . import journey_views as jv
 from .sitemaps import SitemapReportView
 from .draft_views import DraftDiscardView, DraftListView, DraftPublishView
 from .views import (
@@ -199,6 +200,19 @@ urlpatterns = [
     path('ai/tracking-plan/apply/', tv.TrackingAiApplyView.as_view(), name='ai-tracking-plan-apply'),
     path('events/forget/', tv.ForgetVisitorView.as_view(), name='events-forget'),
     path('events/', tv.EventIngestView.as_view(), name='events-ingest'),
+
+    # Journeys (R36): first-party visits, funnels and flows; one public beacon.
+    path('journeys/collect/', jv.JourneyCollectView.as_view(), name='journeys-collect'),
+    path('journeys/overview/', jv.JourneyOverviewView.as_view(), name='journeys-overview'),
+    path('journeys/funnels/suggest/', jv.JourneyFunnelSuggestView.as_view(), name='journeys-funnels-suggest'),
+    path('journeys/funnels/<int:pk>/', jv.JourneyFunnelDetailView.as_view(), name='journeys-funnel'),
+    path('journeys/funnels/', jv.JourneyFunnelsView.as_view(), name='journeys-funnels'),
+    path('journeys/flow/', jv.JourneyFlowView.as_view(), name='journeys-flow'),
+    path('journeys/pages/', jv.JourneyPagesView.as_view(), name='journeys-pages'),
+    path('journeys/visits/<slug:sid>/', jv.JourneyVisitDetailView.as_view(), name='journeys-visit'),
+    path('journeys/visits/', jv.JourneyVisitsView.as_view(), name='journeys-visits'),
+    path('journeys/live/', jv.JourneyLiveView.as_view(), name='journeys-live'),
+    path('journeys/settings/', jv.JourneySettingsView.as_view(), name='journeys-settings'),
 
     # Contacts (R33): admin-only.
     path('contacts/export/', cv.ContactsCsvView.as_view(), name='contacts-export'),

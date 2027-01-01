@@ -138,6 +138,38 @@ where they are in the decision (stage).
 **Optional:** Microsoft Clarity or Hotjar IDs for recordings and heatmaps
 (loaded only with consent).
 
+### Journeys: who comes, who engages, who enquires
+
+Site tools → **Journeys** is the site's own record of every visit, kept on
+your server (no Google account needed, nothing to set up):
+
+- **Overview:** visits, visitors, engaged and converted visits against the
+  period before; where they come from (search, ads, social, AI assistants,
+  email, other sites); landing and exit pages; phones or computers;
+  countries; and the **stage ladder**: Arrived → Engaged → Interested →
+  Ready to act → Started → Converted, with how many stopped at each step.
+- **Funnels** are built from your business (your enquiry forms, service
+  pages, articles, booking page, shop): "Visit to enquiry", one per form,
+  "Reading to enquiry". **Build from the site** rebuilds them after you add a
+  form or service; a funnel you edit stays as you made it. Each step shows
+  how many went on, how long it took and where the others went instead.
+- **Flow** draws the paths people take page by page, the most common whole
+  paths and how often each ends in an enquiry; "before converting" shows the
+  pages people read before they enquired.
+- **Pages:** real reading time, scroll depth, exits, and how much more often
+  visits that saw a page went on to enquire (lift).
+- **Visits:** any single visit, step by step. **Live:** who is on the site now.
+
+Privacy: no name, email, IP address or device id is kept. Without analytics
+consent a visit is counted with nothing stored on the visitor's device: the
+server joins its pages with a key that changes every day, so the same person
+is a new visitor tomorrow. With consent, returning visitors are recognised and
+an enquiry shows the visits before it. Visits are kept for 13 months and their
+single steps for 6 (Journeys → Settings). Launch check items:
+**"Journeys has not recorded a visit yet"** (open the site in a private window,
+then look at Live; the site must run the current kit), **"No funnels yet"**
+(Funnels → Build from the site), **"Journeys is switched off"**.
+
 ## 6. Cookie consent
 
 If visitors are in the UK or EU, analytics and advertising cookies need
@@ -166,6 +198,10 @@ consent (UK GDPR / PECR, EU GDPR / ePrivacy). The site handles it:
    > is used, and marketing cookies to measure our advertising and to show
    > our adverts to people who have visited. You can change your choice at any
    > time with "Cookie settings" at the bottom of every page.
+   >
+   > Without cookies, our own server counts visits and the pages viewed in
+   > each visit, with no name, IP address or device identifier and nothing
+   > stored on your device; it cannot recognise you on another day.
    >
    > When you send an enquiry we keep a record of it, together with which of
    > our pages you looked at during that visit, how you found us and your

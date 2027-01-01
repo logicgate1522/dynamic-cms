@@ -105,6 +105,8 @@ class ContactDetailView(APIView):
         data = cx.contact_json(c)
         data["summary"] = summary(c)
         data["statuses"] = cx.settings_data()["statuses"]
+        from .journeys import contact_journeys
+        data["journeys"] = contact_journeys(c)  # R36: the visits before and after the enquiry (analytics consent only)
         return Response(data)
 
     @transaction.atomic
@@ -154,7 +156,8 @@ class ContactExportView(APIView):
         if not c:
             return Response(status=status.HTTP_404_NOT_FOUND)
         _audit(request, "contact_export", f"contact:{pk}")
-        resp = HttpResponse(json.dumps(cx.contact_json(c), default=str, indent=2), content_type="application/json")
+        from .journeys import contact_journeys
+        resp = HttpResponse(json.dumps({**cx.contact_json(c), "journeys": contact_journeys(c)}, default=str, indent=2), content_type="application/json")
         resp["Content-Disposition"] = f'attachment; filename="contact-{pk}.json"'
         return resp
 

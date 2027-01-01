@@ -710,3 +710,109 @@ class BrandFact(models.Model):
 
     def __str__(self):
         return self.text[:80]
+
+
+# ------------------------------------------------------------------ journeys (R36)
+# First-party visits, sessions and steps: the whole customer journey, measured
+# by the site itself. No IP, no user agent, no personal data is stored.
+# Without analytics consent a visitor is a key that changes every day (a hash of
+# a daily salt that is deleted the next day): a visit is counted, nothing is
+# written on the device, and the person cannot be recognised again.
+
+
+class JourneySalt(models.Model):
+    day = models.DateField(unique=True)
+    salt = models.CharField(max_length=64)
+
+
+class JourneyVisitor(models.Model):
+    key = models.CharField(max_length=64, unique=True)  # sha256 of the consented visitor id, or of the daily key
+    remembered = models.BooleanField(default=False)    # True only with analytics consent
+    first_seen = models.DateTimeField(default=timezone.now)
+    last_seen = models.DateTimeField(default=timezone.now, db_index=True)
+    sessions = models.IntegerField(default=0)
+    first_channel = models.CharField(max_length=30, blank=True)
+    first_source = models.CharField(max_length=100, blank=True)
+    best_stage = models.SmallIntegerField(default=0)
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="journeys")
+
+
+class JourneySession(models.Model):
+    sid = models.CharField(max_length=32, unique=True)
+    visitor = models.ForeignKey(JourneyVisitor, on_delete=models.CASCADE, related_name="visits")
+    hint = models.CharField(max_length=40, blank=True)  # the browser tab's page-memory id
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_at = models.DateTimeField(default=timezone.now, db_index=True)
+    landing_path = models.CharField(max_length=300, blank=True)
+    exit_path = models.CharField(max_length=300, blank=True)
+    pages = models.IntegerField(default=0)
+    events = models.IntegerField(default=0)
+    engaged_ms = models.IntegerField(default=0)
+    max_scroll = models.SmallIntegerField(default=0)
+    channel = models.CharField(max_length=30, blank=True)
+    source = models.CharField(max_length=100, blank=True)
+    medium = models.CharField(max_length=60, blank=True)
+    campaign = models.CharField(max_length=100, blank=True)
+    term = models.CharField(max_length=100, blank=True)
+    content = models.CharField(max_length=100, blank=True)
+    referrer_host = models.CharField(max_length=100, blank=True)
+    click = models.CharField(max_length=20, blank=True)  # which ad click id was present (its name, never its value)
+    device = models.CharField(max_length=10, blank=True)
+    os = models.CharField(max_length=20, blank=True)
+    browser = models.CharField(max_length=20, blank=True)
+    in_app = models.CharField(max_length=20, blank=True)
+    country = models.CharField(max_length=2, blank=True)
+    region = models.CharField(max_length=100, blank=True)
+    language = models.CharField(max_length=10, blank=True)
+    stage = models.SmallIntegerField(default=0)
+    stage_at = models.JSONField(default=dict, blank=True)
+    converted = models.BooleanField(default=False)
+    conversions = models.JSONField(default=list, blank=True)
+    value = models.FloatField(default=0)
+    remembered = models.BooleanField(default=False)
+    is_test = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [models.Index(fields=["channel", "started_at"]), models.Index(fields=["visitor", "last_at"]),
+                   models.Index(fields=["is_test", "started_at"])]
+
+
+class JourneyEvent(models.Model):
+    session = models.ForeignKey(JourneySession, on_delete=models.CASCADE, related_name="steps")
+    seq = models.IntegerField(default=0)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    name = models.CharField(max_length=40)
+    path = models.CharField(max_length=300, blank=True)
+    page_type = models.CharField(max_length=20, blank=True)
+    intent = models.CharField(max_length=60, blank=True)
+    block = models.CharField(max_length=80, blank=True)
+    form = models.CharField(max_length=60, blank=True)
+    label = models.CharField(max_length=100, blank=True)
+    conv = models.CharField(max_length=200, blank=True)  # "|id|id|" — plan conversions this step matched
+    value = models.FloatField(null=True, blank=True)
+    ms = models.IntegerField(default=0)       # page_view: engaged time on that page
+    scroll = models.SmallIntegerField(default=0)  # page_view: deepest scroll on that page
+    props = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["session_id", "seq"]
+        indexes = [models.Index(fields=["session", "seq"]), models.Index(fields=["name", "at"])]
+
+
+class JourneyFunnel(models.Model):
+    """A funnel staff read in Site tools → Journeys. `auto`: built from the
+    business (forms, offerings, shop) and rebuilt when the site changes, until
+    somebody edits it."""
+    key = models.SlugField(max_length=60, unique=True)
+    label = models.CharField(max_length=100)
+    steps = models.JSONField(default=list)
+    scope = models.CharField(max_length=10, default="session")  # session | visitor
+    window_days = models.SmallIntegerField(default=7)
+    auto = models.BooleanField(default=True)
+    position = models.SmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "pk"]

@@ -154,6 +154,9 @@ def upsert_from_submission(submission, plan, said, envelope):
         contact.last_seen = now
         contact.retain_until = retain_until(contact, cfg["retentionMonths"])
         contact.save()
+        if consent.get("analytics") and profile.get("vid"):
+            from .journeys import link_contact
+            link_contact(profile["vid"], contact)
         submission.contact = contact
         submission.save(update_fields=["contact"])
         if phone:
@@ -194,10 +197,11 @@ def add_note(contact, text, user="admin"):
 
 def merge(keep, other, user="admin"):
     """Manual merge: `other`'s history moves to `keep`; `other` is deleted."""
-    from .models import ContactEvent, FormSubmission
+    from .models import ContactEvent, FormSubmission, JourneyVisitor
     with transaction.atomic():
         FormSubmission.objects.filter(contact=other).update(contact=keep)
         ContactEvent.objects.filter(contact=other).update(contact=keep)
+        JourneyVisitor.objects.filter(contact=other).update(contact=keep)
         for k, v in (other.intents or {}).items():
             keep.intents[k] = max(keep.intents.get(k, 0), v)
         keep.stages = sorted(set(keep.stages or []) | set(other.stages or []))
@@ -381,6 +385,8 @@ def erase(contact, reason="request", user="admin"):
         else:
             subs.update(contact=None)
         pk = contact.pk
+        from .journeys import erase_contact
+        erase_contact(contact)
         contact.delete()
         AdminAuditLog.objects.create(user=user, action="contact_erase", target=f"contact:{pk}", detail={"reason": reason})
         if hashed:

@@ -48,12 +48,15 @@
     "api/redirects/io/": "Bulk import and export stays with staff.",
     "api/tracking/*": "Setting up tracking needs a real browser on the site and the owner's tool accounts: Site tools, Tracking.",
     "api/events/*": "Public: visitors' consented events.",
-    "api/contacts/*": "Personal details, consent and erasure stay with staff in Site tools, Contacts (R33)."
+    "api/contacts/*": "Personal details, consent and erasure stay with staff in Site tools, Contacts (R33).",
+    "api/journeys/collect/": "Public: the beacon visitors' browsers send their visit steps to.",
+    "api/journeys/settings/": "Whether visits are counted without cookies and how long they are kept are privacy decisions: staff decide in Site tools, Journeys, Settings."
   },
   "partly": {
     "api/seo/analyze/<path:path>/": "Saving the audit score is the dashboard's own bookkeeping.",
     "api/content/pages/": "Creating a one-off page stays with staff: it needs a design. create_entry adds collection entries.",
     "api/tracking/plan/": "Changing the tracking plan needs a real browser check: Site tools, Tracking.",
-    "api/blog/": "New articles are made with create_entry."
+    "api/blog/": "New articles are made with create_entry.",
+    "api/journeys/funnels/<int:pk>/": "Deleting a funnel stays with staff in Site tools, Journeys."
   }
 }

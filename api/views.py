@@ -402,7 +402,7 @@ class SiteSettingsView(APIView):
         return [IsAdminUser()]
 
     # Admin-only parts of the blob (R31/R33): never in the public response.
-    PRIVATE_KEYS = ("contacts",)
+    PRIVATE_KEYS = ("contacts", "journeys")
     PRIVATE_ANALYTICS_KEYS = ("plan",)
 
     def get(self, request, *args, **kwargs):

@@ -306,6 +306,8 @@ class ForgetVisitorView(APIView):
             vid = None
         if isinstance(vid, str) and 6 <= len(vid) <= 80:
             Contact.objects.filter(vid=vid).update(vid="")
+            from .journeys import forget
+            forget(vid)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

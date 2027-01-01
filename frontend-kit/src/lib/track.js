@@ -12,7 +12,8 @@
        same event id the server copy uses (de-duplication)
      - Google Ads / LinkedIn: per matched primary conversion (ids from sync)
    Conversion-level events also go to the backend (POST events/, a beacon) for
-   server-side copies, daily counts and contacts.
+   server-side copies, daily counts and contacts. Every event is also a step
+   of the visit's journey (lib/journey.js → Site tools → Journeys, R36).
 
    The vocabulary, conversions and page → intent map come from the backend
    (GET tracking/config/), so the browser and server always agree.
@@ -31,6 +32,7 @@
 import { API } from "@/lib/api";
 import { getConsent } from "@/lib/consent";
 import { primary, recordEvent } from "@/lib/intentProfile";
+import { journeyRecord } from "@/lib/journey";
 
 let config = { events: {}, excludeAdmins: true };
 let plan = { conversions: [], intents: [], segments: [], stages: [], pageTypes: {}, pageIntents: {}, formPages: [], vocab: null, currency: "USD" };
@@ -199,8 +201,8 @@ export function trackEcommerce(name, { currency = "", items = [], value, transac
 export function track(name, params = {}, { initial = false } = {}) {
     if (typeof window === "undefined") return null;
     if (config.excludeAdmins && window.__cmsAdmin && !verifyToken && !fireMode && !tagPreview()) return null;
-    if (SWITCH[name] && config.events[SWITCH[name]] === false) return null;
-    if (ENGAGEMENT.has(name) && config.events.engagement === false) return null;
+    // The switches decide what the tags get; the site's own journey record (R36) keeps every step.
+    const off = (SWITCH[name] && config.events[SWITCH[name]] === false) || (ENGAGEMENT.has(name) && config.events.engagement === false);
 
     const eventId = params.event_id || (fireMode ? `test-${newEventId()}` : newEventId());
     const ctx = context(params);
@@ -226,6 +228,8 @@ export function track(name, params = {}, { initial = false } = {}) {
         out.currency = plan.currency;
     }
 
+    if (!fireMode) journeyRecord(name, out, { verifyToken });
+    if (off) return null;
     if (!fireMode) recordEvent(name, raw, { stages: raw.stages, segments: raw.segments, intents: raw.intents });
     const consent = getConsent();
 

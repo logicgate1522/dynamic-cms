@@ -12,6 +12,7 @@ import SettingsPage from "@/app/admin/settings/page";
 import SitemapPage from "@/app/admin/sitemap/page";
 import SubmissionsPage from "@/app/admin/submissions/page";
 import ContactsPanel from "@/components/admin/contacts/ContactsPanel";
+import JourneysPanel from "@/components/admin/journeys/JourneysPanel";
 import TrackingPanel from "@/components/admin/tracking/TrackingPanel";
 
 /* =========================================
@@ -26,6 +27,7 @@ function Tracking({ sub, onPickStart }) {
 
 const TOOLS = [
     ["settings", "Site settings", SettingsPage, "/admin/settings"],
+    ["journeys", "Journeys", JourneysPanel, "/admin/journeys"],
     ["tracking", "Tracking", Tracking, "/admin/tracking"],
     ["contacts", "Contacts", ContactsPanel, "/admin/contacts"],
     ["images", "Images", ImagesPage, "/admin/images"],

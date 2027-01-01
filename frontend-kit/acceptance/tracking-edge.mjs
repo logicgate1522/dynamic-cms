@@ -17,7 +17,10 @@
    reaching the enquiry summary); every Tracking panel tab (plan editor,
    lock/delete, "Pick on page", AI paste, tools, GTM download, checks
    history) and Contacts screens (filters, detail, status, notes, export,
-   erase, groups, settings, audit); admin screens on a phone.
+   erase, groups, settings, audit); Journeys (R36: a visit's steps, reading
+   time and clicks stored in order, counted without consent with nothing on
+   the device, admins left out, a funnel for every lead form, every tab);
+   admin screens on a phone.
    Settings, the plan and contacts settings are restored at the end; test
    traffic carries a verification token so it never counts as real.
 ========================================================================= */
@@ -35,7 +38,7 @@ const FORM_PAGE = process.env.FORM_PAGE || "/contact";
 // FORM_PATH is the bare path used wherever the page is matched rather than opened.
 const FORM_PATH = FORM_PAGE.split("?")[0];
 const STAMP = `edge${Date.now().toString(36)}`;
-// EDGE_ONLY=A,D runs only those sections (A capture, B consent, C profile, D panel, E contacts, F phone, G tags in the container).
+// EDGE_ONLY=A,D runs only those sections (A capture, B consent, C profile, D panel, E contacts, F phone, G tags in the container, J journeys).
 const ONLY = (process.env.EDGE_ONLY || "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
 const want = (section) => !ONLY.length || ONLY.includes(section);
 if (!CMS_USER || !CMS_PASSWORD) {
@@ -695,11 +698,70 @@ try {
         check("contacts: “Erase permanently” removes the person", !!(await poll(async () => !((await admin(`contacts/?q=${encodeURIComponent(leadEmail)}`)).body?.results || []).length)));
     }
 
+    /* ================================================== J. journeys (R36) */
+    if (want("J")) {
+        const testVisits = async () => (await admin("journeys/visits/?test=1&days=1")).body?.visits || [];
+        const before = new Set((await testVisits()).map((x) => x.sid));
+        const realBefore = (await admin("journeys/visits/?days=1")).body?.total ?? 0;
+        const ctx = await visitorContext();
+        const v = await ctx.newPage();
+        v.on("pageerror", (e) => pageErrors.push(e.message));
+        await v.goto(`${SITE}/`);
+        await v.waitForLoadState("networkidle").catch(() => {});
+        await v.mouse.move(200, 300);
+        await sleep(3500); // reading time on the first page
+        await v.mouse.wheel(0, 600);
+        const next = await v.evaluate((form) => [...document.querySelectorAll("main a[href^='/']")].map((a) => a.getAttribute("href"))
+            .find((h) => h !== "/" && !h.includes("#") && !h.startsWith(form)) || form, FORM_PATH);
+        await v.locator(`main a[href="${next}"], main a[href="${next}/"]`).first().click().catch(() => v.goto(`${SITE}${next}`));
+        await v.waitForURL((u) => u.pathname.replace(/(.)\/+$/, "$1") === next.split("?")[0].replace(/(.)\/+$/, "$1"), { timeout: 15000 }).catch(() => {});
+        await sleep(1500);
+        const stored = await v.evaluate(() => ({
+            local: Object.keys(localStorage), session: Object.keys(sessionStorage).filter((k) => k !== "cms_verify"),
+            cookies: document.cookie.split(";").map((c) => c.trim().split("=")[0]).filter(Boolean).filter((n) => n !== "cms_consent"),
+        }));
+        await v.close(); // pagehide: the last page's time goes out
+        await sleep(1500);
+        const mine = await poll(async () => (await testVisits()).find((x) => !before.has(x.sid) && x.pages >= 2));
+        const steps = mine ? (await admin(`journeys/visits/${mine.sid}/`)).body?.steps || [] : [];
+        const views = steps.filter((x) => x.name === "page_view").map((x) => x.path);
+        check("journeys: a visit's pages, reading time and clicks reach the journey store in order",
+            views[0] === "/" && views.includes(next.split("?")[0].replace(/(.)\/+$/, "$1")) && (steps.find((x) => x.name === "page_view")?.seconds || 0) >= 2,
+            mine ? `${views.join(" → ")} · first page read ${steps[0]?.seconds}s · ${steps.length} steps` : "no test visit recorded");
+        check("journeys: without analytics consent the visit is counted and nothing is stored on the device",
+            !!mine && mine.remembered === false && !stored.local.length && !stored.session.length && !stored.cookies.length,
+            JSON.stringify(stored));
+        await ctx.close();
+        // A signed-in admin browsing the site is not a visitor.
+        await page.goto(`${SITE}/`);
+        await sleep(2500);
+        await page.goto(`${SITE}${next}`);
+        await sleep(2500);
+        const realAfter = (await admin("journeys/visits/?days=1")).body?.total ?? 0;
+        check("journeys: a signed-in admin's browsing is not recorded", realAfter === realBefore, `${realBefore} → ${realAfter}`);
+        const funnels = (await admin("journeys/funnels/")).body?.funnels || [];
+        const missing = leadForms.filter((f) => !funnels.some((x) => x.steps.some((s) => s.any.some((m) => m.event === "generate_lead" && (!m.form || m.form === f.name)))));
+        check("journeys: every lead form has a funnel that ends in its lead", funnels.length > 0 && !missing.length,
+            missing.length ? `no funnel for ${missing.map((f) => f.name).join(", ")}` : `${funnels.length} funnels`);
+        await page.goto(`${SITE}/admin/journeys`);
+        const panel = page.locator("[data-cms-journeys-panel]");
+        await panel.waitFor({ timeout: 20000 });
+        const tabs = [["Overview", "[data-cms-journeys-overview]"], ["Funnels", "[data-cms-journeys-funnels]"], ["Flow", "[data-cms-journeys-flow]"],
+            ["Pages", "[data-cms-journeys-pages]"], ["Visits", "[data-cms-journeys-visits]"], ["Live", "[data-cms-journeys-live]"],
+            ["Settings", "[data-cms-journeys-settings]"]];
+        const broken = [];
+        for (const [name, sel] of tabs) {
+            await panel.getByRole("tab", { name, exact: true }).click();
+            if (!(await page.locator(sel).first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false))) broken.push(name);
+        }
+        check("journeys: every Journeys tab opens (overview, funnels, flow, pages, visits, live, settings)", !broken.length, broken.join(", "));
+    }
+
     /* ================================================== F. admin on a phone */
     if (want("F")) {
         const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await adminCtx.storageState() });
         const p = await phone.newPage();
-        for (const path of ["/admin/tracking", "/admin/contacts"]) {
+        for (const path of ["/admin/tracking", "/admin/contacts", "/admin/journeys"]) {
             await p.goto(`${SITE}${path}`);
             await sleep(2000);
             check(`phone: ${path} fits the screen`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
