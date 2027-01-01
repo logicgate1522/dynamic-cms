@@ -15,7 +15,7 @@ Admin:
     DELETE journeys/funnels/<id>/
     GET  journeys/flow/                     page-to-page flow (?mode=landing|from|converting&page=&depth=)
     GET  journeys/pages/                    every page's reading time, scroll, exits and conversion lift
-    GET  journeys/visits/                   visits (?stage=&stopped=&converted=&page=…&offset=)
+    GET  journeys/visits/                   visits (?stage=&stopped=&converted=&page=…&offset=&order=recent)
     GET  journeys/visits/<sid>/             one visit, step by step
     GET  journeys/live/                     who is on the site now
     GET  journeys/settings/ · PUT           on/off, cookieless counting, retention, stage labels

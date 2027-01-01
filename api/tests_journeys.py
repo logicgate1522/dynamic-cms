@@ -284,6 +284,8 @@ class ReportTests(JourneyBase):
         detail = self.staff.get(f"/api/journeys/visits/{sid}/").json()
         self.assertEqual([s["name"] for s in detail["steps"]], ["page_view", "page_view", "form_start", "generate_lead"])
         self.assertEqual(self.staff.get("/api/journeys/visits/?stopped=0").json()["total"], 1)
+        recent = self.staff.get("/api/journeys/visits/?order=recent").json()["visits"]
+        self.assertEqual(recent[0]["lastAt"], max(v["lastAt"] for v in recent))
 
     def test_live(self):
         self.send([("page_view", "/contact", {})])

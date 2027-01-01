@@ -245,7 +245,17 @@ async function perform(test, runId) {
             }
             if (!el) return `FAQ “${a.question}” not found on ${test.page}`;
             el.scrollIntoView({ block: "center" });
-            if (el.getAttribute("aria-expanded") === "true") el.click();
+            if (el.getAttribute("aria-expanded") === "true") {
+                el.click();
+                await sleep(150);
+                // A pick-one list keeps its answer open when clicked again: choose another answer first, so that this
+                // one really opens (only a change from closed to open counts, CMS-068).
+                if (el.getAttribute("aria-expanded") === "true") {
+                    const list = el.closest("ul, ol, [role=tablist], section") || document;
+                    [...list.querySelectorAll("[aria-expanded='false']")].find((c) => c !== el && c.getBoundingClientRect().width > 0)?.click();
+                    await sleep(150);
+                }
+            }
             await sleep(100);
             el.click();
             return null;

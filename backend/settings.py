@@ -181,6 +181,9 @@ else:
             'default': {
                 'ENGINE': 'django.db.backends.sqlite3',
                 'NAME': BASE_DIR / 'db.sqlite3',
+                # Beacons, workers and staff write at once: take the write lock at the start of a transaction, so
+                # two writers wait for each other instead of failing with "database is locked" (CMS-072).
+                'OPTIONS': {'timeout': 20, 'transaction_mode': 'IMMEDIATE'},
             }
         }
     else:

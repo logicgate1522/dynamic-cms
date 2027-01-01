@@ -88,6 +88,15 @@ export function setVerifyToken(token) {
     verifyToken = token || "";
 }
 
+/**
+ * True while a tracking check or gate runs in this tab (a signed run token, from ?cms-verify or kept for the visit).
+ * A multi-step form shows its form step at once when this or ?cms-form / ?cms-verify is set (§P4): the checks reach
+ * the form by clicking links, as visitors do, so the address doesn't carry the flag.
+ */
+export function verificationRun() {
+    return Boolean(verifyToken) || (typeof window !== "undefined" && /[?&]cms-(form|verify)\b/.test(window.location.search));
+}
+
 export function newEventId() {
     try {
         return crypto.randomUUID();

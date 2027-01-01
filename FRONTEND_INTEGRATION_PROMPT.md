@@ -1097,8 +1097,10 @@ links to the main offerings (R29). Every `<form>` has
 `consent_marketing` field, unticked and never required (R33).
 
 **Multi-step forms.** If the form only mounts on a later step, also mount it
-straight away when the URL has `?cms-form` or `?cms-verify` (the gates and the
-tracking checks pass these), and run the gates with `FORM_PAGE=/path?cms-form=1`.
+straight away when `verificationRun()` (`lib/track.js`) is true: the URL has
+`?cms-form` or `?cms-verify`, or a check's run token is active in the tab (the
+checks reach the form by clicking links, as visitors do). Run the gates with
+`FORM_PAGE=/path?cms-form=1`.
 Declare the form in the server HTML with `<span hidden data-cms-form-declared="name" />` so the site scan and the tracking plan find it. Server-render an `<h1>` in the `Suspense` fallback when the step UI is client-only,
 so the page has exactly one crawlable H1 (R29).
 
@@ -1588,7 +1590,7 @@ returns 403.
 | POST | `events/` · `events/forget/` | public (origin-checked, throttled) | Beacon for conversion-level events (text/plain JSON) · consent withdrawn: unlink a visitor id |
 | GET/PATCH · POST | `contacts/` · `contacts/<id>/` (`erase/`, `export/`, `merge/`) | admin | Contacts list/detail/status/notes · erase (confirm "ERASE"), access export, manual merge (R33); detail and export carry `journeys` (the person's visits, analytics consent only, R36) |
 | POST | `journeys/collect/` | public (origin-checked, throttled `journeys`, 32 KB) | The kit's journey beacon (`lib/journey.js`, text/plain JSON `{s, k?, consent, c?, e:[{n,p,t,d}], verify?, w?}`); bots, webdriver and signed-in staff are dropped; `k` (the profile's visitor id) only with analytics consent (R36) |
-| GET | `journeys/overview/` · `journeys/flow/` · `journeys/pages/` · `journeys/visits/` · `journeys/visits/<sid>/` · `journeys/live/` | admin, never cached | KPIs vs the period before, daily series, channels/sources/campaigns/landing/exit/devices/countries, stage ladder, insights · page-to-page flow (`mode=landing\|from\|converting`, `page`, `depth`) and top paths · per-page reading time, scroll, exits, conversion lift · visits (`stage`, `stopped`, `converted`, `offset`) · one visit step by step · live. All take `days` or `from`/`to` and the filters `channel, source, campaign, medium, device, browser, os, country, landing, in_app, converted, returning, page` |
+| GET | `journeys/overview/` · `journeys/flow/` · `journeys/pages/` · `journeys/visits/` · `journeys/visits/<sid>/` · `journeys/live/` | admin, never cached | KPIs vs the period before, daily series, channels/sources/campaigns/landing/exit/devices/countries, stage ladder, insights · page-to-page flow (`mode=landing\|from\|converting`, `page`, `depth`) and top paths · per-page reading time, scroll, exits, conversion lift · visits (`stage`, `stopped`, `converted`, `offset`, `order=recent` for the most lately active) · one visit step by step · live. All take `days` or `from`/`to` and the filters `channel, source, campaign, medium, device, browser, os, country, landing, in_app, converted, returning, page` |
 | GET/POST · GET/PUT/DELETE · POST | `journeys/funnels/` · `journeys/funnels/<id>/` · `journeys/funnels/suggest/` | admin | Funnels (built from the business on first use; `{label, steps:[{label, any:[{event, path, pathPrefix, pageType, intentPage, form, block, conversion}]}], scope: session\|visitor, windowDays}`) · report (`breakdown=channel\|device\|…`) / edit (no longer automatic) / delete · rebuild the automatic ones |
 | GET/PUT | `journeys/settings/` | admin | `SiteSettings.data.journeys` (private): `enabled`, `cookieless`, `retentionDays` 30–1825 (395), `stepRetentionDays` 7–1825 (190), `sessionMinutes` 5–240 (30), `excludePaths`, `stageLabels`, `timezone`; plus `health` |
 | GET/POST/PATCH/DELETE | `contacts/groups/` · `contacts/settings/` · `contacts/export/` · `contacts/audit/` | admin | Groups (auto + custom rules, Meta sync) · retention/statuses/webhooks · CSV · audit log |

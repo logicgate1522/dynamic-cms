@@ -124,8 +124,13 @@ function onClick(event) {
     }
     const area = el.closest("header") ? "header" : el.closest("footer") ? "footer" : el.closest("[data-track-nav]") ? "menu" : "";
     if (area && path) track("nav_click", { nav_area: area, nav_label: label(el), intent: plan.pageIntents?.[path] });
-    // FAQ toggles are buttons: handled after React updates aria-expanded.
-    if (el.hasAttribute("aria-expanded")) setTimeout(() => faqToggled(el), 0);
+    // FAQ toggles are buttons: handled after React updates aria-expanded. Only a change from closed to open counts
+    // (clicking an answer that is already open, as in a pick-one list, is not a new open); <summary> is handled by
+    // the toggle event of its <details> (CMS-068).
+    if (el.hasAttribute("aria-expanded") && el.tagName !== "SUMMARY") {
+        const before = el.getAttribute("aria-expanded");
+        setTimeout(() => before !== "true" && faqToggled(el), 0);
+    }
 }
 
 function faqToggled(el) {

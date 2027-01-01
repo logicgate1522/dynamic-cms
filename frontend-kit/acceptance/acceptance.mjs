@@ -314,7 +314,7 @@ try {
     await page.locator(`button[title^="All fields"][data-cms-block-name="${block}"]`).click();
     const panelInput = page.getByRole("dialog").locator('input[type="text"], input:not([type]), textarea').first();
     await panelInput.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End") /* macOS Chromium: End scrolls, it does not move the caret (CMS-071) */;
     for (const ch of "focuskept") await page.keyboard.type(ch, { delay: 40 });
     const panelOk = await panelInput.evaluate((el) => document.activeElement === el && el.value.endsWith("focuskept"));
     check("typing keeps focus: All fields panel input", panelOk);

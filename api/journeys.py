@@ -1180,7 +1180,8 @@ def visit_list(params):
     except ValueError:
         offset = 0
     total = qs.count()
-    rows = [_session_row(s, cfg["stageLabels"]) for s in qs.order_by("-started_at")[offset:offset + 50]]
+    order = "-last_at" if params.get("order") == "recent" else "-started_at"  # recent: the visits active most lately
+    rows = [_session_row(s, cfg["stageLabels"]) for s in qs.order_by(order)[offset:offset + 50]]
     return {"total": total, "offset": offset, "visits": rows, "stages": [cfg["stageLabels"][k] for k in STAGES]}
 
 

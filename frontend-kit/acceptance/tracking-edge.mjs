@@ -210,7 +210,8 @@ try {
                 await v.evaluate((p) => {
                     const main = document.querySelector("[data-track-content]") || document.querySelector("main") || document.body;
                     const r = main.getBoundingClientRect();
-                    window.scrollTo(0, window.scrollY + r.top + r.height * (p / 100) - window.innerHeight);
+                    // Instant, as in the other steps: a site with scroll-behavior: smooth would still be on its way (CMS-069).
+                    window.scrollTo({ top: window.scrollY + r.top + r.height * (p / 100) - window.innerHeight, behavior: "instant" });
                 }, pct);
                 await sleep(350);
             }
@@ -700,8 +701,10 @@ try {
 
     /* ================================================== J. journeys (R36) */
     if (want("J")) {
-        const testVisits = async () => (await admin("journeys/visits/?test=1&days=1")).body?.visits || [];
-        const before = new Set((await testVisits()).map((x) => x.sid));
+        const testVisits = async () => (await admin("journeys/visits/?test=1&days=2&order=recent")).body?.visits || [];
+        // Without consent every test browser on this machine has the same daily key, so this visit may continue an
+        // earlier test visit: it is found by what happened after it started, not by a new id.
+        const started = new Date(Date.now() - 2000).toISOString();
         const realBefore = (await admin("journeys/visits/?days=1")).body?.total ?? 0;
         const ctx = await visitorContext();
         const v = await ctx.newPage();
@@ -715,15 +718,22 @@ try {
             .find((h) => h !== "/" && !h.includes("#") && !h.startsWith(form)) || form, FORM_PATH);
         await v.locator(`main a[href="${next}"], main a[href="${next}/"]`).first().click().catch(() => v.goto(`${SITE}${next}`));
         await v.waitForURL((u) => u.pathname.replace(/(.)\/+$/, "$1") === next.split("?")[0].replace(/(.)\/+$/, "$1"), { timeout: 15000 }).catch(() => {});
-        await sleep(1500);
+        await sleep(3000); // the journey beacon batches for 2 seconds
         const stored = await v.evaluate(() => ({
             local: Object.keys(localStorage), session: Object.keys(sessionStorage).filter((k) => k !== "cms_verify"),
             cookies: document.cookie.split(";").map((c) => c.trim().split("=")[0]).filter(Boolean).filter((n) => n !== "cms_consent"),
         }));
-        await v.close(); // pagehide: the last page's time goes out
+        await v.close({ runBeforeUnload: true }); // as a real tab closes: pagehide sends the last page's time
         await sleep(1500);
-        const mine = await poll(async () => (await testVisits()).find((x) => !before.has(x.sid) && x.pages >= 2));
-        const steps = mine ? (await admin(`journeys/visits/${mine.sid}/`)).body?.steps || [] : [];
+        const mine = await poll(async () => {
+            for (const x of (await testVisits()).filter((y) => y.lastAt >= started)) {
+                const all = (await admin(`journeys/visits/${x.sid}/`)).body?.steps || [];
+                const since = all.filter((st) => st.at >= started);
+                if (since.filter((st) => st.name === "page_view").length >= 2) return { ...x, since };
+            }
+            return null;
+        });
+        const steps = mine?.since || [];
         const views = steps.filter((x) => x.name === "page_view").map((x) => x.path);
         check("journeys: a visit's pages, reading time and clicks reach the journey store in order",
             views[0] === "/" && views.includes(next.split("?")[0].replace(/(.)\/+$/, "$1")) && (steps.find((x) => x.name === "page_view")?.seconds || 0) >= 2,

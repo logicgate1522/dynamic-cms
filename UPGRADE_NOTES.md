@@ -1,3 +1,13 @@
+# Upgrade Notes — Fixes from a first full integration with Journeys (CMS-066 to CMS-072)
+
+- Take the kit's `lib/track.js`, `lib/trackCapture.js` and `components/seo/VerifyHarness.jsx`. New `verificationRun()` in `lib/track.js`:
+  a multi-step form shows its form step when it is true (spec §P4), because the checks reach the form by clicking links.
+  A FAQ counts as opened only on a change from closed to open (CMS-068).
+- Gates: the scroll-depth step scrolls instantly (CMS-069); the acceptance focus check works on macOS, and Journeys' section J finds its
+  visit by its steps (CMS-071). `journeys/visits/?order=recent` lists the visits active most lately.
+- Local SQLite: `transaction_mode: IMMEDIATE` (CMS-072). Copy it into a project's SQLite settings.
+- Open, not yet fixed: CMS-066 (plans bind sections by database id), CMS-067 (root-level service pages are not offerings unless the plan names them).
+
 # Upgrade Notes — The project's own user model; two gate fixes
 
 - Journeys records a lead from the stored submission and builds funnels only for lead forms (CMS-064); the tracking library no longer takes review quotes for customer types (CMS-065). Take `api/`; no migration.
