@@ -20,6 +20,12 @@ class CustomUser(AbstractUser):
     """
     phone_number = models.CharField(max_length=20, blank=True, null=True)
 
+    class Meta(AbstractUser.Meta):
+        # Like Django's own auth.User: a project that keeps its own user model
+        # (AUTH_USER_MODEL = "auth.User" or its app's) swaps this one out, and
+        # every CMS table points at that model instead (F9, CMS-060).
+        swappable = "AUTH_USER_MODEL"
+
 
 class ComponentData(models.Model):
     """Generic named JSON blob backing inline-editable page/component content.
@@ -37,7 +43,7 @@ class ComponentData(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="published")
     schema_key = models.CharField(max_length=100, blank=True)
     updated_by = models.ForeignKey(
-        "CustomUser", null=True, blank=True, on_delete=models.SET_NULL,
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="+",
     )
     updated_at = models.DateTimeField(auto_now=True)
@@ -66,7 +72,7 @@ class ComponentRevision(models.Model):
     )
     data = models.JSONField(default=dict)
     saved_by = models.ForeignKey(
-        "CustomUser", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -275,7 +281,7 @@ class SEOChangeHistory(models.Model):
     restores an old_data as a new PATCH (non-destructive)."""
     page = models.ForeignKey(PageSEO, on_delete=models.CASCADE, related_name="history")
     changed_by = models.ForeignKey(
-        "CustomUser", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     old_data = models.JSONField(default=dict)
     new_data = models.JSONField(default=dict)
@@ -348,7 +354,7 @@ class ContentPage(models.Model):
     body_mode = models.CharField(max_length=10, choices=BODY_MODES, default="dynamic")
     content = models.JSONField(default=dict, blank=True)  # legacy-mode blob
     updated_by = models.ForeignKey(
-        "CustomUser", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     updated_at = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -426,7 +432,7 @@ class Redirect(models.Model):
     last_hit_at = models.DateTimeField(null=True, blank=True)
     notes = models.CharField(max_length=500, blank=True)
     created_by = models.ForeignKey(
-        "CustomUser", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True)

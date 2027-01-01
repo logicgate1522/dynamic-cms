@@ -2881,3 +2881,30 @@ class KitManifestTests(APITestCase):
                 listed.update(ast.literal_eval(node.value))
         files = {str(p.relative_to(kit / "src")) for p in (kit / "src").rglob("*") if p.is_file()} - {"lib/brand.js"}
         self.assertEqual(sorted(files - listed), [], "add these to CORE (or ADAPT/KEPT) in frontend-kit/sync_kit.py")
+
+
+class ProjectUserModelTests(APITestCase):
+    """CMS-060 (F9): a project that keeps Django's own auth.User mounts the CMS without a second user table."""
+
+    def test_the_cms_runs_on_the_projects_own_user_model(self):
+        import os
+        import sqlite3
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "db.sqlite3"
+            (Path(tmp) / "own_user_settings.py").write_text(
+                "from backend.settings import *\n"
+                "AUTH_USER_MODEL = 'auth.User'\n"
+                f"DATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', 'NAME': {str(db)!r}}}}}\n")
+            env = {**os.environ, "DJANGO_SETTINGS_MODULE": "own_user_settings", "PYTHONPATH": f"{tmp}{os.pathsep}{root}", "DEBUG": "True"}
+            for args in (["check"], ["makemigrations", "--check", "--dry-run"], ["migrate", "--noinput"]):
+                run = subprocess.run([sys.executable, "manage.py", *args], cwd=root, env=env, capture_output=True, text=True, timeout=300)
+                self.assertEqual(run.returncode, 0, f"manage.py {' '.join(args)}:\n{run.stdout[-1500:]}{run.stderr[-1500:]}")
+            tables = {r[0] for r in sqlite3.connect(db).execute("select name from sqlite_master where type='table'")}
+            self.assertIn("auth_user", tables)
+            self.assertNotIn("api_customuser", tables)
+            self.assertIn("api_componentdata", tables)

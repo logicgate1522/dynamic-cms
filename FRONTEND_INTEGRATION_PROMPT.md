@@ -912,7 +912,9 @@ buttons. Check CI builds with the CMS offline.
 
 **F9 — One backend when the host project already has one.** Mount the `api`
 app inside the host Django project (`path("cms/api/", include("api.urls"))`),
-point its models at `settings.AUTH_USER_MODEL`, keep staff sessions in their own
+keep the project's own user model (the CMS follows `settings.AUTH_USER_MODEL`;
+its `CustomUser` is swapped out, like Django's `auth.User`, so never switch a
+live project to `api.CustomUser`), keep staff sessions in their own
 cookie (`/cms/api/` uses the admin session), add the origin to
 `CSRF_TRUSTED_ORIGINS`, and run `createcachetable`. Do not run a second Django
 for the CMS.

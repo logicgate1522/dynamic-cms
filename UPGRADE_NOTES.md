@@ -1,3 +1,11 @@
+# Upgrade Notes — The project's own user model; two gate fixes
+
+- `api/models.py`: `CustomUser` is swappable and every CMS key follows `settings.AUTH_USER_MODEL` (CMS-060). A project that keeps
+  `auth.User` (or its own model) mounts the CMS without switching users; `api_customuser` is then never created. Projects that use
+  `api.CustomUser` see no change (no new migration; `0001` only gains the `swappable` option).
+- `site-audit.mjs` no longer stops when the CMS refuses connections (CMS-061); `check-inline` matches shared components by module path,
+  not file name (CMS-062). `lib/blog.js` (ADAPT) falls back to the first of `ARTICLE_CATEGORIES` and no image instead of another site's.
+
 # Upgrade Notes — Journeys: the whole customer journey (R36)
 
 - **New rule R36** (spec §0, five places) and gate lines in `tracking-edge.mjs` section J; rules go to R1–R36.

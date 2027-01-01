@@ -137,7 +137,8 @@ const pageWords = new Map();
 const pageLinks = new Map();
 const linkPages = []; // R34: the rendered link graph, analysed by the backend
 let linkReport = null; // the backend's analysis (summary, issues, suggestions), kept in AUDIT_JSON
-const publicSettings = await (await fetch(`${API}/settings/site/`)).json().catch(() => ({}));
+// P0 runs before the CMS exists: an API that refuses connections is "no settings", not a crash (CMS-061).
+const publicSettings = await fetch(`${API}/settings/site/`).then((r) => r.json()).catch(() => ({}));
 const allowedPhone = String(publicSettings.contact?.phone || "").replace(/\(0\)/g, "").replace(/[^\d]/g, "").replace(/^44/, "0");
 const allowedEmail = String(publicSettings.contact?.email || "").toLowerCase().trim();
 const notifyAddress = String(publicSettings.forms?.notifyEmail || "").toLowerCase().trim();
@@ -383,8 +384,8 @@ for (const [href, from] of links) {
 let created = null;
 let token = null;
 if (CMS_USER && CMS_PASSWORD) {
-    const r = await fetch(`${API}/auth/login/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: CMS_USER, username: CMS_USER, password: CMS_PASSWORD }) });
-    token = r.ok ? (await r.json()).key : null;
+    const r = await fetch(`${API}/auth/login/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: CMS_USER, username: CMS_USER, password: CMS_PASSWORD }) }).catch(() => null);
+    token = r?.ok ? (await r.json()).key : null;
 }
 {
     const posts = [];

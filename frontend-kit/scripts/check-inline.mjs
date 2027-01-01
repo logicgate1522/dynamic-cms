@@ -28,7 +28,7 @@
 ========================================= */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(process.argv[2] || "src");
 const require = createRequire(join(process.cwd(), "package.json"));
@@ -65,13 +65,25 @@ for (const file of files) {
 }
 // A component imported directly by two or more route files (page / layout) renders the SAME block on
 // each of those pages, so it is shared too.
-const pageImports = new Map(); // component file basename -> Set of route files importing it
+const pageImports = new Map(); // imported name -> Set of route files importing it (for withCmsProps(Component, …))
+// The module itself (its path, not its name): two different Hero.jsx files on two routes are two blocks (CMS-062).
+const moduleKey = (path) => path.replace(/\.(jsx|tsx|js|ts)$/, "").replace(/\/index$/, "");
+const importedBy = new Map(); // module path -> Set of route files importing it
+function resolveImport(from, spec) {
+    if (spec.startsWith("@/")) return moduleKey(join(root, spec.slice(2)));
+    if (spec.startsWith(".")) return moduleKey(resolve(dirname(from), spec));
+    return null;
+}
 for (const file of files) {
     if (!/(^|\/)(page|layout)\.(jsx|tsx|js)$/.test(file)) continue;
     const source = readFileSync(file, "utf8");
-    for (const m of source.matchAll(/import\s+(\w+)\s+from\s+["'][^"']*\/([\w-]+)["']/g)) {
-        if (!pageImports.has(m[2])) pageImports.set(m[2], new Set());
-        pageImports.get(m[2]).add(file);
+    for (const m of source.matchAll(/import\s+(\w+)\s+from\s+["']([^"']+)["']/g)) {
+        if (!pageImports.has(m[1])) pageImports.set(m[1], new Set());
+        pageImports.get(m[1]).add(file);
+        const key = resolveImport(file, m[2]);
+        if (!key) continue;
+        if (!importedBy.has(key)) importedBy.set(key, new Set());
+        importedBy.get(key).add(file);
     }
 }
 const CHROME_NAME = /^(navbar|nav|header|footer|menu|sticky[\w-]*|announcement[\w-]*|banner|cookie[\w-]*|consent[\w-]*|site-[\w-]+)$/i;
@@ -112,12 +124,12 @@ function wrapperSharedRule(ast, report) {
     });
 }
 
-function sharedRule(ast, report, componentBase = "") {
+function sharedRule(ast, report, componentPath = "") {
     visit(ast.program, (node) => {
         if (node.type !== "CallExpression" || node.callee?.name !== "useCms") return;
         const nameArg = node.arguments[0];
         const name = nameArg?.type === "StringLiteral" ? nameArg.value : null;
-        const usedOnPages = (pageImports.get(componentBase)?.size || 0) > 1;
+        const usedOnPages = (importedBy.get(moduleKey(resolve(componentPath)))?.size || 0) > 1;
         if (!name || !(layoutNames.has(name) || CHROME_NAME.test(name) || usedOnPages)) return;
         const options = node.arguments[2];
         const flagged = options?.type === "ObjectExpression" && options.properties.some((p) => ["shared", "excludeFromKeywordAudit"].includes(p.key?.name) && p.value?.value === true);
@@ -397,7 +409,7 @@ for (const file of files) {
     sharedRule(ast, (line, message) => {
         problems++;
         console.log(`${relative(process.cwd(), file)}:${line}  ${message}`);
-    }, basename(file).replace(/\.\w+$/, ""));
+    }, file);
     wrapperSharedRule(ast, (line, message) => {
         problems++;
         console.log(`${relative(process.cwd(), file)}:${line}  ${message}`);

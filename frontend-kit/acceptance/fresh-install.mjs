@@ -204,6 +204,20 @@ const imageFile = join(app, "src/components/BareImage.jsx");
 writeFileSync(imageFile, 'import Image from "next/image";\nexport default function BareImage({ src }) {\n    return <Image data-cms-static src={src} alt="" fill unoptimized sizes="64px" />;\n}\n');
 check("check-inline refuses an image sent at full size", /bare unoptimized/.test(run("node scripts/check-inline.mjs src").out));
 rmSync(imageFile);
+// CMS-062: two different components that share a file name, each on its own route, are not one shared block;
+// the same component on two routes is.
+const promo = (name) => `"use client";\nimport { useCms } from "@/components/cms/useCms";\nconst defaults = { title: "Promo" };\nexport default function Promo() {\n    const { hidden, E, editButton } = useCms("${name}", defaults, { label: "Promo" });\n    if (hidden) return null;\n    return <section className="relative">{editButton}<h2><E.Text path="title" /></h2></section>;\n}\n`;
+const route = (from) => `import Promo from "${from}";\nexport default function Page() {\n    return <main><Promo /></main>;\n}\n`;
+write("src/components/left/Promo.jsx", promo("promo-left"));
+write("src/components/right/Promo.jsx", promo("promo-right"));
+write("src/app/left/page.jsx", route("@/components/left/Promo"));
+write("src/app/right/page.jsx", route("@/components/right/Promo"));
+const twoPromos = run("node scripts/check-inline.mjs src");
+write("src/app/right/page.jsx", route("@/components/left/Promo"));
+const onePromo = run("node scripts/check-inline.mjs src");
+check("check-inline tells a component used on two routes from two components with one file name",
+    !/promo-(left|right)/.test(twoPromos.out) && /promo-left.*appears on many pages/.test(onePromo.out), twoPromos.ok ? "" : twoPromos.out.split("\n")[0]);
+for (const f of ["src/components/left", "src/components/right", "src/app/left", "src/app/right"]) rmSync(join(app, f), { recursive: true, force: true });
 
 // Consent before any choice (R32): region, Settings → Consent default, the visitor's time zone → tracked?, banner?
 const probe = join(app, "consent-probe.mjs");

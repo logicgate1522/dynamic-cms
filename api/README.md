@@ -8,7 +8,9 @@ app. `INSTALLED_APPS`'s only local entry is `'api'`.
 ## What this app needs to run
 
 - `rest_framework` + `rest_framework.authtoken` (`TokenAuthentication`)
-- `AUTH_USER_MODEL = 'api.CustomUser'`
+- `AUTH_USER_MODEL = 'api.CustomUser'` in a new project. A project with its own users keeps
+  its `AUTH_USER_MODEL` (e.g. `auth.User`): `CustomUser` is swappable and every CMS table
+  follows the setting (F9, CMS-060).
 
 `CustomUser` (in `models.py`) is a thin `AbstractUser` subclass — no social
 login, no JWT, no customer-profile fields beyond an optional
