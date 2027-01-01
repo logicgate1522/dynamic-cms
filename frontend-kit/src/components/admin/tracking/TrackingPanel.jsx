@@ -129,7 +129,7 @@ export default function TrackingPanel({ initialTab = "overview", inDrawer = fals
                 {plan ? <Pill status={plan.status}>{plan.status === "approved" ? `approved · v${plan.version}` : "draft"}</Pill> : null}
                 {s?.stale ? <Pill status="warn">site changed since approval</Pill> : null}
                 {dirty ? <Pill status="pending">unsaved changes</Pill> : null}
-                {s?.pack ? <span className="text-[12px] text-[#64748B]">Business type: {s.pack.replace(/_/g, " ")}</span> : null}
+                {s?.pack ? <span className="text-[12px] text-[var(--cms-muted)]">Business type: {s.pack.replace(/_/g, " ")}</span> : null}
                 <span className="ml-auto flex flex-wrap gap-2">
                     <button type="button" className={buttonStyles.secondary} disabled={Boolean(busy)} onClick={scan} title="Read every page as a visitor sees it">{busy === "scan" ? `Scanning ${scanProgress}…` : "Scan site"}</button>
                     <button type="button" className={buttonStyles.secondary} disabled={Boolean(busy)} onClick={build}>{busy === "build" ? "Building…" : "Build from library"}</button>
@@ -145,13 +145,13 @@ export default function TrackingPanel({ initialTab = "overview", inDrawer = fals
             {s?.report?.gaps?.length ? (
                 <p className="mb-3 rounded-lg bg-[#FFFAEB] px-3 py-2 text-[12px] text-[#B54708]" data-cms-plan-gaps>Not covered yet ({s.report.gaps.length}): {s.report.gaps.slice(0, 5).join(" · ")}{s.report.gaps.length > 5 ? " …" : ""}. “Build from library” fills these in.</p>
             ) : null}
-            {!s?.facts?.scanned ? <p className="mb-3 rounded-lg bg-[#EFF8FF] px-3 py-2 text-[12px] text-[#175CD3]">Tip: click “Scan site” first so the plan can see your sections, buttons, FAQs and forms.</p> : null}
+            {!s?.facts?.scanned ? <p className="mb-3 rounded-lg bg-[#EFF8FF] px-3 py-2 text-[12px] text-[var(--cms-accent-strong)]">Tip: click “Scan site” first so the plan can see your sections, buttons, FAQs and forms.</p> : null}
 
             {proposal ? <ProposalView proposal={proposal} plan={plan} onUse={useProposal} onCancel={() => setProposal(null)} /> : null}
 
-            <div className="mb-4 flex flex-wrap gap-1 border-b border-[#E2E8F0]">
+            <div className="mb-4 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
                 {TABS.map(([key, label]) => (
-                    <button key={key} type="button" onClick={() => setTab(key)} className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[#0F172A]" : "border-transparent text-[#64748B] hover:text-[#0F172A]"}`}>
+                    <button key={key} type="button" onClick={() => setTab(key)} className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[var(--cms-ink)]" : "border-transparent text-[var(--cms-muted)] hover:text-[var(--cms-ink)]"}`}>
                         {label}
                     </button>
                 ))}
@@ -169,7 +169,7 @@ export default function TrackingPanel({ initialTab = "overview", inDrawer = fals
 }
 
 function Overview({ data, plan }) {
-    if (!data) return <p className="text-[13px] text-[#64748B]">Loading…</p>;
+    if (!data) return <p className="text-[13px] text-[var(--cms-muted)]">Loading…</p>;
     return (
         <div>
             {(data.alerts || []).length ? (
@@ -181,18 +181,18 @@ function Overview({ data, plan }) {
             ) : null}
             <Section title="Conversions (last 7 days)" description={data.checks ? `Last check: ${formatDate(data.checks.finished_at)} — ${data.checks.status}` : "Not checked yet: open Checks → Run checks."}>
                 {(data.conversions || []).length ? (
-                    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+                    <div className="overflow-x-auto rounded-xl border border-[var(--cms-line)]">
                         <table className="w-full text-left text-[12px]">
-                            <thead className="bg-[#F8FAFC] text-[#64748B]"><tr><th className="p-2">Conversion</th><th className="p-2">When</th><th className="p-2 text-right">7 days</th><th className="p-2">Last seen</th></tr></thead>
+                            <thead className="bg-[var(--cms-subtle)] text-[var(--cms-muted)]"><tr><th className="p-2">Conversion</th><th className="p-2">When</th><th className="p-2 text-right">7 days</th><th className="p-2">Last seen</th></tr></thead>
                             <tbody>
                                 {data.conversions.map((c, i) => {
                                     const full = (plan?.conversions || []).find((x) => x.id === c.id);
                                     return (
-                                        <tr key={i} className="border-t border-[#E2E8F0]">
+                                        <tr key={i} className="border-t border-[var(--cms-line)]">
                                             <td className="p-2"><strong>{c.label}</strong> {c.tier === "primary" ? <Pill status="in_sync">primary</Pill> : null}</td>
-                                            <td className="p-2 text-[#64748B]">{full ? describeTrigger(full.trigger, plan) : ""}</td>
+                                            <td className="p-2 text-[var(--cms-muted)]">{full ? describeTrigger(full.trigger, plan) : ""}</td>
                                             <td className="p-2 text-right font-semibold">{c.total7}</td>
-                                            <td className="p-2 text-[#64748B]">{c.lastSeen ? formatDate(c.lastSeen) : "never"}</td>
+                                            <td className="p-2 text-[var(--cms-muted)]">{c.lastSeen ? formatDate(c.lastSeen) : "never"}</td>
                                         </tr>
                                     );
                                 })}
@@ -214,7 +214,7 @@ function ProposalView({ proposal, plan, onUse, onCancel }) {
     const d = proposal.diff || {};
     const kinds = ["conversions", "intents", "segments", "stages", "audiences"];
     return (
-        <div className="mb-4 rounded-xl border-2 border-[var(--cms-accent)] bg-white p-3" data-cms-tracking-proposal>
+        <div className="mb-4 rounded-xl border-2 border-[var(--cms-accent)] bg-[var(--cms-surface)] p-3" data-cms-tracking-proposal>
             <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-[13px]">{proposal.source === "ai" ? "AI proposal" : "Library proposal"}: {d.total || 0} change(s)</strong>
                 <span className="ml-auto flex gap-2">
@@ -228,12 +228,12 @@ function ProposalView({ proposal, plan, onUse, onCancel }) {
                     <div key={k}>
                         <p className="font-semibold capitalize">{k}</p>
                         {d[k].added.map((x, i) => <p key={`a${i}`} className="text-[#067647]">+ {x.label}{x.rationale ? ` — ${x.rationale}` : ""}</p>)}
-                        {d[k].changed.map((x, i) => <p key={`c${i}`} className="text-[#175CD3]">~ {x.after.label}</p>)}
+                        {d[k].changed.map((x, i) => <p key={`c${i}`} className="text-[var(--cms-accent-strong)]">~ {x.after.label}</p>)}
                         {d[k].removed.map((x, i) => <p key={`r${i}`} className="text-[#B42318]">− {x.label}</p>)}
                     </div>
                 ) : null)}
             </div>
-            {!d.total ? <p className="mt-1 text-[12px] text-[#64748B]">Same as the current plan{plan?.status === "approved" ? "." : " — you can approve it as is."}</p> : null}
+            {!d.total ? <p className="mt-1 text-[12px] text-[var(--cms-muted)]">Same as the current plan{plan?.status === "approved" ? "." : " — you can approve it as is."}</p> : null}
         </div>
     );
 }
@@ -266,7 +266,7 @@ function AiTab({ onProposal }) {
                     return true;
                 }} />
             </Step>
-            <p className="text-[12px] text-[#64748B]">Anything that refers to a page, form, option or section that isn't on the site is left out automatically. Locked items never change.</p>
+            <p className="text-[12px] text-[var(--cms-muted)]">Anything that refers to a page, form, option or section that isn't on the site is left out automatically. Locked items never change.</p>
         </div>
     );
 }

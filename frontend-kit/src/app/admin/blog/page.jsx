@@ -42,7 +42,7 @@ export default function BlogAdminPage() {
 
             <Card className="overflow-x-auto p-0">
                 <table className="w-full min-w-[720px] text-left text-[13px]">
-                    <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] uppercase tracking-[0.08em] text-[#64748B]">
+                    <thead className="border-b border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
                             <th scope="col" className="px-5 py-3">Title</th>
                             <th scope="col" className="px-3 py-3">Status</th>
@@ -53,10 +53,10 @@ export default function BlogAdminPage() {
                     </thead>
                     <tbody>
                         {posts === null ? (
-                            <tr><td colSpan={5} className="px-5 py-6 text-[#64748B]">Loading…</td></tr>
+                            <tr><td colSpan={5} className="px-5 py-6 text-[var(--cms-muted)]">Loading…</td></tr>
                         ) : posts.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="px-5 py-6 text-[#64748B]">
+                                <td colSpan={5} className="px-5 py-6 text-[var(--cms-muted)]">
                                     No posts in the CMS yet — the site is showing its built-in articles. Run <code>npm run cms:seed</code> to import them.
                                 </td>
                             </tr>
@@ -64,14 +64,14 @@ export default function BlogAdminPage() {
                             posts.map((post) => {
                                 const scheduled = post.status === "published" && post.published_at && new Date(post.published_at) > new Date();
                                 return (
-                                    <tr key={post.id} className="border-b border-[#F1F5F9] last:border-0">
+                                    <tr key={post.id} className="border-b border-[var(--cms-canvas)] last:border-0">
                                         <td className="px-5 py-3">
-                                            <p className="font-semibold text-[#0F172A]">{post.title}</p>
-                                            <p className="text-[12px] text-[#64748B]">/blog/{post.slug}</p>
+                                            <p className="font-semibold text-[var(--cms-ink)]">{post.title}</p>
+                                            <p className="text-[12px] text-[var(--cms-muted)]">/blog/{post.slug}</p>
                                         </td>
                                         <td className="px-3 py-3">{scheduled ? <StatusBadge status="scheduled" /> : <StatusBadge status={post.status} />}</td>
-                                        <td className="px-3 py-3 text-[#475569]">{post.body_mode === "dynamic" ? "Sections" : "Article"}</td>
-                                        <td className="px-3 py-3 text-[#475569]">{formatDate(post.published_at)}</td>
+                                        <td className="px-3 py-3 text-[var(--cms-text-2)]">{post.body_mode === "dynamic" ? "Sections" : "Article"}</td>
+                                        <td className="px-3 py-3 text-[var(--cms-text-2)]">{formatDate(post.published_at)}</td>
                                         <td className="px-5 py-3 text-right">
                                             <div className="flex justify-end gap-3">
                                                 <Link href={`/blog/${post.slug}`} className={buttonStyles.link} target="_blank">View</Link>

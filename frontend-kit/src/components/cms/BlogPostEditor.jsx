@@ -203,9 +203,9 @@ export default function BlogPostEditor({ post, onClose, onSaved, onDeleted }) {
             <div className="space-y-4">
                 {isNew ? (
                     <label className="block">
-                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">URL slug (blank = from title)</span>
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">URL slug (blank = from title)</span>
                         <input
-                            className="w-full rounded-lg border border-[#D6DEE8] px-3 py-2 text-[13px]"
+                            className="w-full rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px]"
                             value={slug}
                             onChange={(e) => setSlug(e.target.value)}
                             placeholder={slugify(state.meta.title) || "my-article"}
@@ -214,9 +214,9 @@ export default function BlogPostEditor({ post, onClose, onSaved, onDeleted }) {
                 ) : null}
 
                 <label className="block">
-                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">Primary keyword (needed to publish)</span>
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">Primary keyword (needed to publish)</span>
                     <input
-                        className="w-full rounded-lg border border-[#D6DEE8] px-3 py-2 text-[13px]"
+                        className="w-full rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px]"
                         value={keyword}
                         onChange={(e) => setKeyword(e.target.value)}
                         placeholder="What people search for this article's topic"
@@ -231,10 +231,10 @@ export default function BlogPostEditor({ post, onClose, onSaved, onDeleted }) {
                     onChange={(meta) => setState((s) => ({ ...s, meta }))}
                 />
 
-                <h3 className="border-t border-[#E2E8F0] pt-4 text-[13px] font-bold text-[#0F172A]">Article content</h3>
+                <h3 className="border-t border-[var(--cms-line)] pt-4 text-[13px] font-bold text-[var(--cms-ink)]">Article content</h3>
 
                 {isDynamic ? (
-                    <p className="rounded-lg bg-[#F1F5F9] px-3 py-2 text-[12px] text-[#475569]">
+                    <p className="rounded-lg bg-[var(--cms-canvas)] px-3 py-2 text-[12px] text-[var(--cms-text-2)]">
                         This article is built from dynamic sections. Edit its sections from Dashboard → Pages &amp; builder.
                     </p>
                 ) : (

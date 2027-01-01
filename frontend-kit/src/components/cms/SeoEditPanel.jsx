@@ -170,7 +170,7 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
     if (!form) {
         return (
             <Drawer open title="Page SEO" subtitle={`/${path === "home" ? "" : path}`} onClose={onClose}>
-                <p className="text-[13px] text-[#64748B]">Loading…</p>
+                <p className="text-[13px] text-[var(--cms-muted)]">Loading…</p>
             </Drawer>
         );
     }
@@ -211,9 +211,9 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
             <div ref={bodyRef} className="space-y-4" data-cms-panel="seo">
                 <ScoreBar score={score} passing={checks.filter((c) => c.pass && !c.skip).length} total={checks.filter((c) => !c.skip).length} coverage={coverage} onChecks={() => setTab("checks")} />
 
-                <div className="flex gap-1 overflow-x-auto rounded-xl bg-[#F1F5F9] p-1">
+                <div className="flex gap-1 overflow-x-auto rounded-xl bg-[var(--cms-canvas)] p-1">
                     {tabs.map(([key, label]) => (
-                        <button key={key} type="button" data-cms-tab={key} onClick={() => setTab(key)} className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${tab === key ? (key === "ai" ? "bg-[var(--cms-accent)] text-white shadow-sm" : "bg-white text-[#0F172A] shadow-sm") : key === "ai" ? "text-[var(--cms-accent-strong)]" : "text-[#475569] hover:bg-white/60"}`}>
+                        <button key={key} type="button" data-cms-tab={key} onClick={() => setTab(key)} className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${tab === key ? (key === "ai" ? "bg-[var(--cms-accent)] text-white shadow-sm" : "bg-[var(--cms-surface)] text-[var(--cms-ink)] shadow-sm") : key === "ai" ? "text-[var(--cms-accent-strong)]" : "text-[var(--cms-text-2)] hover:bg-[var(--cms-surface)]/60"}`}>
                             {label}
                         </button>
                     ))}
@@ -222,8 +222,8 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
                 <Notice tone="success">{notice}</Notice>
 
                 {["essentials", "sharing", "advanced"].includes(tab) && canFill ? (
-                    <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-[#CBD5E1] px-3 py-2">
-                        <p className="text-[12px] text-[#475569]">Some fields are empty. Auto-fill suggests them from the page (mechanical — review before saving).</p>
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-[var(--cms-line-strong)] px-3 py-2">
+                        <p className="text-[12px] text-[var(--cms-text-2)]">Some fields are empty. Auto-fill suggests them from the page (mechanical — review before saving).</p>
                         <button type="button" className={buttonStyles.secondary} onClick={() => setForm((f) => deepMergePatch(f, autoFill(f, path)))}>Auto-fill</button>
                     </div>
                 ) : null}
@@ -250,16 +250,16 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
                         <TextField label="Social title" help="Defaults to the SEO title." value={form.social.ogTitle} onChange={(v) => set({ social: { ogTitle: v } })} {...fieldProps("social.ogTitle")} />
                         <TextField label="Social description" multiline value={form.social.ogDescription} onChange={(v) => set({ social: { ogDescription: v } })} {...fieldProps("social.ogDescription")} />
                         <SelectField label="X/Twitter card" value={form.social.twitterCard} options={[["summary_large_image", "Large image"], ["summary", "Small image"]]} onChange={(v) => set({ social: { twitterCard: v } })} {...fieldProps("social.twitterCard")} />
-                        <fieldset className="space-y-2 rounded-xl border border-[#E2E8F0] p-3">
-                            <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#475569]">Search engines</legend>
+                        <fieldset className="space-y-2 rounded-xl border border-[var(--cms-line)] p-3">
+                            <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">Search engines</legend>
                             <Toggle label="Allow indexing" checked={form.robots.index} onChange={(v) => set({ robots: { index: v } })} {...fieldProps("robots.index")} />
                             <Toggle label="Follow links" checked={form.robots.follow} onChange={(v) => set({ robots: { follow: v } })} {...fieldProps("robots.follow")} />
                             <Toggle label="No cached copy (noarchive)" checked={form.robots.noarchive} onChange={(v) => set({ robots: { noarchive: v } })} field="robots.noarchive" />
                             <Toggle label="No text snippet (nosnippet)" checked={form.robots.nosnippet} onChange={(v) => set({ robots: { nosnippet: v } })} field="robots.nosnippet" />
                             <Toggle label="Don't index images (noimageindex)" checked={form.robots.noimageindex} onChange={(v) => set({ robots: { noimageindex: v } })} field="robots.noimageindex" />
                         </fieldset>
-                        <fieldset className="space-y-2 rounded-xl border border-[#E2E8F0] p-3">
-                            <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#475569]">Sitemap</legend>
+                        <fieldset className="space-y-2 rounded-xl border border-[var(--cms-line)] p-3">
+                            <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">Sitemap</legend>
                             <Toggle label="Include in sitemap" checked={form.sitemap.include} onChange={(v) => set({ sitemap: { include: v } })} {...fieldProps("sitemap.include")} />
                             <SelectField label="Change frequency" value={form.sitemap.changefreq} options={CHANGEFREQ.map((c) => [c, c])} onChange={(v) => set({ sitemap: { changefreq: v } })} field="sitemap.changefreq" />
                             <Wrap label="Priority (0.0–1.0)" field="sitemap.priority"><NumberInput className={inputClass} min={0} max={1} value={form.sitemap.priority} onChange={(v) => set({ sitemap: { priority: v } })} /></Wrap>
@@ -269,10 +269,10 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
 
                 {tab === "advanced" ? (
                     <>
-                        <fieldset className="space-y-2 rounded-xl border border-[#E2E8F0] p-3" data-field="schema.enabled">
-                            <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#475569]">Structured data on this page</legend>
+                        <fieldset className="space-y-2 rounded-xl border border-[var(--cms-line)] p-3" data-field="schema.enabled">
+                            <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">Structured data on this page</legend>
                             <Toggle label="Structured data (schema) enabled" checked={form.schema.enabled} onChange={(v) => set({ schema: { enabled: v } })} {...fieldProps("schema.enabled")} />
-                            <p className="text-[12px] text-[#64748B]">Organization, WebSite and breadcrumbs are always included. Add only types the visible content supports.</p>
+                            <p className="text-[12px] text-[var(--cms-muted)]">Organization, WebSite and breadcrumbs are always included. Add only types the visible content supports.</p>
                             <div className="grid grid-cols-2 gap-1.5" data-field="schema.builders">
                                 {SCHEMA_BUILDERS.map((b) => (
                                     <label key={b} className="flex items-center gap-2 text-[13px]">
@@ -301,15 +301,15 @@ function SeoDrawer({ path, initialTab = "ai", onClose }) {
 function ScoreBar({ score, passing, total, coverage, onChecks }) {
     const tone = score >= 80 ? "bg-[#16A34A]" : score >= 50 ? "bg-[#F59E0B]" : "bg-[#DC2626]";
     return (
-        <button type="button" onClick={onChecks} className="block w-full rounded-xl border border-[#E2E8F0] p-3 text-left hover:border-[#CBD5E1]" data-cms-seo-score={score}>
+        <button type="button" onClick={onChecks} className="block w-full rounded-xl border border-[var(--cms-line)] p-3 text-left hover:border-[var(--cms-line-strong)]" data-cms-seo-score={score}>
             <div className="flex items-center justify-between text-[12px]">
-                <span className="font-bold text-[#0F172A]">{score}% SEO score</span>
-                <span className="text-[#64748B]">
+                <span className="font-bold text-[var(--cms-ink)]">{score}% SEO score</span>
+                <span className="text-[var(--cms-muted)]">
                     {passing}/{total} checks pass
                     {coverage.percent !== null ? ` · keyword in ${coverage.percent}% of sections` : ""}
                 </span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0]">
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--cms-line)]">
                 <div className={`h-full rounded-full transition-all ${tone}`} style={{ width: `${score}%` }} />
             </div>
         </button>
@@ -343,7 +343,7 @@ function ChecksTab({ checks, onGo, path }) {
                                 <span className="block text-[13px] font-semibold text-[#92400E]">{c.label}</span>
                                 <span className="block text-[12px] text-[#B45309]">→ {c.fix}</span>
                             </span>
-                            <span className="shrink-0 rounded border border-[#FCD34D] bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">{TAB_LABELS[c.tab]}</span>
+                            <span className="shrink-0 rounded border border-[#FCD34D] bg-[var(--cms-surface)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">{TAB_LABELS[c.tab]}</span>
                         </button>
                     ))}
                 </div>
@@ -351,7 +351,7 @@ function ChecksTab({ checks, onGo, path }) {
                 <Notice tone="success">Every check passes.</Notice>
             )}
             <details>
-                <summary className="cursor-pointer text-[12px] font-semibold text-[#64748B]">{passing.length} check{passing.length === 1 ? "" : "s"} passing</summary>
+                <summary className="cursor-pointer text-[12px] font-semibold text-[var(--cms-muted)]">{passing.length} check{passing.length === 1 ? "" : "s"} passing</summary>
                 <ul className="mt-2 space-y-1">
                     {passing.map((c) => (
                         <li key={c.id} data-cms-check={c.id} className="flex gap-2 text-[12px] text-[#15803D]"><span>{c.skip ? "—" : "✓"}</span>{c.label}</li>
@@ -364,9 +364,9 @@ function ChecksTab({ checks, onGo, path }) {
                 <div className="space-y-2">
                     <p className="text-[13px] font-semibold">Score {audit.overall}/100 · {audit.issues.length} issue(s)</p>
                     {audit.issues.map((i) => (
-                        <div key={i.id} className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-[12px]">
+                        <div key={i.id} className="rounded-lg border border-[var(--cms-line)] px-3 py-2 text-[12px]">
                             <p className="font-medium">{i.label}</p>
-                            {i.message ? <p className="text-[#475569]">{i.message}</p> : null}
+                            {i.message ? <p className="text-[var(--cms-text-2)]">{i.message}</p> : null}
                             {i.fix ? <p className="text-[var(--cms-accent-strong)]">Fix: {i.fix}</p> : null}
                         </div>
                     ))}
@@ -442,12 +442,12 @@ function SeoAi({ path, form, failing, onApplied }) {
             </div>
             {mode === "keywords" ? (
                 <div className="grid grid-cols-2 gap-2">
-                    <input value={brief.location} onChange={(e) => setBrief({ ...brief, location: e.target.value })} placeholder="Location (optional)" className="rounded-lg border border-[#CBD5E1] px-3 py-2 text-[13px]" />
-                    <input value={brief.audience} onChange={(e) => setBrief({ ...brief, audience: e.target.value })} placeholder="Audience (optional)" className="rounded-lg border border-[#CBD5E1] px-3 py-2 text-[13px]" />
+                    <input value={brief.location} onChange={(e) => setBrief({ ...brief, location: e.target.value })} placeholder="Location (optional)" className="rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px]" />
+                    <input value={brief.audience} onChange={(e) => setBrief({ ...brief, audience: e.target.value })} placeholder="Audience (optional)" className="rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px]" />
                     <button type="button" className={`${buttonStyles.link} col-span-2 text-left`} onClick={() => build("keywords")}>↻ Rebuild with location / audience</button>
                 </div>
             ) : null}
-            {busy && !prompt ? <p className="text-[12px] text-[#64748B]">Building the prompt…</p> : null}
+            {busy && !prompt ? <p className="text-[12px] text-[var(--cms-muted)]">Building the prompt…</p> : null}
             {prompt ? (
                 <>
                     <PromptBox prompt={prompt} />
@@ -475,13 +475,13 @@ function SeoHistory({ path, onRestored }) {
     return (
         <div className="space-y-2">
             <Notice tone="error">{error}</Notice>
-            {rows === null ? <p className="text-[13px] text-[#64748B]">Loading…</p> : null}
-            {rows?.length === 0 ? <p className="text-[13px] text-[#64748B]">No SEO changes saved yet.</p> : null}
+            {rows === null ? <p className="text-[13px] text-[var(--cms-muted)]">Loading…</p> : null}
+            {rows?.length === 0 ? <p className="text-[13px] text-[var(--cms-muted)]">No SEO changes saved yet.</p> : null}
             {(rows || []).map((row) => (
-                <div key={row.id} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2">
+                <div key={row.id} className="flex items-center justify-between rounded-lg border border-[var(--cms-line)] px-3 py-2">
                     <div>
                         <p className="text-[13px] font-medium">{row.new_data?.seoTitle || "SEO change"}</p>
-                        <p className="text-[11px] text-[#64748B]">{new Date(row.created_at).toLocaleString()}{row.changed_by ? ` · ${row.changed_by}` : ""}</p>
+                        <p className="text-[11px] text-[var(--cms-muted)]">{new Date(row.created_at).toLocaleString()}{row.changed_by ? ` · ${row.changed_by}` : ""}</p>
                     </div>
                     <button
                         type="button"
@@ -502,17 +502,17 @@ function SeoHistory({ path, onRestored }) {
 
 /* ---------------- fields ---------------- */
 
-const inputClass = "w-full rounded-lg border border-[#D6DEE8] bg-white px-3 py-2 text-[13px] text-[#1E293B] outline-none focus:border-[var(--cms-accent)] focus:ring-2 focus:ring-[var(--cms-accent)]/20";
+const inputClass = "w-full rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-3 py-2 text-[13px] text-[var(--cms-text)] outline-none focus:border-[var(--cms-accent)] focus:ring-2 focus:ring-[var(--cms-accent)]/20";
 
 function Wrap({ label, help, count, field, flash, children }) {
     return (
         <div data-field={field} className={`rounded-lg transition ${flash ? "bg-[var(--cms-accent-soft)] ring-2 ring-[var(--cms-accent)] ring-offset-2" : ""}`}>
             <div className="mb-1 flex items-baseline justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">{label}</span>
-                {count !== undefined ? <span className="text-[11px] text-[#64748B]">{count}</span> : null}
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">{label}</span>
+                {count !== undefined ? <span className="text-[11px] text-[var(--cms-muted)]">{count}</span> : null}
             </div>
             {children}
-            {help ? <p className="mt-1 text-[11px] text-[#64748B]">{help}</p> : null}
+            {help ? <p className="mt-1 text-[11px] text-[var(--cms-muted)]">{help}</p> : null}
         </div>
     );
 }
@@ -557,11 +557,11 @@ function ChipsField({ label, value, onChange, field, flash }) {
     };
     return (
         <Wrap label={label} field={field} flash={flash} help="Press Enter or comma to add.">
-            <div className="flex flex-wrap gap-1 rounded-lg border border-[#D6DEE8] p-1.5">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-[var(--cms-line-strong)] p-1.5">
                 {value.map((v) => (
-                    <span key={v} className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[12px]">
+                    <span key={v} className="inline-flex items-center gap-1 rounded-full bg-[var(--cms-canvas)] px-2 py-0.5 text-[12px]">
                         {v}
-                        <button type="button" aria-label={`Remove ${v}`} className="text-[#64748B] hover:text-[#B42318]" onClick={() => onChange(value.filter((x) => x !== v))}>×</button>
+                        <button type="button" aria-label={`Remove ${v}`} className="text-[var(--cms-muted)] hover:text-[#B42318]" onClick={() => onChange(value.filter((x) => x !== v))}>×</button>
                     </span>
                 ))}
                 <input
@@ -586,9 +586,9 @@ function ImageField({ label, value, onChange, field, flash }) {
     return (
         <Wrap label={label} field={field} flash={flash}>
             <div className="flex items-center gap-3">
-                <div className="flex h-16 w-28 items-center justify-center overflow-hidden rounded-lg border border-[#D6DEE8] bg-[#F1F5F9]">
+                <div className="flex h-16 w-28 items-center justify-center overflow-hidden rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-canvas)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {value ? <img src={mediaUrl(value)} alt="" className="h-full w-full object-cover" /> : <span className="text-[11px] text-[#64748B]">None</span>}
+                    {value ? <img src={mediaUrl(value)} alt="" className="h-full w-full object-cover" /> : <span className="text-[11px] text-[var(--cms-muted)]">None</span>}
                 </div>
                 <label className="cursor-pointer rounded-lg bg-[var(--cms-primary)] px-3 py-1.5 text-[12px] font-semibold text-white">
                     {busy ? "Uploading…" : value ? "Replace" : "Upload"}
@@ -613,8 +613,8 @@ function ImageField({ label, value, onChange, field, flash }) {
 function SnippetPreview({ form, path }) {
     const url = `${typeof window !== "undefined" ? window.location.host : ""}/${path === "home" ? "" : path}`;
     return (
-        <div className="rounded-xl border border-[#E2E8F0] p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">Search result preview</p>
+        <div className="rounded-xl border border-[var(--cms-line)] p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-muted)]">Search result preview</p>
             <p className="mt-1 truncate text-[12px] text-[#4D5156]">{url}</p>
             <p className="truncate text-[18px] leading-6 text-[#1A0DAB]">{form.seoTitle || "No SEO title — the site default is used"}</p>
             <p className="line-clamp-2 text-[13px] leading-5 text-[#4D5156]">{form.metaDescription || "No meta description — search engines will pick text from the page."}</p>

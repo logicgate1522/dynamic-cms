@@ -133,8 +133,8 @@ export default function ChecksTab({ plan, settings, onDone, autoRun = false }) {
             >
                 {!approved ? <Empty>Approve the plan first: checks test the live plan.</Empty> : null}
                 {running ? (
-                    <div className="rounded-lg bg-[#F8FAFC] p-3 text-[12px] text-[#475569]">
-                        <div className="h-1.5 overflow-hidden rounded bg-[#E2E8F0]"><div className="h-full bg-[var(--cms-accent)] transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} /></div>
+                    <div className="rounded-lg bg-[var(--cms-subtle)] p-3 text-[12px] text-[var(--cms-text-2)]">
+                        <div className="h-1.5 overflow-hidden rounded bg-[var(--cms-line)]"><div className="h-full bg-[var(--cms-accent)] transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} /></div>
                         <p className="mt-2">Testing “{progress.current}”… keep this tab open (an ad blocker in this browser may block tags — that shows as “blocked”, not broken).</p>
                     </div>
                 ) : null}
@@ -144,13 +144,13 @@ export default function ChecksTab({ plan, settings, onDone, autoRun = false }) {
 
             <Section title="History">
                 {(runs.data || []).length ? (
-                    <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+                    <div className="divide-y divide-[var(--cms-line)] rounded-xl border border-[var(--cms-line)]">
                         {runs.data.map((r, i) => (
-                            <button key={i} type="button" className="flex w-full items-center gap-3 p-2 text-left text-[12px] hover:bg-[#F8FAFC]" onClick={() => open(r.id)}>
+                            <button key={i} type="button" className="flex w-full items-center gap-3 p-2 text-left text-[12px] hover:bg-[var(--cms-subtle)]" onClick={() => open(r.id)}>
                                 <Pill status={r.status} />
                                 <span>{formatDate(r.finished_at || r.created_at)}</span>
-                                <span className="text-[#64748B]">{r.trigger} · {r.mode}</span>
-                                {r.summary?.conversions ? <span className="ml-auto text-[#64748B]">{r.summary.passed}/{r.summary.conversions} passed</span> : null}
+                                <span className="text-[var(--cms-muted)]">{r.trigger} · {r.mode}</span>
+                                {r.summary?.conversions ? <span className="ml-auto text-[var(--cms-muted)]">{r.summary.passed}/{r.summary.conversions} passed</span> : null}
                             </button>
                         ))}
                     </div>
@@ -167,18 +167,18 @@ function RunDetail({ run }) {
     const ids = [...new Set([...Object.keys(tests), ...Object.keys(by)])];
     return (
         <Section title={`Run #${run.id}`} description={[run.summary?.failing?.length ? `Failing: ${run.summary.failing.join(", ")}` : "", run.summary?.missing?.length ? `Not proven: ${run.summary.missing.join("; ")}` : "", run.status === "passed" ? "Everything checked passed." : ""].filter(Boolean).join(" — ")}>
-            <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+            <div className="overflow-x-auto rounded-xl border border-[var(--cms-line)]">
                 <table className="w-full text-left text-[12px]">
-                    <thead className="bg-[#F8FAFC] text-[#64748B]"><tr><th className="p-2">Conversion</th><th className="p-2">Step</th><th className="p-2">Tool</th><th className="p-2">Result</th></tr></thead>
+                    <thead className="bg-[var(--cms-subtle)] text-[var(--cms-muted)]"><tr><th className="p-2">Conversion</th><th className="p-2">Step</th><th className="p-2">Tool</th><th className="p-2">Result</th></tr></thead>
                     <tbody>
                         {ids.map((id) => {
                             const rows = by[id] || [{ step: "trigger", tool: "", status: tests[id]?.error ? "fail" : "skipped", detail: tests[id]?.error || "not run" }];
                             return rows.map((r, j) => (
-                                <tr key={`${id}-${j}`} className="border-t border-[#E2E8F0] align-top" data-cms-check={id}>
+                                <tr key={`${id}-${j}`} className="border-t border-[var(--cms-line)] align-top" data-cms-check={id}>
                                     <td className="p-2">{j === 0 ? <strong>{tests[id]?.label || id}</strong> : null}</td>
                                     <td className="p-2">{r.step}</td>
                                     <td className="p-2">{r.tool}</td>
-                                    <td className="p-2"><Pill status={r.status} /> <span className="text-[#475569]">{r.detail}</span></td>
+                                    <td className="p-2"><Pill status={r.status} /> <span className="text-[var(--cms-text-2)]">{r.detail}</span></td>
                                 </tr>
                             ));
                         })}

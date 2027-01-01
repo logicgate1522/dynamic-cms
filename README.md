@@ -71,6 +71,10 @@ editing, and AI access with tools for the project's own functions.
   user agent or personal data is kept; without consent nothing is stored on
   the device. Claude/ChatGPT read it through AI access (`get_site_analytics`,
   `get_funnel_report`, `get_journey_flow`, …).
+- **An admin that is part of the site (R37):** the sign-in page, dashboard,
+  Site tools and Journeys take the site's font, palette and logo from the
+  theme block, share one panel system (KPI strip, charts, ranked lists,
+  tables, takeaways) and fit the window on a laptop.
 - **AI assist without an API key:** the backend writes copy/paste prompts for
   any chat model (new page, edit page, one block, whole page, SEO audit,
   keyword research), injecting the site's voice (`SiteSettings.ai`) and SEO
@@ -227,7 +231,7 @@ is referenced (`?force=1` overrides).
 
 ## Frontend integration
 
-- **`FRONTEND_INTEGRATION_PROMPT.md`**: the strict spec, with rules R1–R36, a
+- **`FRONTEND_INTEGRATION_PROMPT.md`**: the strict spec, with rules R1–R37, a
   phase-by-phase procedure, the exact section-conversion recipe, the full
   backend contract and an SEO reference.
 - **`frontend-kit/`**: the Next.js App Router kit to copy in.
@@ -240,7 +244,7 @@ is referenced (`?force=1` overrides).
   section editing, page creation, admin pages, sign out).
   `site-audit.mjs` checks every page (SEO, consistency, forms, responsive,
   launch readiness). **`run-gates.mjs` runs them all** (plus kit-verbatim,
-  visual, tracking-edge and verify-tracking), maps every result to R1–R36
+  visual, tracking-edge and verify-tracking), maps every result to R1–R37
   and enforces three passes; an integration is done only when it prints
   `ALL GATES GREEN — 3 of 3 passes`. Run from `frontend-kit/acceptance`
   after `npm run setup`.
@@ -303,7 +307,7 @@ login → PATCH → persistence round trip) — not just asserted.
    axe-core, pixelmatch, chromium).
 4. Give your coding agent the frontend repo and this directory and say:
    "Integrate this frontend with dynamic-cms. Follow AGENTS.md." `AGENTS.md`
-   sends it to `FRONTEND_INTEGRATION_PROMPT.md` (rules R1–R36, phases P0–P8)
+   sends it to `FRONTEND_INTEGRATION_PROMPT.md` (rules R1–R37, phases P0–P8)
    and `frontend-kit/` (the kit, installed verbatim). It takes the visual
    baseline in P0, before changing anything.
 5. It is done only when

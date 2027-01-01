@@ -18,7 +18,7 @@ import { apiRequest } from "@/lib/api";
    SEO filled in) -> open it to review and publish.
 ========================================= */
 
-const field = "w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)]";
+const field = "w-full rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)]";
 
 export function CreatePageForm({ onDone, defaultKind = "content" }) {
     const router = useRouter();
@@ -113,13 +113,13 @@ export function CreatePageForm({ onDone, defaultKind = "content" }) {
                         <input className={field} value={brief.supporting} onChange={(e) => setBrief({ ...brief, supporting: e.target.value })} placeholder="Supporting keywords (comma-separated)" />
                         <input className={field} value={brief.cta} onChange={(e) => setBrief({ ...brief, cta: e.target.value })} placeholder="Call to action (e.g. Get a free quote)" />
                     </div>
-                    <details className="text-[12px] text-[#475569]">
+                    <details className="text-[12px] text-[var(--cms-text-2)]">
                         <summary className="cursor-pointer font-semibold">Limit section types ({selected.length ? selected.length : "any"})</summary>
                         <div className="mt-2 flex flex-wrap gap-1">
                             {types.map((t) => {
                                 const on = selected.includes(t);
                                 return (
-                                    <button key={t} type="button" onClick={() => setSelected(on ? selected.filter((x) => x !== t) : [...selected, t])} className={`rounded-full border px-2.5 py-0.5 text-[11px] ${on ? "border-[var(--cms-accent)] bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)]" : "border-[#E2E8F0]"}`}>
+                                    <button key={t} type="button" onClick={() => setSelected(on ? selected.filter((x) => x !== t) : [...selected, t])} className={`rounded-full border px-2.5 py-0.5 text-[11px] ${on ? "border-[var(--cms-accent)] bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)]" : "border-[var(--cms-line)]"}`}>
                                         {humanize(t)}
                                     </button>
                                 );
@@ -129,7 +129,7 @@ export function CreatePageForm({ onDone, defaultKind = "content" }) {
                 </Step>
             ) : (
                 <Step number={1} title="Copy an existing page">
-                    <p className="text-[12px] text-[#475569]">The prompt asks the AI to reproduce a page you paste in (HTML, text, or a screenshot description) section by section, keeping the copy verbatim.</p>
+                    <p className="text-[12px] text-[var(--cms-text-2)]">The prompt asks the AI to reproduce a page you paste in (HTML, text, or a screenshot description) section by section, keeping the copy verbatim.</p>
                     <Segmented value={kind} onChange={setKind} options={[["content", "Page"], ["blog", "Blog article"]]} />
                     {kind === "content" ? <input className={field} value={path} onChange={(e) => setPath(e.target.value)} placeholder="URL path for the new page" /> : null}
                 </Step>

@@ -1,3 +1,14 @@
+# Upgrade Notes — The admin is part of the site (R37)
+
+- **New rule R37** (spec §0, five places) with acceptance checks "admin look: …"; rules go to R1–R37.
+- Take the kit's `app/cms.css` (keep your theme block), `components/admin/**`, `app/admin/**`, `components/cms/Drawer.jsx` and the other
+  admin panels: every admin colour is now a token (`--cms-ink`, `--cms-muted`, `--cms-line`, `--cms-surface`, `--cms-canvas` …; defaults are the
+  old look). New `components/admin/panels.jsx` (the panel system) and `components/admin/icons.jsx`.
+- In the theme block set `--cms-font` (the site's body font), `--cms-canvas`, `--cms-login-bg`, `--cms-login-ink`; in `lib/brand.js` add
+  `SITE_LOGO` and `SITE_LOGO_ON_DARK` (ADAPT). Without them the admin keeps the neutral look and the "admin look" checks fail on a site with its own font.
+- Journeys is rebuilt: cone funnel, trend, donut, ranked lists, takeaways (`takeaways` in `journeys/overview/`), fitted to the window on a laptop.
+  The dashboard counts unread messages across every form (it used to read one form called "quote").
+
 # Upgrade Notes — Fixes from a first full integration with Journeys (CMS-066 to CMS-072)
 
 - Take the kit's `lib/track.js`, `lib/trackCapture.js` and `components/seo/VerifyHarness.jsx`. New `verificationRun()` in `lib/track.js`:

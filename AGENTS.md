@@ -14,7 +14,7 @@ instructions the docs already answer.
 ## Job A — "Integrate this CMS into <frontend>"
 
 1. Read `FRONTEND_INTEGRATION_PROMPT.md` in full, starting with "How to use
-   this file". Rules R1–R36 are mandatory; each has a rule card (Must / Never
+   this file". Rules R1–R37 are mandatory; each has a rule card (Must / Never
    / Proven by), a phase that builds it, an anti-pattern and a checklist line.
 2. Read `frontend-kit/MANIFEST.md`. Install the kit verbatim; change only the
    ADAPT files, and only as the manifest says.
@@ -25,7 +25,7 @@ instructions the docs already answer.
    gate (dependencies, kit-verbatim, check-inline, check-sections, production-build,
    visual, acceptance, tracking-edge, verify-tracking, seo-baseline,
    site-audit, report)
-   against the production build and maps the results to R1–R36
+   against the production build and maps the results to R1–R37
    (`rules-map.json`):
    - P0: `node frontend-kit/acceptance/visual.mjs --baseline --dir <frontend>/.gates/visual`
      and `AUDIT_JSON=<frontend>/.gates/seo-baseline.json node frontend-kit/acceptance/site-audit.mjs`
@@ -86,6 +86,10 @@ instructions the docs already answer.
      write funnels/stages in code (R36 — Site tools → Journeys; the kit's
      `lib/journey.js` records every visit from `track()`, funnels are built
      from the business with "Build from the site")
+   - leave the admin generic on a branded site, hard-code an admin colour or
+     font, or restyle admin pages one by one (R37 — the site's font, palette,
+     sign-in look and logo go in the `cms.css` theme block and `lib/brand.js`;
+     look at sign-in, dashboard and every Journeys tab at 1440×900 and 390px)
    - register site chrome or a multi-route component without `shared: true`
      — also through `withCmsProps` / `cmsCopy` / a helper around them (R5, F1)
    - coerce a controlled input on every keystroke (use `NumberInput`, F2);

@@ -113,8 +113,8 @@ function Avatar({ name, size = 40 }) {
 
 function Chip({ children, tone = "slate" }) {
     const tones = {
-        slate: "bg-[#F1F5F9] text-[#334155]",
-        blue: "bg-[#DBEAFE] text-[#1E3A8A]",
+        slate: "bg-[var(--cms-canvas)] text-[var(--cms-text)]",
+        blue: "bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)]",
         green: "bg-[#DCFCE7] text-[#14532D]",
         amber: "bg-[#FEF3C7] text-[#78350F]",
         red: "bg-[#FEE2E2] text-[#7F1D1D]",
@@ -124,8 +124,8 @@ function Chip({ children, tone = "slate" }) {
 
 function Section({ title, children }) {
     return (
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-            <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#475569]">{title}</h3>
+        <section className="rounded-xl border border-[var(--cms-line)] bg-[var(--cms-surface)] p-4">
+            <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--cms-text-2)]">{title}</h3>
             {children}
         </section>
     );
@@ -134,8 +134,8 @@ function Section({ title, children }) {
 function Fact({ label, children }) {
     return (
         <div className="min-w-0">
-            <dt className="text-[11px] font-semibold text-[#475569]">{label}</dt>
-            <dd className="mt-0.5 break-words text-[13px] text-[#0F172A]">{children}</dd>
+            <dt className="text-[11px] font-semibold text-[var(--cms-text-2)]">{label}</dt>
+            <dd className="mt-0.5 break-words text-[13px] text-[var(--cms-ink)]">{children}</dd>
         </div>
     );
 }
@@ -144,13 +144,13 @@ function ActionLink({ href, label, tone, onCopy, copyLabel }) {
     const tones = {
         green: "bg-[#15803D] text-white hover:brightness-110",
         blue: "bg-[var(--cms-accent)] text-white hover:brightness-110",
-        slate: "border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]",
+        slate: "border border-[var(--cms-line-strong)] bg-[var(--cms-surface)] text-[var(--cms-text)] hover:bg-[var(--cms-canvas)]",
     };
     return (
         <span className="inline-flex overflow-hidden rounded-lg shadow-sm">
             <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className={`px-3.5 py-2 text-[13px] font-semibold ${tones[tone]}`}>{label}</a>
             {onCopy ? (
-                <button type="button" onClick={onCopy} title={copyLabel} aria-label={copyLabel} className="border-l border-black/10 bg-white px-2.5 text-[12px] font-semibold text-[#475569] hover:bg-[#F1F5F9]">Copy</button>
+                <button type="button" onClick={onCopy} title={copyLabel} aria-label={copyLabel} className="border-l border-black/10 bg-[var(--cms-surface)] px-2.5 text-[12px] font-semibold text-[var(--cms-text-2)] hover:bg-[var(--cms-canvas)]">Copy</button>
             ) : null}
         </span>
     );
@@ -210,8 +210,8 @@ function Enquiry({ sub, spec, onToggle }) {
                 <div className="flex min-w-0 items-center gap-3">
                     <Avatar name={name || email} size={52} />
                     <div className="min-w-0">
-                        <h2 className="truncate text-[18px] font-bold text-[#0F172A]">{name || email || `Enquiry #${sub.id}`}</h2>
-                        <p className="text-[12px] text-[#475569]">
+                        <h2 className="truncate text-[18px] font-bold text-[var(--cms-ink)]">{name || email || `Enquiry #${sub.id}`}</h2>
+                        <p className="text-[12px] text-[var(--cms-text-2)]">
                             {[company, country].filter(Boolean).join(" · ")}{company || country ? " · " : ""}{formatDate(sub.created_at)} ({timeAgo(sub.created_at)})
                         </p>
                     </div>
@@ -231,15 +231,15 @@ function Enquiry({ sub, spec, onToggle }) {
 
             {goal || planItems.length || budget ? (
                 <Section title="What they want">
-                    {goal ? <p className="text-[15px] font-semibold text-[#0F172A]">{asText(goal)}</p> : null}
+                    {goal ? <p className="text-[15px] font-semibold text-[var(--cms-ink)]">{asText(goal)}</p> : null}
                     {planItems.length ? <div className="mt-2 flex flex-wrap gap-1.5">{planItems.map((item) => <Chip key={item} tone="blue">{item}</Chip>)}</div> : null}
-                    {budget ? <p className="mt-2 text-[13px] text-[#334155]"><span className="font-semibold">{label(pick(fields, BUDGET_KEYS)?.key)}:</span> {asText(budget)}</p> : null}
+                    {budget ? <p className="mt-2 text-[13px] text-[var(--cms-text)]"><span className="font-semibold">{label(pick(fields, BUDGET_KEYS)?.key)}:</span> {asText(budget)}</p> : null}
                 </Section>
             ) : null}
 
             {message ? (
                 <Section title={label(pick(fields, MESSAGE_KEYS)?.key)}>
-                    <p className="whitespace-pre-wrap border-l-4 border-[#CBD5E1] pl-3 text-[14px] leading-6 text-[#0F172A]">{asText(message)}</p>
+                    <p className="whitespace-pre-wrap border-l-4 border-[var(--cms-line-strong)] pl-3 text-[14px] leading-6 text-[var(--cms-ink)]">{asText(message)}</p>
                 </Section>
             ) : null}
 
@@ -260,7 +260,7 @@ function Enquiry({ sub, spec, onToggle }) {
 
             <Section title="How they found you">
                 <div className="flex flex-wrap items-center gap-2">
-                    {heard ? <Chip tone="green">They said: {heard}</Chip> : <span className="text-[12px] text-[#475569]">They didn&apos;t say.</span>}
+                    {heard ? <Chip tone="green">They said: {heard}</Chip> : <span className="text-[12px] text-[var(--cms-text-2)]">They didn&apos;t say.</span>}
                     {source && !source.said ? <Chip>Measured: {source.label}</Chip> : null}
                 </div>
                 <dl className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -291,7 +291,7 @@ function Enquiry({ sub, spec, onToggle }) {
                 <button type="button" className={buttonStyles.link} onClick={() => onToggle(sub, "is_read")}>{sub.is_read ? "Mark unread" : "Mark read"}</button>
                 <button type="button" className={buttonStyles.link} onClick={() => onToggle(sub, "is_spam")}>{sub.is_spam ? "Not spam" : "Mark as spam"}</button>
                 <button type="button" className={buttonStyles.link} onClick={() => doCopy(asPlainText(), "all")}>Copy all as text</button>
-                <span className="ml-auto text-[11px] text-[#475569]">#{sub.id}</span>
+                <span className="ml-auto text-[11px] text-[var(--cms-text-2)]">#{sub.id}</span>
             </div>
         </div>
     );
@@ -311,7 +311,7 @@ function Row({ sub, active, onOpen }) {
                 type="button"
                 onClick={onOpen}
                 aria-current={active ? "true" : undefined}
-                className={`flex w-full items-center gap-3 border-b border-[#F1F5F9] px-3.5 py-3 text-left transition ${active ? "bg-[#EFF6FF]" : "bg-white hover:bg-[#F8FAFC]"}`}
+                className={`flex w-full items-center gap-3 border-b border-[var(--cms-canvas)] px-3.5 py-3 text-left transition ${active ? "bg-[var(--cms-accent-soft)]" : "bg-[var(--cms-surface)] hover:bg-[var(--cms-subtle)]"}`}
             >
                 <span className="relative">
                     <Avatar name={name} />
@@ -319,10 +319,10 @@ function Row({ sub, active, onOpen }) {
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                        <span className={`truncate text-[14px] ${sub.is_read ? "font-medium text-[#334155]" : "font-bold text-[#0F172A]"}`}>{asText(name)}</span>
-                        <span className="shrink-0 text-[11px] text-[#475569]">{timeAgo(sub.created_at)}</span>
+                        <span className={`truncate text-[14px] ${sub.is_read ? "font-medium text-[var(--cms-text)]" : "font-bold text-[var(--cms-ink)]"}`}>{asText(name)}</span>
+                        <span className="shrink-0 text-[11px] text-[var(--cms-text-2)]">{timeAgo(sub.created_at)}</span>
                     </span>
-                    <span className="mt-0.5 block truncate text-[12px] text-[#475569]">{[company, asText(what)].filter(Boolean).join(" · ")}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-[var(--cms-text-2)]">{[company, asText(what)].filter(Boolean).join(" · ")}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-1">
                         {sub.is_test ? <Chip tone="amber">Test</Chip> : null}
                         {source ? <Chip tone={source.said ? "green" : "slate"}>{source.label}</Chip> : null}
@@ -465,10 +465,10 @@ export default function SubmissionsPage() {
                             role="tab"
                             aria-selected={f.name === form}
                             onClick={() => { setForm(f.name); setPage(1); setOpenId(null); }}
-                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${f.name === form ? "border-[var(--cms-primary)] bg-[var(--cms-primary)] text-white" : "border-[#D6DEE8] bg-white text-[#334155] hover:bg-[#F8FAFC]"}`}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${f.name === form ? "border-[var(--cms-primary)] bg-[var(--cms-primary)] text-white" : "border-[var(--cms-line-strong)] bg-[var(--cms-surface)] text-[var(--cms-text)] hover:bg-[var(--cms-subtle)]"}`}
                         >
                             {f.label}
-                            <span className={`rounded-full px-1.5 text-[11px] ${f.name === form ? "bg-white/20" : "bg-[#F1F5F9]"}`}>{f.total}</span>
+                            <span className={`rounded-full px-1.5 text-[11px] ${f.name === form ? "bg-[var(--cms-surface)]/20" : "bg-[var(--cms-canvas)]"}`}>{f.total}</span>
                             {f.unread ? <span title={`${f.unread} unread`} className="h-2 w-2 rounded-full bg-[var(--cms-accent)]" /> : null}
                         </button>
                     ))}
@@ -476,9 +476,9 @@ export default function SubmissionsPage() {
             ) : null}
 
             <div className="mb-3 flex flex-wrap items-center gap-3">
-                <div className="flex gap-1 rounded-lg bg-[#E2E8F0] p-1" role="group" aria-label="Show">
+                <div className="flex gap-1 rounded-lg bg-[var(--cms-line)] p-1" role="group" aria-label="Show">
                     {FILTERS.map((f) => (
-                        <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); setOpenId(null); }} className={`rounded-md px-3 py-1 text-[12px] font-semibold ${filter === f.key ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>
+                        <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setPage(1); setOpenId(null); }} className={`rounded-md px-3 py-1 text-[12px] font-semibold ${filter === f.key ? "bg-[var(--cms-surface)] text-[var(--cms-ink)] shadow-sm" : "text-[var(--cms-text-2)]"}`}>
                             {f.label}{f.key === "unread" && current?.unread ? ` (${current.unread})` : ""}
                         </button>
                     ))}
@@ -489,35 +489,35 @@ export default function SubmissionsPage() {
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search name, email, company…"
                     aria-label="Search these enquiries"
-                    className="h-9 min-w-[200px] flex-1 rounded-lg border border-[#D6DEE8] bg-white px-3 text-[13px] sm:max-w-xs"
+                    className="h-9 min-w-[200px] flex-1 rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-3 text-[13px] sm:max-w-xs"
                 />
-                <span className="text-[12px] text-[#475569]">{total} {total === 1 ? "enquiry" : "enquiries"}</span>
+                <span className="text-[12px] text-[var(--cms-text-2)]">{total} {total === 1 ? "enquiry" : "enquiries"}</span>
             </div>
 
             {countries.length > 1 ? (
                 <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by country" data-cms-country-filter>
-                    <span className="mr-1 text-[12px] font-semibold text-[#475569]">Country</span>
-                    <button type="button" aria-pressed={!country} onClick={() => { setCountry(""); setOpenId(null); }} className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${!country ? "border-[#0F172A] bg-[#0F172A] text-white" : "border-[#D6DEE8] bg-white text-[#334155]"}`}>All</button>
+                    <span className="mr-1 text-[12px] font-semibold text-[var(--cms-text-2)]">Country</span>
+                    <button type="button" aria-pressed={!country} onClick={() => { setCountry(""); setOpenId(null); }} className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${!country ? "border-[var(--cms-ink)] bg-[var(--cms-ink)] text-white" : "border-[var(--cms-line-strong)] bg-[var(--cms-surface)] text-[var(--cms-text)]"}`}>All</button>
                     {countries.map(([name, count]) => (
-                        <button key={name} type="button" aria-pressed={country === name} onClick={() => { setCountry(country === name ? "" : name); setOpenId(null); }} className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${country === name ? "border-[#0F172A] bg-[#0F172A] text-white" : "border-[#D6DEE8] bg-white text-[#334155]"}`}>{name} · {count}</button>
+                        <button key={name} type="button" aria-pressed={country === name} onClick={() => { setCountry(country === name ? "" : name); setOpenId(null); }} className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${country === name ? "border-[var(--cms-ink)] bg-[var(--cms-ink)] text-white" : "border-[var(--cms-line-strong)] bg-[var(--cms-surface)] text-[var(--cms-text)]"}`}>{name} · {count}</button>
                     ))}
                 </div>
             ) : null}
 
-            {data === null ? <p className="text-[13px] text-[#475569]">Loading…</p> : null}
+            {data === null ? <p className="text-[13px] text-[var(--cms-text-2)]">Loading…</p> : null}
             {data && rows(data).length === 0 ? (
-                <Card><p className="text-[13px] text-[#475569]">{filter === "unread" ? "Nothing unread. You're all caught up." : filter === "spam" ? "No spam." : "No enquiries yet. They appear here as soon as someone submits the form."}</p></Card>
+                <Card><p className="text-[13px] text-[var(--cms-text-2)]">{filter === "unread" ? "Nothing unread. You're all caught up." : filter === "spam" ? "No spam." : "No enquiries yet. They appear here as soon as someone submits the form."}</p></Card>
             ) : null}
 
             {data && rows(data).length ? (
                 <div className="lg:grid lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:items-start lg:gap-4">
-                    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
+                    <div className="overflow-hidden rounded-xl border border-[var(--cms-line)] bg-[var(--cms-surface)] lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
                         <ul>
                             {list.map((sub) => <Row key={sub.id} sub={sub} active={selected?.id === sub.id} onOpen={() => open(sub)} />)}
                         </ul>
-                        {list.length === 0 ? <p className="px-4 py-6 text-[13px] text-[#475569]">No enquiry here matches “{search}”.</p> : null}
+                        {list.length === 0 ? <p className="px-4 py-6 text-[13px] text-[var(--cms-text-2)]">No enquiry here matches “{search}”.</p> : null}
                         {data.next || data.previous ? (
-                            <div className="flex justify-between border-t border-[#F1F5F9] p-2">
+                            <div className="flex justify-between border-t border-[var(--cms-canvas)] p-2">
                                 <button type="button" className={buttonStyles.secondary} disabled={!data.previous} onClick={() => setPage((p) => p - 1)}>← Newer</button>
                                 <button type="button" className={buttonStyles.secondary} disabled={!data.next} onClick={() => setPage((p) => p + 1)}>Older →</button>
                             </div>

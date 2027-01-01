@@ -53,14 +53,14 @@ export function blankLike(value) {
 }
 
 const inputClass = `
-    w-full rounded-lg border border-[#D6DEE8] bg-white px-3 py-2
-    text-[13px] text-[#1E293B] outline-none
+    w-full rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-3 py-2
+    text-[13px] text-[var(--cms-text)] outline-none
     focus:border-[var(--cms-accent)] focus:ring-2 focus:ring-[var(--cms-accent)]/20
 `;
 
 function Label({ children, hint }) {
     return (
-        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">
+        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">
             {hint?.label || children}
         </span>
     );
@@ -89,12 +89,12 @@ function ImageField({ value, onChange, label, hint }) {
         <div>
             <Label hint={hint}>{label}</Label>
             <div className="flex items-center gap-3">
-                <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#D6DEE8] bg-[#F1F5F9]">
+                <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-canvas)]">
                     {value ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={mediaUrl(value)} alt="" className="h-full w-full object-cover" />
                     ) : (
-                        <span className="text-[11px] text-[#64748B]">No image</span>
+                        <span className="text-[11px] text-[var(--cms-muted)]">No image</span>
                     )}
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -146,18 +146,18 @@ function ListField({ value, onChange, label, path, hints, template }) {
         return first ? first.slice(0, 60) : `Item ${index + 1}`;
     };
 
-    const iconButton = "rounded-md px-1.5 py-1 text-[12px] text-[#475569] hover:bg-[#E2E8F0] disabled:opacity-30";
+    const iconButton = "rounded-md px-1.5 py-1 text-[12px] text-[var(--cms-text-2)] hover:bg-[var(--cms-line)] disabled:opacity-30";
 
     return (
         <div>
             <Label hint={hintFor(hints, path)}>{label}</Label>
             <div className="space-y-2">
                 {items.map((item, index) => (
-                    <div key={index} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                    <div key={index} className="rounded-xl border border-[var(--cms-line)] bg-[var(--cms-subtle)]">
                         <div className="flex items-center gap-1 px-2 py-1.5">
                             {isObjectList ? (
-                                <button type="button" onClick={() => toggle(index)} className="flex-1 truncate text-left text-[13px] font-medium text-[#1E293B]">
-                                    <span className="mr-1.5 inline-block w-3 text-[#64748B]">{open.has(index) ? "▾" : "▸"}</span>
+                                <button type="button" onClick={() => toggle(index)} className="flex-1 truncate text-left text-[13px] font-medium text-[var(--cms-text)]">
+                                    <span className="mr-1.5 inline-block w-3 text-[var(--cms-muted)]">{open.has(index) ? "▾" : "▸"}</span>
                                     {itemTitle(item, index)}
                                 </button>
                             ) : (
@@ -177,7 +177,7 @@ function ListField({ value, onChange, label, path, hints, template }) {
                             <button type="button" className={`${iconButton} text-[#B42318]`} onClick={() => remove(index)} aria-label="Remove">✕</button>
                         </div>
                         {isObjectList && open.has(index) ? (
-                            <div className="space-y-3 border-t border-[#E2E8F0] px-3 py-3">
+                            <div className="space-y-3 border-t border-[var(--cms-line)] px-3 py-3">
                                 <ObjectFields
                                     value={item}
                                     template={sample}
@@ -193,7 +193,7 @@ function ListField({ value, onChange, label, path, hints, template }) {
             <button
                 type="button"
                 onClick={add}
-                className="mt-2 rounded-lg border border-dashed border-[#94A3B8] px-3 py-1.5 text-[12px] font-semibold text-[#334155] hover:border-[var(--cms-accent)] hover:text-[var(--cms-accent)]"
+                className="mt-2 rounded-lg border border-dashed border-[var(--cms-faint)] px-3 py-1.5 text-[12px] font-semibold text-[var(--cms-text)] hover:border-[var(--cms-accent)] hover:text-[var(--cms-accent)]"
             >
                 + Add {isObjectList ? "item" : "entry"}
             </button>
@@ -210,8 +210,8 @@ function FieldInput({ fieldKey, value, onChange, path, hints, template, bare = f
 
     if (type === "object") {
         return (
-            <fieldset className="rounded-xl border border-[#E2E8F0] p-3">
-                <legend className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">{hint?.label || label}</legend>
+            <fieldset className="rounded-xl border border-[var(--cms-line)] p-3">
+                <legend className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-text-2)]">{hint?.label || label}</legend>
                 <div className="space-y-3">
                     <ObjectFields value={value || {}} template={template} path={path} hints={hints} onChange={onChange} />
                 </div>
@@ -231,7 +231,7 @@ function FieldInput({ fieldKey, value, onChange, path, hints, template, bare = f
     let control;
     if (type === "boolean") {
         return (
-            <label className="flex items-center gap-2 text-[13px] text-[#1E293B]">
+            <label className="flex items-center gap-2 text-[13px] text-[var(--cms-text)]">
                 <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
                 {hint?.label || label}
             </label>
@@ -266,7 +266,7 @@ function FieldInput({ fieldKey, value, onChange, path, hints, template, bare = f
         <label className="block">
             <Label hint={hint}>{label}</Label>
             {control}
-            {hint?.help ? <span className="mt-1 block text-[11px] text-[#64748B]">{hint.help}</span> : null}
+            {hint?.help ? <span className="mt-1 block text-[11px] text-[var(--cms-muted)]">{hint.help}</span> : null}
         </label>
     );
 }

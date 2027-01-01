@@ -3,7 +3,7 @@
    run-gates.mjs — THE definition of done for a dynamic-cms integration.
 
    Runs every gate against the RUNNING PRODUCTION BUILD, maps every result to
-   the rules R1–R36 (rules-map.json), and enforces the three passes of P8:
+   the rules R1–R37 (rules-map.json), and enforces the three passes of P8:
 
      node run-gates.mjs --frontend <path> --pass 1     fix until this is green
      (rm -rf .next && next build && next start — change NOTHING else)

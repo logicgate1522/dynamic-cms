@@ -31,14 +31,14 @@ export default function SeoAuditPage() {
             {data ? (
                 <div className="mb-6 grid gap-4 sm:grid-cols-3">
                     <Card>
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">Average score</p>
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-muted)]">Average score</p>
                         <p className="mt-2 text-[30px] font-bold">{data.average_score}</p>
                     </Card>
                     <Card className="sm:col-span-2">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">Pages by grade</p>
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--cms-muted)]">Pages by grade</p>
                         <div className="mt-3 flex gap-3">
                             {["A", "B", "C", "D", "F"].map((g) => (
-                                <span key={g} className="rounded-lg bg-[#F1F5F9] px-3 py-2 text-[13px]"><strong>{g}</strong> {data.count_by_grade?.[g] || 0}</span>
+                                <span key={g} className="rounded-lg bg-[var(--cms-canvas)] px-3 py-2 text-[13px]"><strong>{g}</strong> {data.count_by_grade?.[g] || 0}</span>
                             ))}
                         </div>
                     </Card>
@@ -47,7 +47,7 @@ export default function SeoAuditPage() {
 
             <Card className="overflow-x-auto p-0">
                 <table className="w-full min-w-[720px] text-left text-[13px]">
-                    <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] uppercase tracking-[0.08em] text-[#64748B]">
+                    <thead className="border-b border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
                             <th scope="col" className="px-5 py-3">Page</th>
                             <th scope="col" className="px-3 py-3">Overall</th>
@@ -59,12 +59,12 @@ export default function SeoAuditPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {!data && loading ? <tr><td colSpan={7} className="px-5 py-6 text-[#64748B]">Running audit…</td></tr> : null}
+                        {!data && loading ? <tr><td colSpan={7} className="px-5 py-6 text-[var(--cms-muted)]">Running audit…</td></tr> : null}
                         {data && pages.length === 0 ? (
-                            <tr><td colSpan={7} className="px-5 py-6 text-[#64748B]">No pages have SEO settings yet. Run <code>npm run cms:seed</code> or save SEO on any page.</td></tr>
+                            <tr><td colSpan={7} className="px-5 py-6 text-[var(--cms-muted)]">No pages have SEO settings yet. Run <code>npm run cms:seed</code> or save SEO on any page.</td></tr>
                         ) : null}
                         {pages.map((p) => (
-                            <tr key={p.path} className="border-b border-[#F1F5F9] last:border-0">
+                            <tr key={p.path} className="border-b border-[var(--cms-canvas)] last:border-0">
                                 <td className="px-5 py-3"><Link href={publicPath(p.path)} target="_blank" className="font-semibold text-[var(--cms-accent)] hover:underline">{publicPath(p.path)}</Link></td>
                                 {["overall", "technical_score", "content_score", "metadata_score", "schema_score"].map((k) => (
                                     <td key={k} className="px-3 py-3"><span className={`rounded-md px-2 py-0.5 font-semibold ${tone(p[k])}`}>{p[k]}</span></td>

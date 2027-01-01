@@ -88,19 +88,19 @@ function SectionEditorDrawer({ entry, initialTab = "fields", onClose, onAsk }) {
                         key={key}
                         type="button"
                         onClick={() => setTab(key)}
-                        className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${tab === key ? "bg-[var(--cms-primary)] text-white" : "text-[#475569] hover:bg-[#F1F5F9]"}`}
+                        className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${tab === key ? "bg-[var(--cms-primary)] text-white" : "text-[var(--cms-text-2)] hover:bg-[var(--cms-canvas)]"}`}
                     >
                         {label}
                     </button>
                 ))}
-                {onAsk ? <button type="button" onClick={() => (!dirty || window.confirm("Discard the changes in this panel?")) && onAsk()} className="ml-auto rounded-md px-3 py-1.5 text-[12px] font-semibold text-[var(--cms-accent)] hover:bg-[#F1F5F9]">Ask ChatGPT / Claude</button> : null}
+                {onAsk ? <button type="button" onClick={() => (!dirty || window.confirm("Discard the changes in this panel?")) && onAsk()} className="ml-auto rounded-md px-3 py-1.5 text-[12px] font-semibold text-[var(--cms-accent)] hover:bg-[var(--cms-canvas)]">Ask ChatGPT / Claude</button> : null}
             </div>
 
             <Notice tone="error">{entry.saveError}</Notice>
 
             {tab === "fields" ? (
                 <div className="space-y-4">
-                    <p className="text-[12px] text-[#64748B]">
+                    <p className="text-[12px] text-[var(--cms-muted)]">
                         Tip: most text can be edited by clicking it on the page. Use this panel for links, icons, image alt text and anything not shown inline.
                     </p>
                     <ObjectFields value={draft} template={entry.defaults} hints={entry.fields} onChange={setDraft} />
@@ -174,14 +174,14 @@ function SectionAi({ entry }) {
                     value={keyword}
                     onChange={(e) => setKeyword(e.target.value)}
                     placeholder="Keyword to work in (defaults to the page's SEO keyword)"
-                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)]"
+                    className="w-full rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)]"
                 />
                 <textarea
                     rows={2}
                     value={instruction}
                     onChange={(e) => setInstruction(e.target.value)}
                     placeholder="Optional: what to change (e.g. “make it more specific to landlords”)"
-                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)]"
+                    className="w-full rounded-lg border border-[var(--cms-line-strong)] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)]"
                 />
                 <button type="button" className={buttonStyles.primary} onClick={build} disabled={busy}>
                     {busy ? "Building…" : prompt ? "Rebuild prompt" : "Build prompt"}
@@ -255,15 +255,15 @@ function SectionHistory({ entry }) {
 
     return (
         <div className="space-y-2">
-            <p className="text-[12px] text-[#64748B]">Restoring copies a version into the draft — publish to make it live.</p>
+            <p className="text-[12px] text-[var(--cms-muted)]">Restoring copies a version into the draft — publish to make it live.</p>
             <Notice tone="error">{error}</Notice>
-            {rows === null ? <p className="text-[13px] text-[#64748B]">Loading…</p> : null}
-            {rows?.length === 0 ? <p className="text-[13px] text-[#64748B]">No saved versions yet.</p> : null}
+            {rows === null ? <p className="text-[13px] text-[var(--cms-muted)]">Loading…</p> : null}
+            {rows?.length === 0 ? <p className="text-[13px] text-[var(--cms-muted)]">No saved versions yet.</p> : null}
             {rows?.map((rev) => (
-                <div key={rev.id} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2">
+                <div key={rev.id} className="flex items-center justify-between rounded-lg border border-[var(--cms-line)] px-3 py-2">
                     <div>
-                        <p className="text-[13px] font-medium text-[#1E293B]">{rev.note || "edit"}</p>
-                        <p className="text-[11px] text-[#64748B]">{formatDate(rev.created_at)}{rev.saved_by ? ` · ${rev.saved_by}` : ""}</p>
+                        <p className="text-[13px] font-medium text-[var(--cms-text)]">{rev.note || "edit"}</p>
+                        <p className="text-[11px] text-[var(--cms-muted)]">{formatDate(rev.created_at)}{rev.saved_by ? ` · ${rev.saved_by}` : ""}</p>
                     </div>
                     <button type="button" className={buttonStyles.link} onClick={() => entry.replace(mergeDefaults(entry.defaults, rev.data))}>
                         Restore to draft

@@ -73,13 +73,13 @@ export default function ImagesPage() {
             <Notice error={error} success={success} />
             <div className="mb-4 flex gap-1">
                 {FILTERS.map(([key, label]) => (
-                    <button key={key} type="button" onClick={() => { setFilter(key); setPage(1); }} className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${filter === key ? "bg-[var(--cms-primary)] text-white" : "bg-white text-[#475569]"}`}>
+                    <button key={key} type="button" onClick={() => { setFilter(key); setPage(1); }} className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${filter === key ? "bg-[var(--cms-primary)] text-white" : "bg-[var(--cms-surface)] text-[var(--cms-text-2)]"}`}>
                         {label}
                     </button>
                 ))}
-                <span className="ml-auto self-center text-[12px] text-[#64748B]">{data?.count ?? "…"} image(s)</span>
+                <span className="ml-auto self-center text-[12px] text-[var(--cms-muted)]">{data?.count ?? "…"} image(s)</span>
             </div>
-            {data && !list.length ? <Card><p className="text-[13px] text-[#64748B]">Nothing here.</p></Card> : null}
+            {data && !list.length ? <Card><p className="text-[13px] text-[var(--cms-muted)]">Nothing here.</p></Card> : null}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {list.map((image) => (
                     <ImageCard key={image.id} image={image} onChanged={load} onError={setError} />
@@ -131,18 +131,18 @@ function ImageCard({ image, onChanged, onError }) {
 
     return (
         <Card className="p-0">
-            <div className="aspect-[4/3] overflow-hidden rounded-t-2xl bg-[#F1F5F9]">
+            <div className="aspect-[4/3] overflow-hidden rounded-t-2xl bg-[var(--cms-canvas)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(image.image_url)} alt={image.alt_text || ""} className="h-full w-full object-cover" />
             </div>
             <div className="space-y-2 p-3 text-[12px]">
-                <p className="truncate text-[#64748B]">{image.width}×{image.height} · {image.format || "?"} · {Math.round((image.file_size || 0) / 1024)} KB · {image.category}</p>
+                <p className="truncate text-[var(--cms-muted)]">{image.width}×{image.height} · {image.format || "?"} · {Math.round((image.file_size || 0) / 1024)} KB · {image.category}</p>
                 <div className="flex gap-1">
                     <input
                         value={alt}
                         onChange={(e) => setAlt(e.target.value)}
                         placeholder="Alt text — describe the image"
-                        className={`min-w-0 flex-1 rounded-md border px-2 py-1 text-[12px] outline-none focus:border-[var(--cms-accent)] ${alt ? "border-[#CBD5E1]" : "border-[#FEC84B] bg-[#FFFAEB]"}`}
+                        className={`min-w-0 flex-1 rounded-md border px-2 py-1 text-[12px] outline-none focus:border-[var(--cms-accent)] ${alt ? "border-[var(--cms-line-strong)]" : "border-[#FEC84B] bg-[#FFFAEB]"}`}
                     />
                     <button type="button" className={buttonStyles.link} disabled={saving || alt === (image.alt_text || "")} onClick={saveAlt}>{saving ? "…" : "Save"}</button>
                 </div>
@@ -151,7 +151,7 @@ function ImageCard({ image, onChanged, onError }) {
                     <button type="button" className="text-[12px] font-semibold text-[#B42318] hover:underline" onClick={remove}>Delete</button>
                 </div>
                 {usage ? (
-                    <p className="text-[11px] text-[#475569]">{usage.usage.length ? usage.usage.map((u) => u.ref).join(" · ") : "Not used anywhere."}</p>
+                    <p className="text-[11px] text-[var(--cms-text-2)]">{usage.usage.length ? usage.usage.map((u) => u.ref).join(" · ") : "Not used anywhere."}</p>
                 ) : null}
             </div>
         </Card>

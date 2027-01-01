@@ -34,6 +34,40 @@
     --site-star: #FF6B4A;                /* rating stars */
 }
 
+/* The admin's look (login, dashboard, Site tools, Journeys, every panel). Defaults: a calm neutral admin. A site sets
+   the ones that carry its identity in the theme block above, so the CMS reads as part of the site (R37):
+   --cms-font (the site's body font, e.g. var(--font-x)), --cms-canvas (admin page background), --cms-login-bg (the
+   sign-in page: a colour, gradient or the site's dark hero look) and --cms-login-ink (text on it). Keep 4.5:1. */
+:where(:root) {
+    --cms-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cms-canvas: #F4F6F9;          /* admin page background */
+    --cms-surface: #FFFFFF;         /* panels, cards, tables */
+    --cms-subtle: #F8FAFC;          /* table heads, quiet fills */
+    --cms-ink: #0F172A;             /* headings, key numbers */
+    --cms-text: #1E293B;            /* body text */
+    --cms-text-2: #475569;          /* secondary text, labels */
+    --cms-muted: #64748B;           /* hints */
+    --cms-faint: #94A3B8;           /* axis labels, placeholders */
+    --cms-line: #E2E8F0;            /* hairlines */
+    --cms-line-strong: #CBD5E1;     /* input borders */
+    --cms-radius: 16px;             /* panels */
+    --cms-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    --cms-login-bg: var(--cms-canvas);
+    --cms-login-ink: var(--cms-ink);
+}
+.cms-admin {
+    font-family: var(--cms-font);
+    color: var(--cms-text);
+    text-align: start;
+    letter-spacing: normal;
+}
+/* The site's own type rules (a centred phone layout, heading spacing) never reach the admin. */
+/* !important: a site's own phone rules (e.g. "main h1 { text-align: center !important }") must not reach the admin. */
+.cms-admin :is(h1, h2, h3, h4, p, ul, ol, li, label):not([class*="text-center"], [class*="text-right"], [class*="text-left"], [class*="text-start"], [class*="text-end"]) {
+    text-align: inherit !important;
+}
+.cms-admin :is(h1, h2, h3, h4) { text-transform: none; }
+
 /* ===== Inline editing: click any outlined text and type ===== */
 .cms-editable {
     outline: 1px dashed color-mix(in srgb, var(--cms-accent) 55%, transparent);
@@ -86,7 +120,7 @@
 }
 .cms-floating {
     z-index: 10;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--cms-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
     line-height: 1.2;
 }
 
@@ -124,4 +158,16 @@
 [data-cms-hidden="section"] > :not(.cms-ui) {
     opacity: 0.35;
     filter: grayscale(0.6);
+}
+
+/* Fitted admin pages (R37, components/admin/panels.jsx): on a laptop or larger the page is exactly the window's height,
+   its rows share the space, charts fill their panel and long lists scroll inside it. Phones and short windows flow. */
+@media (min-width: 1280px) and (min-height: 640px) {
+    .cms-admin-wide .cms-fit { height: calc(100svh - 2.5rem); overflow: hidden; }
+    .cms-fit .cms-fit-body { flex: 1 1 0; min-height: 0; }
+    .cms-fit .cms-fit-rows { height: 100%; grid-template-rows: var(--rows); }
+    .cms-fit .cms-fit-rows > *, .cms-fit .cms-fit-rows > * > * { min-height: 0; }
+    .cms-fit .cms-panel { min-height: 0; }
+    .cms-fit .cms-panel .cms-chart { height: auto; flex: 1 1 0; min-height: 0; }
+    .cms-admin-wide .cms-fit .cms-fit-hide { display: none; }
 }

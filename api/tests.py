@@ -2917,3 +2917,21 @@ class ProjectUserModelTests(APITestCase):
             self.assertIn("auth_user", tables)
             self.assertNotIn("api_customuser", tables)
             self.assertIn("api_componentdata", tables)
+
+
+class KitAdminTokenTests(APITestCase):
+    """R37: kit admin components read the theme tokens, never the old slate palette, so the admin follows every site."""
+
+    NEUTRALS = {"#0F172A", "#1E293B", "#334155", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#D6DEE8", "#E2E8F0", "#F1F5F9", "#F8FAFC", "#FF6B4A"}
+
+    def test_no_palette_colour_in_admin_components(self):
+        import re
+        from pathlib import Path
+        src = Path(__file__).resolve().parent.parent / "frontend-kit" / "src"
+        files = list((src / "app" / "admin").rglob("*.jsx")) + list((src / "components" / "admin").rglob("*.jsx"))
+        bad = {}
+        for f in files:
+            found = {h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", f.read_text())} & self.NEUTRALS
+            if found or re.search(r"\bbg-white\b(?!/)", f.read_text()):
+                bad[str(f.relative_to(src))] = sorted(found) or ["bg-white"]
+        self.assertEqual(bad, {}, "use the --cms-* tokens (cms.css) instead")

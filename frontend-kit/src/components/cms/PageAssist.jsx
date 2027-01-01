@@ -162,7 +162,7 @@ function PageAssistDrawer({ onClose }) {
     return (
         <Drawer open title="◆ Whole-page AI assist" subtitle={`${blocks.length} editable section${blocks.length === 1 ? "" : "s"} on /${path === "home" ? "" : path}`} onClose={onClose} width={560}>
             <div className="space-y-4" data-cms-panel="page-assist">
-                <p className="text-[13px] leading-5 text-[#475569]">
+                <p className="text-[13px] leading-5 text-[var(--cms-text-2)]">
                     One prompt covers every editable section on this page. Paste the AI&apos;s reply back once and it fans out to each section&apos;s own draft automatically — no per-section copy/paste.
                 </p>
 
@@ -177,7 +177,7 @@ function PageAssistDrawer({ onClose }) {
                 {result.startsWith("Applied") ? <button type="button" className={buttonStyles.primary} onClick={onClose}>Close and review on the page</button> : null}
                 <Notice tone="warning">{warnings ? `⚠ Blocked likely data loss:\n${warnings}` : ""}</Notice>
 
-                {busy && !prompt ? <p className="text-[12px] text-[#64748B]">Building the prompt…</p> : null}
+                {busy && !prompt ? <p className="text-[12px] text-[var(--cms-muted)]">Building the prompt…</p> : null}
                 {prompt ? (
                     <div className="space-y-3">
                         <PromptBox prompt={prompt} rows={9} />
@@ -197,16 +197,16 @@ function CoverageCard({ coverage, rules, failingRules, onOpenSeo }) {
     const sharedRows = rows.filter((r) => r.excluded);
     const pageRows = rows.filter((r) => !r.excluded);
     return (
-        <div className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4" data-cms-coverage>
+        <div className="space-y-3 rounded-2xl border border-[var(--cms-line)] bg-[var(--cms-subtle)] p-4" data-cms-coverage>
             <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-black uppercase tracking-[0.1em] text-[#0F172A]">Keyword coverage</span>
+                <span className="text-[12px] font-black uppercase tracking-[0.1em] text-[var(--cms-ink)]">Keyword coverage</span>
                 {percent === null ? (
-                    <span className="rounded-full bg-[#E2E8F0] px-2.5 py-0.5 text-[12px] font-bold text-[#475569]">No keyword set</span>
+                    <span className="rounded-full bg-[var(--cms-line)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--cms-text-2)]">No keyword set</span>
                 ) : (
                     <span data-cms-coverage-percent={percent} className={`rounded-full px-2.5 py-0.5 text-[12px] font-black ${percentTone(percent)}`}>{percent}%</span>
                 )}
             </div>
-            <p className="text-[12px] leading-5 text-[#475569]">
+            <p className="text-[12px] leading-5 text-[var(--cms-text-2)]">
                 {keyword
                     ? `“${keyword}” appears in ${withKeyword} of ${total} section${total === 1 ? "" : "s"} below.`
                     : "Set a primary keyword in this page's SEO (Ask AI → Find keywords can choose one) to see per-section coverage."}
@@ -214,7 +214,7 @@ function CoverageCard({ coverage, rules, failingRules, onOpenSeo }) {
             {sharedRows.length ? (
                 // Site-wide blocks (navbar, footer…) are edited on their own and never counted: one small
                 // muted line, not chips, so they don't make this page's coverage look incomplete.
-                <p data-cms-coverage-shared className="text-[11px] leading-4 text-[#64748B]" title="Shared across pages: edited on their own, never sent to the AI and not counted here">
+                <p data-cms-coverage-shared className="text-[11px] leading-4 text-[var(--cms-muted)]" title="Shared across pages: edited on their own, never sent to the AI and not counted here">
                     Site-wide, not counted: {sharedRows.map((r) => r.label).join(" · ")}
                 </p>
             ) : null}
@@ -225,7 +225,7 @@ function CoverageCard({ coverage, rules, failingRules, onOpenSeo }) {
                         data-cms-coverage-chip={r.hasKeyword ? "yes" : "no"}
                         title={r.hasKeyword ? `Contains “${keyword}”` : keyword ? `Does not contain “${keyword}”` : ""}
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.02em] ${
-                            r.hasKeyword ? "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]" : "border-[#E2E8F0] bg-white text-[#64748B]"
+                            r.hasKeyword ? "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]" : "border-[var(--cms-line)] bg-[var(--cms-surface)] text-[var(--cms-muted)]"
                         }`}
                     >
                         {r.hasKeyword ? <span aria-hidden="true">✓</span> : null}
@@ -235,11 +235,11 @@ function CoverageCard({ coverage, rules, failingRules, onOpenSeo }) {
             </div>
 
             {rules.length ? (
-                <div className="space-y-1.5 border-t border-[#E2E8F0] pt-3">
-                    <span className="text-[12px] font-black uppercase tracking-[0.1em] text-[#0F172A]">Other SEO rules</span>
+                <div className="space-y-1.5 border-t border-[var(--cms-line)] pt-3">
+                    <span className="text-[12px] font-black uppercase tracking-[0.1em] text-[var(--cms-ink)]">Other SEO rules</span>
                     <ul className="space-y-1">
                         {rules.map((rule) => (
-                            <li key={rule.id} data-cms-rule={rule.id} data-pass={rule.skip ? "skip" : String(rule.pass)} className={`flex items-start gap-2 text-[13px] leading-5 ${rule.skip ? "text-[#64748B]" : rule.pass ? "text-[#15803D]" : "text-[#B45309]"}`}>
+                            <li key={rule.id} data-cms-rule={rule.id} data-pass={rule.skip ? "skip" : String(rule.pass)} className={`flex items-start gap-2 text-[13px] leading-5 ${rule.skip ? "text-[var(--cms-muted)]" : rule.pass ? "text-[#15803D]" : "text-[#B45309]"}`}>
                                 <span aria-hidden="true" className="w-3 shrink-0">{rule.skip ? "—" : rule.pass ? "✓" : "✕"}</span>
                                 {rule.label}
                             </li>
@@ -247,7 +247,7 @@ function CoverageCard({ coverage, rules, failingRules, onOpenSeo }) {
                     </ul>
                     {failingRules.length ? (
                         <div className="space-y-2 pt-1">
-                            <p className="text-[11px] leading-4 text-[#64748B]">These are SEO fields (title, description, keyword, schema), not page copy — pasting section JSON can&apos;t fix them. Fix them in the SEO panel.</p>
+                            <p className="text-[11px] leading-4 text-[var(--cms-muted)]">These are SEO fields (title, description, keyword, schema), not page copy — pasting section JSON can&apos;t fix them. Fix them in the SEO panel.</p>
                             {onOpenSeo ? <button type="button" onClick={onOpenSeo} className={`${buttonStyles.secondary} w-full`}>Open SEO panel</button> : null}
                         </div>
                     ) : null}
@@ -263,7 +263,7 @@ function percentTone(percent) {
 
 export function CoverageBadge({ percent }) {
     if (percent === null || percent === undefined) {
-        return <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold text-white/80">no keyword</span>;
+        return <span className="rounded-full bg-[var(--cms-surface)]/15 px-2 py-0.5 text-[11px] font-bold text-white/80">no keyword</span>;
     }
     return <span data-cms-badge-percent={percent} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${percentTone(percent)}`}>{percent}% kw</span>;
 }

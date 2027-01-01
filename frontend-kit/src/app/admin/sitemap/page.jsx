@@ -68,12 +68,12 @@ export default function SitemapPage() {
             <Notice error={error} success={success} />
             <Card className="mb-4">
                 <p className="text-[13px] font-semibold">Code routes</p>
-                <p className="mt-1 text-[12px] text-[#64748B]">Pages built in code (not in the CMS) appear in the sitemap only when listed here.</p>
+                <p className="mt-1 text-[12px] text-[var(--cms-muted)]">Pages built in code (not in the CMS) appear in the sitemap only when listed here.</p>
                 <div className="mt-3 flex flex-wrap gap-1">
                     {extraPaths.map((p) => (
-                        <span key={p} className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[12px]">
+                        <span key={p} className="inline-flex items-center gap-1 rounded-full bg-[var(--cms-canvas)] px-2.5 py-1 text-[12px]">
                             /{p}
-                            <button type="button" aria-label={`Remove ${p}`} onClick={() => setExtraPaths(extraPaths.filter((x) => x !== p))} className="text-[#64748B] hover:text-[#B42318]">×</button>
+                            <button type="button" aria-label={`Remove ${p}`} onClick={() => setExtraPaths(extraPaths.filter((x) => x !== p))} className="text-[var(--cms-muted)] hover:text-[#B42318]">×</button>
                         </span>
                     ))}
                     <form
@@ -84,17 +84,17 @@ export default function SitemapPage() {
                             setNewPath("");
                         }}
                     >
-                        <input value={newPath} onChange={(e) => setNewPath(e.target.value)} placeholder="/about + Enter" className="rounded-full border border-[#CBD5E1] px-3 py-1 text-[12px]" />
+                        <input value={newPath} onChange={(e) => setNewPath(e.target.value)} placeholder="/about + Enter" className="rounded-full border border-[var(--cms-line-strong)] px-3 py-1 text-[12px]" />
                     </form>
                 </div>
             </Card>
             <Card className="overflow-x-auto p-0">
                 <div className="flex items-center justify-between px-5 pt-4">
-                    <p className="text-[13px] text-[#64748B]">{report ? `${report.included} of ${report.entries.length} URLs included` : "Loading…"}</p>
-                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter by path" className="rounded-lg border border-[#CBD5E1] px-3 py-1.5 text-[12px]" />
+                    <p className="text-[13px] text-[var(--cms-muted)]">{report ? `${report.included} of ${report.entries.length} URLs included` : "Loading…"}</p>
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter by path" className="rounded-lg border border-[var(--cms-line-strong)] px-3 py-1.5 text-[12px]" />
                 </div>
                 <table className="mt-3 w-full min-w-[720px] text-left text-[13px]">
-                    <thead className="border-y border-[#E2E8F0] bg-[#F8FAFC] text-[11px] uppercase tracking-[0.08em] text-[#64748B]">
+                    <thead className="border-y border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
                             <th scope="col" className="px-5 py-2">URL</th>
                             <th scope="col" className="px-3 py-2">Source</th>
@@ -108,15 +108,15 @@ export default function SitemapPage() {
                             const o = overrides[keyOf(e.path)] || {};
                             const included = o.include === undefined ? e.included : o.include !== false;
                             return (
-                                <tr key={e.path} className={`border-b border-[#F1F5F9] ${included ? "" : "opacity-50"}`}>
+                                <tr key={e.path} className={`border-b border-[var(--cms-canvas)] ${included ? "" : "opacity-50"}`}>
                                     <td className="px-5 py-2 font-mono text-[12px]">/{e.path}</td>
-                                    <td className="px-3 py-2 text-[#64748B]">{e.source}</td>
+                                    <td className="px-3 py-2 text-[var(--cms-muted)]">{e.source}</td>
                                     <td className="px-3 py-2"><input type="checkbox" checked={included} onChange={(ev) => setOverride(e.path, { include: ev.target.checked })} /></td>
                                     <td className="px-3 py-2">
-                                        <input type="number" min="0" max="1" step="0.1" value={o.priority ?? e.priority ?? ""} onChange={(ev) => setOverride(e.path, { priority: ev.target.value === "" ? undefined : Number(ev.target.value) })} className="w-20 rounded-md border border-[#CBD5E1] px-2 py-1" />
+                                        <input type="number" min="0" max="1" step="0.1" value={o.priority ?? e.priority ?? ""} onChange={(ev) => setOverride(e.path, { priority: ev.target.value === "" ? undefined : Number(ev.target.value) })} className="w-20 rounded-md border border-[var(--cms-line-strong)] px-2 py-1" />
                                     </td>
                                     <td className="px-3 py-2">
-                                        <select value={o.changefreq ?? e.changefreq ?? ""} onChange={(ev) => setOverride(e.path, { changefreq: ev.target.value || undefined })} className="rounded-md border border-[#CBD5E1] px-2 py-1">
+                                        <select value={o.changefreq ?? e.changefreq ?? ""} onChange={(ev) => setOverride(e.path, { changefreq: ev.target.value || undefined })} className="rounded-md border border-[var(--cms-line-strong)] px-2 py-1">
                                             {CHANGEFREQ.map((c) => <option key={c} value={c}>{c || "—"}</option>)}
                                         </select>
                                     </td>

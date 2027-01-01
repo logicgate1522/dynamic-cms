@@ -71,13 +71,13 @@ function AssistantDrawer({ about = [], drafts = 0, onClose }) {
         <Drawer open title="Ask ChatGPT / Claude" subtitle="Opens a chat that already knows where you are" onClose={onClose}>
             <div className="space-y-4" data-cms-assistant>
                 <Notice tone="error">{error}</Notice>
-                {!state && !error ? <p className="text-[13px] text-[#64748B]">Checking your connections…</p> : null}
+                {!state && !error ? <p className="text-[13px] text-[var(--cms-muted)]">Checking your connections…</p> : null}
                 {state && !state.enabled ? (
                     <Notice>AI access is switched off on this site. A site owner can switch it on.</Notice>
                 ) : null}
                 {state?.enabled ? (
                     <>
-                        <label className="block text-[13px] font-semibold text-[#334155]">
+                        <label className="block text-[13px] font-semibold text-[var(--cms-text)]">
                             What do you want to do?
                             <textarea
                                 rows={4}
@@ -85,11 +85,11 @@ function AssistantDrawer({ about = [], drafts = 0, onClose }) {
                                 value={request}
                                 onChange={(e) => setRequest(e.target.value)}
                                 placeholder={about[0]?.type === "product" ? "Make new pictures of this product from other angles and set them" : "Make this section shorter and friendlier"}
-                                className="mt-1 w-full rounded-lg border border-[#CBD5E1] p-2.5 text-[13px] font-normal text-[#1E293B]"
+                                className="mt-1 w-full rounded-lg border border-[var(--cms-line-strong)] p-2.5 text-[13px] font-normal text-[var(--cms-text)]"
                             />
                         </label>
                         {about.length ? (
-                            <p className="text-[12px] text-[#64748B]">About: {about.map((a) => a.label || a.id).join(", ")}</p>
+                            <p className="text-[12px] text-[var(--cms-muted)]">About: {about.map((a) => a.label || a.id).join(", ")}</p>
                         ) : null}
                         {connected.length ? (
                             <div className="flex flex-wrap gap-2">
@@ -102,13 +102,13 @@ function AssistantDrawer({ about = [], drafts = 0, onClose }) {
                         ) : (
                             <Notice>Nothing is connected to your account yet. Connecting takes about two minutes, once.</Notice>
                         )}
-                        {opened ? <p role="status" className="text-[12px] text-[#475569]">{opened} is open in a new tab. If the chat is empty, paste: the message is copied.</p> : null}
+                        {opened ? <p role="status" className="text-[12px] text-[var(--cms-text-2)]">{opened} is open in a new tab. If the chat is empty, paste: the message is copied.</p> : null}
                         {others.map((a) => (
                             <a key={a.id} href={state.connect_url} target="_blank" rel="noopener noreferrer" className={`${buttonStyles.link} block`}>Connect {a.name} →</a>
                         ))}
-                        <details className="text-[12px] text-[#475569]">
+                        <details className="text-[12px] text-[var(--cms-text-2)]">
                             <summary className="cursor-pointer font-semibold">See the message</summary>
-                            <pre className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[11px] leading-4">{message}</pre>
+                            <pre className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--cms-line)] bg-[var(--cms-subtle)] p-2.5 text-[11px] leading-4">{message}</pre>
                         </details>
                     </>
                 ) : null}

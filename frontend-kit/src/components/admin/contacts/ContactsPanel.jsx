@@ -32,9 +32,9 @@ export default function ContactsPanel() {
     const [tab, setTab] = useState("list");
     return (
         <div data-cms-contacts-panel>
-            <div className="mb-4 flex flex-wrap gap-1 border-b border-[#E2E8F0]">
+            <div className="mb-4 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
                 {TABS.map(([key, label]) => (
-                    <button key={key} type="button" onClick={() => setTab(key)} className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[#0F172A]" : "border-transparent text-[#64748B] hover:text-[#0F172A]"}`}>
+                    <button key={key} type="button" onClick={() => setTab(key)} className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[var(--cms-ink)]" : "border-transparent text-[var(--cms-muted)] hover:text-[var(--cms-ink)]"}`}>
                         {label}
                     </button>
                 ))}
@@ -88,15 +88,15 @@ function ContactList() {
             {error ? <p className="mb-2 text-[12px] text-[#B42318]">{error}</p> : null}
             {list.error ? <p className="mb-2 text-[12px] text-[#B42318]">{list.error}</p> : null}
             {data.results.length ? (
-                <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+                <div className="overflow-x-auto rounded-xl border border-[var(--cms-line)]">
                     <table className="w-full text-left text-[12px]">
-                        <thead className="bg-[#F8FAFC] text-[#64748B]">
+                        <thead className="bg-[var(--cms-subtle)] text-[var(--cms-muted)]">
                             <tr><th className="p-2">Name</th><th className="p-2">Wants</th><th className="p-2">Type</th><th className="p-2">Stage</th><th className="p-2">Area</th><th className="p-2">Source</th><th className="p-2">Status</th><th className="p-2">Last contact</th></tr>
                         </thead>
                         <tbody>
                             {data.results.map((c, i) => (
-                                <tr key={i} className="cursor-pointer border-t border-[#E2E8F0] hover:bg-[#F8FAFC]" onClick={() => setOpenId(c.id)} data-cms-contact={c.id}>
-                                    <td className="p-2"><strong>{c.name || "—"}</strong><span className="block text-[#64748B]">{c.email || c.phone}</span>
+                                <tr key={i} className="cursor-pointer border-t border-[var(--cms-line)] hover:bg-[var(--cms-subtle)]" onClick={() => setOpenId(c.id)} data-cms-contact={c.id}>
+                                    <td className="p-2"><strong>{c.name || "—"}</strong><span className="block text-[var(--cms-muted)]">{c.email || c.phone}</span>
                                         {c.merge_suggestions?.length ? <Pill status="warn">possible duplicate</Pill> : null}</td>
                                     <td className="p-2">{c.intents.join(", ")}</td>
                                     <td className="p-2">{c.segment}</td>
@@ -104,7 +104,7 @@ function ContactList() {
                                     <td className="p-2">{[c.city, c.region, c.country].filter(Boolean).join(", ")}</td>
                                     <td className="p-2">{c.source}{c.campaign ? ` · ${c.campaign}` : ""}</td>
                                     <td className="p-2"><Pill status={c.status === "client" ? "in_sync" : c.status === "new" ? "pending" : "skipped"}>{c.status.replace(/_/g, " ")}</Pill>{c.opt_in ? <span className="ml-1 text-[#067647]" title="Opted in to marketing">✓</span> : null}</td>
-                                    <td className="p-2 text-[#64748B]">{formatDate(c.last_seen)}</td>
+                                    <td className="p-2 text-[var(--cms-muted)]">{formatDate(c.last_seen)}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -129,7 +129,7 @@ function ContactDetail({ id, onBack }) {
     const [note, setNote] = useState("");
     const [message, setMessage] = useState("");
     const [confirm, setConfirm] = useState("");
-    if (!data) return <p className="text-[13px] text-[#64748B]">{error || "Loading…"}</p>;
+    if (!data) return <p className="text-[13px] text-[var(--cms-muted)]">{error || "Loading…"}</p>;
     const patch = async (body) => {
         setMessage("");
         try {
@@ -146,9 +146,9 @@ function ContactDetail({ id, onBack }) {
             {message ? <p className="mb-2 text-[12px] text-[#B42318]">{message}</p> : null}
             <div className="mb-4 flex flex-wrap items-start gap-4">
                 <div>
-                    <h3 className="text-[18px] font-bold text-[#0F172A]">{data.name || "—"}</h3>
-                    <p className="text-[13px] text-[#475569]">{data.email} {data.phone ? `· +${data.phone}` : ""}</p>
-                    <p className="mt-1 text-[12px] text-[#64748B]">
+                    <h3 className="text-[18px] font-bold text-[var(--cms-ink)]">{data.name || "—"}</h3>
+                    <p className="text-[13px] text-[var(--cms-text-2)]">{data.email} {data.phone ? `· +${data.phone}` : ""}</p>
+                    <p className="mt-1 text-[12px] text-[var(--cms-muted)]">
                         {[data.location.city, data.location.region, data.location.country].filter(Boolean).join(", ") || "Location unknown"} ·
                         first contact {formatDate(data.first_seen)} · {data.visits} visit(s) ·
                         {data.marketing_opt_in ? " opted in to marketing" : " not opted in to marketing"}
@@ -168,13 +168,13 @@ function ContactDetail({ id, onBack }) {
                     <p className="text-[13px]"><strong>Came from:</strong> {s.source || "—"}{s.campaign ? ` · campaign “${s.campaign}”` : ""}</p>
                     {Object.keys(data.answers || {}).length ? (
                         <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 text-[12px]">
-                            {Object.entries(data.answers).map(([k, v], i) => <Fragment key={i}><dt className="text-[#64748B]">{k}</dt><dd>{Array.isArray(v) ? v.join(", ") : String(v)}</dd></Fragment>)}
+                            {Object.entries(data.answers).map(([k, v], i) => <Fragment key={i}><dt className="text-[var(--cms-muted)]">{k}</dt><dd>{Array.isArray(v) ? v.join(", ") : String(v)}</dd></Fragment>)}
                         </dl>
                     ) : null}
                 </Section>
                 <Section title="Notes">
                     <div className="space-y-1">
-                        {(data.notes || []).map((n, i) => <p key={i} className="rounded bg-[#F8FAFC] px-2 py-1 text-[12px]"><span className="text-[#94A3B8]">{formatDate(n.at)} · {n.by}</span><br />{n.text}</p>)}
+                        {(data.notes || []).map((n, i) => <p key={i} className="rounded bg-[var(--cms-subtle)] px-2 py-1 text-[12px]"><span className="text-[var(--cms-faint)]">{formatDate(n.at)} · {n.by}</span><br />{n.text}</p>)}
                     </div>
                     <div className="mt-2 flex gap-2">
                         <input className={input} value={note} placeholder="Add a note" onChange={(e) => setNote(e.target.value)} />
@@ -195,8 +195,8 @@ function ContactDetail({ id, onBack }) {
             ) : null}
             <Section title="Enquiries">
                 {(data.submissions || []).map((sub, i) => (
-                    <div key={i} className="mb-2 rounded-lg border border-[#E2E8F0] p-2 text-[12px]">
-                        <p className="text-[#64748B]">{formatDate(sub.at)} · {sub.form}</p>
+                    <div key={i} className="mb-2 rounded-lg border border-[var(--cms-line)] p-2 text-[12px]">
+                        <p className="text-[var(--cms-muted)]">{formatDate(sub.at)} · {sub.form}</p>
                         {sub.summary ? <p className="font-semibold text-[#0F766E]">{sub.summary}</p> : null}
                         <p className="mt-1 whitespace-pre-wrap">{Object.entries(sub.data || {}).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\n")}</p>
                     </div>
@@ -205,7 +205,7 @@ function ContactDetail({ id, onBack }) {
             {(data.journeys || []).length ? <ContactJourneys visits={data.journeys} /> : null}
             {(data.events || []).length ? (
                 <Section title="Visits since (with their consent)">
-                    {data.events.map((e, i) => <p key={i} className="text-[12px] text-[#475569]">{formatDate(e.at)} · {e.name.replace(/_/g, " ")} {e.params?.intent ? `· ${e.params.intent}` : ""} {e.params?.page_path || ""}</p>)}
+                    {data.events.map((e, i) => <p key={i} className="text-[12px] text-[var(--cms-text-2)]">{formatDate(e.at)} · {e.name.replace(/_/g, " ")} {e.params?.intent ? `· ${e.params.intent}` : ""} {e.params?.page_path || ""}</p>)}
                 </Section>
             ) : null}
             <Section title="Erase this person" description="Removes the contact, their enquiries and history from the CMS and from synced ad audiences. Cannot be undone.">
@@ -277,13 +277,13 @@ function Groups() {
                         </div>
                     </div>
                 ) : null}
-                <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+                <div className="divide-y divide-[var(--cms-line)] rounded-xl border border-[var(--cms-line)]">
                     {(data?.groups || []).map((g, i) => (
                         <div key={i} className="flex flex-wrap items-center gap-2 p-2 text-[12px]">
                             <strong>{g.label}</strong>
                             <Pill status={g.kind === "auto" ? "skipped" : "in_sync"}>{g.kind}</Pill>
-                            <span className="text-[#64748B]">{g.size} people{g.optedIn != null ? ` · ${g.optedIn} opted in` : ""}</span>
-                            {g.remote?.meta ? <span className="text-[#64748B]">Meta: {g.remote.meta.error || `${g.remote.meta.size ?? 0} synced`}{g.remote.meta.warning ? ` (${g.remote.meta.warning})` : ""}</span> : null}
+                            <span className="text-[var(--cms-muted)]">{g.size} people{g.optedIn != null ? ` · ${g.optedIn} opted in` : ""}</span>
+                            {g.remote?.meta ? <span className="text-[var(--cms-muted)]">Meta: {g.remote.meta.error || `${g.remote.meta.size ?? 0} synced`}{g.remote.meta.warning ? ` (${g.remote.meta.warning})` : ""}</span> : null}
                             {g.kind === "custom" ? (
                                 <span className="ml-auto flex gap-2">
                                     <button type="button" className={buttonStyles.link} onClick={() => setForm({ key: g.key, label: g.label, rows: g.rule.all.map((r) => ({ ...r, value: Array.isArray(r.value) ? r.value.join(", ") : r.value ?? "" })), meta: (g.sync_to || []).includes("meta") })}>Edit</button>
@@ -307,7 +307,7 @@ function ContactSettings() {
     useEffect(() => {
         if (data && !draft) setDraft(data);
     }, [data, draft]);
-    if (!draft) return <p className="text-[13px] text-[#64748B]">{error || "Loading…"}</p>;
+    if (!draft) return <p className="text-[13px] text-[var(--cms-muted)]">{error || "Loading…"}</p>;
     const save = async () => {
         try {
             const res = await apiRequest("contacts/settings/", { method: "PUT", body: draft });
@@ -328,7 +328,7 @@ function ContactSettings() {
                     months without contact
                 </label>
                 <label className="mt-2 flex items-center gap-2 text-[13px]"><input type="checkbox" checked={draft.deleteSubmissionsOnErase} onChange={(e) => setDraft({ ...draft, deleteSubmissionsOnErase: e.target.checked })} /> Erasing a contact also deletes their enquiries</label>
-                <p className="mt-2 text-[12px] text-[#64748B]">Say this in your privacy policy (what you keep, why, and for how long). If you have legal record-keeping duties, keep client records in your practice software too — this list is not a system of record.</p>
+                <p className="mt-2 text-[12px] text-[var(--cms-muted)]">Say this in your privacy policy (what you keep, why, and for how long). If you have legal record-keeping duties, keep client records in your practice software too — this list is not a system of record.</p>
             </Section>
             <Section title="Pipeline stages" description="Lowercase ids, comma-separated. “new” is always first.">
                 <input className={input} value={draft.statuses.join(", ")} onChange={(e) => setDraft({ ...draft, statuses: e.target.value.split(",").map((x) => x.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_")).filter(Boolean) })} />
@@ -352,8 +352,8 @@ function ContactSettings() {
 function Audit() {
     const { data } = useApi("contacts/audit/");
     return (data || []).length ? (
-        <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] text-[12px]">
-            {data.map((a, i) => <p key={i} className="p-2"><span className="text-[#64748B]">{formatDate(a.at)}</span> · {a.user} · {a.action.replace(/_/g, " ")} {a.target}</p>)}
+        <div className="divide-y divide-[var(--cms-line)] rounded-xl border border-[var(--cms-line)] text-[12px]">
+            {data.map((a, i) => <p key={i} className="p-2"><span className="text-[var(--cms-muted)]">{formatDate(a.at)}</span> · {a.user} · {a.action.replace(/_/g, " ")} {a.target}</p>)}
         </div>
     ) : <Empty>Nothing yet.</Empty>;
 }
@@ -364,13 +364,13 @@ function ContactJourneys({ visits }) {
     return (
         <Section title="Their journey" description="Every visit of this person, from Journeys (only when they accepted analytics cookies).">
             {visits.map((v, i) => (
-                <div key={i} className="mb-1 rounded-lg border border-[#E2E8F0]">
-                    <button type="button" onClick={() => setOpen(open === v.sid ? "" : v.sid)} className="flex w-full flex-wrap items-center gap-2 px-2 py-1.5 text-left text-[12px] hover:bg-[#F8FAFC]">
-                        <span className="w-36 shrink-0 text-[#475569]">{formatDate(v.startedAt)}</span>
+                <div key={i} className="mb-1 rounded-lg border border-[var(--cms-line)]">
+                    <button type="button" onClick={() => setOpen(open === v.sid ? "" : v.sid)} className="flex w-full flex-wrap items-center gap-2 px-2 py-1.5 text-left text-[12px] hover:bg-[var(--cms-subtle)]">
+                        <span className="w-36 shrink-0 text-[var(--cms-text-2)]">{formatDate(v.startedAt)}</span>
                         <span className="min-w-0 flex-1 truncate">{v.channelLabel} · {v.landing}{v.exit && v.exit !== v.landing ? ` → ${v.exit}` : ""} · {v.pages} page(s)</span>
                         <StageTrack stage={v.stage} converted={v.converted} />
                     </button>
-                    {open === v.sid ? <div className="border-t border-[#E2E8F0] p-3"><VisitTimeline sid={v.sid} onOpen={setOpen} /></div> : null}
+                    {open === v.sid ? <div className="border-t border-[var(--cms-line)] p-3"><VisitTimeline sid={v.sid} onOpen={setOpen} /></div> : null}
                 </div>
             ))}
         </Section>

@@ -5,22 +5,39 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { useAdmin } from "@/components/cms/AdminProvider";
-import { SITE_NAME } from "@/lib/brand";
+import Icon from "@/components/admin/icons";
+import { SITE_LOGO, SITE_LOGO_ON_DARK, SITE_NAME } from "@/lib/brand";
 
 const NAV = [
-    { href: "/admin", label: "Overview" },
-    { href: "/admin/pages", label: "Pages & builder" },
-    { href: "/admin/blog", label: "Blog posts" },
-    { href: "/admin/submissions", label: "Form submissions" },
-    { href: "/admin/contacts", label: "Contacts" },
-    { href: "/admin/journeys", label: "Journeys" },
-    { href: "/admin/tracking", label: "Tracking" },
-    { href: "/admin/images", label: "Images" },
-    { href: "/admin/seo", label: "SEO audit" },
-    { href: "/admin/sitemap", label: "Sitemap" },
-    { href: "/admin/redirects", label: "Redirects" },
-    { href: "/admin/settings", label: "Site settings" },
+    { group: "Site", items: [
+        { href: "/admin", label: "Overview", icon: "overview" },
+        { href: "/admin/pages", label: "Pages & builder", icon: "pages" },
+        { href: "/admin/blog", label: "Blog posts", icon: "blog" },
+        { href: "/admin/images", label: "Images", icon: "images" },
+    ] },
+    { group: "People", items: [
+        { href: "/admin/submissions", label: "Form submissions", icon: "inbox" },
+        { href: "/admin/contacts", label: "Contacts", icon: "contacts" },
+    ] },
+    { group: "Growth", items: [
+        { href: "/admin/journeys", label: "Journeys", icon: "journeys" },
+        { href: "/admin/tracking", label: "Tracking", icon: "tracking" },
+        { href: "/admin/seo", label: "SEO audit", icon: "seo" },
+        { href: "/admin/sitemap", label: "Sitemap", icon: "sitemap" },
+        { href: "/admin/redirects", label: "Redirects", icon: "redirects" },
+    ] },
+    { group: "Setup", items: [{ href: "/admin/settings", label: "Site settings", icon: "settings" }] },
 ];
+const ALL = NAV.flatMap((g) => g.items);
+// Pages that use the whole width and, on a laptop or larger, exactly the window's height (R37).
+const WIDE = ["/admin/journeys"];
+
+/** The site's logo (or its name) — on the dark sidebar, the dark variant. */
+export function Brand({ dark = false, className = "" }) {
+    const logo = dark ? SITE_LOGO_ON_DARK || SITE_LOGO : SITE_LOGO;
+    // eslint-disable-next-line @next/next/no-img-element
+    return logo ? <img src={logo} alt={SITE_NAME} className={`block h-16 w-auto max-w-[200px] object-contain object-left ${className}`} /> : <span className={`block text-[18px] font-bold leading-tight ${className}`}>{SITE_NAME}</span>;
+}
 
 export default function AdminShell({ children }) {
     // Sites served with trailingSlash: true report "/admin/login/": compare without it.
@@ -35,61 +52,73 @@ export default function AdminShell({ children }) {
         if (!isLogin && checked && !isAdmin) router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
     }, [isLogin, checked, isAdmin, pathname, router]);
 
-    if (isLogin) return <div className="min-h-screen bg-[#F1F5F9] font-sans">{children}</div>;
-    if (!ready) return <div className="min-h-screen bg-[#F1F5F9]" />;
+    if (isLogin) return <div className="cms-admin min-h-screen" style={{ background: "var(--cms-login-bg)" }}>{children}</div>;
+    if (!ready) return <div className="cms-admin min-h-screen bg-[var(--cms-canvas)]" />;
+    const active = (href) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+    const wide = WIDE.some((p) => pathname.startsWith(p));
 
     return (
-        <div className="cms-ui flex min-h-screen bg-[#F1F5F9] font-sans text-[#1E293B]">
-            <aside className="hidden w-60 shrink-0 flex-col bg-[var(--cms-bar)] text-white md:flex">
-                <Link href="/" className="px-5 py-5 text-[18px] font-bold">
-                    {SITE_NAME}
-                    <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">CMS</span>
+        <div className="cms-ui cms-admin flex min-h-screen bg-[var(--cms-canvas)] text-[var(--cms-text)]" data-cms-admin-shell>
+            <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col bg-[var(--cms-bar)] text-white lg:flex">
+                <Link href="/" className="block px-5 pb-4 pt-6" title="View the site">
+                    <Brand dark />
+                    <span className="mt-2 block text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">Content &amp; growth</span>
                 </Link>
-                <nav className="flex-1 space-y-0.5 px-3">
-                    {NAV.map((item) => {
-                        const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
-                        return (
-                            <Link key={item.href} href={item.href} className={`block rounded-lg px-3 py-2 text-[13px] font-medium ${active ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}>
-                                {item.label}
-                            </Link>
-                        );
-                    })}
+                <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4" aria-label="CMS">
+                    {NAV.map((g) => (
+                        <div key={g.group}>
+                            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">{g.group}</p>
+                            {g.items.map((item) => (
+                                <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}
+                                    className={`relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition ${active(item.href) ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/5 hover:text-white"}`}>
+                                    {active(item.href) ? <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-[var(--cms-accent)]" /> : null}
+                                    <Icon name={item.icon} size={17} className={active(item.href) ? "text-white" : "text-white/50"} />
+                                    {item.label}
+                                </Link>
+                            ))}
+                        </div>
+                    ))}
                 </nav>
-                <div className="space-y-1 border-t border-white/10 p-3">
-                    <Link href="/" className="block rounded-lg px-3 py-2 text-[13px] text-white/70 hover:bg-white/5 hover:text-white">← View site</Link>
+                <div className="space-y-0.5 border-t border-white/10 p-3">
+                    <Link href="/" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-white/65 hover:bg-white/5 hover:text-white"><Icon name="external" size={16} />View site</Link>
                     <button
                         type="button"
                         onClick={async () => {
                             await signOut();
                             router.replace("/admin/login");
                         }}
-                        className="block w-full rounded-lg px-3 py-2 text-left text-[13px] text-white/70 hover:bg-white/5 hover:text-white"
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-white/65 hover:bg-white/5 hover:text-white"
                     >
-                        Sign out
+                        <Icon name="logout" size={16} />Sign out
                     </button>
                 </div>
             </aside>
 
             <div className="min-w-0 flex-1">
-                <div className="flex gap-2 overflow-x-auto bg-[var(--cms-bar)] px-3 py-2 md:hidden">
-                    {NAV.map((item) => (
-                        <Link key={item.href} href={item.href} className={`whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] ${pathname === item.href ? "bg-white/15 text-white" : "text-white/70"}`}>
-                            {item.label}
+                <div className="sticky top-0 z-20 flex items-center gap-3 overflow-x-auto bg-[var(--cms-bar)] px-3 py-2 lg:hidden">
+                    <Link href="/" className="shrink-0 pr-1"><Brand dark className="!h-7 !text-[15px] text-white" /></Link>
+                    {ALL.map((item) => (
+                        <Link key={item.href} href={item.href} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[12px] ${active(item.href) ? "bg-white/15 text-white" : "text-white/70"}`}>
+                            <Icon name={item.icon} size={14} />{item.label}
                         </Link>
                     ))}
                 </div>
-                <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+                <main className={wide ? "cms-admin-wide px-4 py-5 sm:px-6 lg:px-7" : "mx-auto max-w-[1240px] px-4 py-6 sm:px-8 sm:py-8"}>{children}</main>
             </div>
         </div>
     );
 }
 
-export function PageTitle({ title, description, actions }) {
+export function PageTitle({ title, description, actions, eyebrow }) {
     return (
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <h1 className="text-[24px] font-bold text-[#0F172A]">{title}</h1>
-                {description ? <p className="mt-1 max-w-[680px] text-[13px] text-[#64748B]">{description}</p> : null}
+            <div className="flex min-w-0 gap-3">
+                <span aria-hidden="true" className="w-1 shrink-0 rounded-full bg-[var(--cms-accent)]" />
+                <div className="min-w-0">
+                    {eyebrow ? <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--cms-accent-strong)]">{eyebrow}</p> : null}
+                    <h1 className="text-[26px] font-bold leading-tight tracking-tight text-[var(--cms-ink)] sm:text-[28px]">{title}</h1>
+                    {description ? <p className="mt-1 max-w-[720px] text-[13.5px] leading-relaxed text-[var(--cms-muted)]">{description}</p> : null}
+                </div>
             </div>
             {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
         </div>
@@ -97,7 +126,7 @@ export function PageTitle({ title, description, actions }) {
 }
 
 export function Card({ children, className = "", ...rest }) {
-    return <div {...rest} className={`rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm ${className}`}>{children}</div>;
+    return <div {...rest} className={`rounded-[var(--cms-radius)] border border-[var(--cms-line)] bg-[var(--cms-surface)] p-5 shadow-[var(--cms-shadow)] ${className}`}>{children}</div>;
 }
 
 export function Notice({ error, success }) {

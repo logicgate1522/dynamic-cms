@@ -25,7 +25,7 @@ this file wins.
 >    and the `cms.css` theme block), never edit `rules-map.json`, a gate
 >    script or a check to make it pass, never skip or comment out a check,
 >    never delete content to dodge a check. Fix the cause.
-> 5. **Every rule R1–R36 is checked by a machine** (`rules-map.json` maps
+> 5. **Every rule R1–R37 is checked by a machine** (`rules-map.json` maps
 >    each rule to the gate lines that prove it). Your report ticks every rule
 >    with its evidence and quotes the pass-2 fingerprint; pass 3 checks this.
 >
@@ -36,7 +36,7 @@ this file wins.
 
 1. **Read all of it before writing code.** Every rule below exists because it
    was missed once and broke a real site.
-2. **There are 36 rules, R1–R36 (§0).** Each rule is stated five times, on
+2. **There are 37 rules, R1–R37 (§0).** Each rule is stated five times, on
    purpose. A test (`IntegrationSpecTests`) fails the CMS build if any copy is
    missing:
    - the **rule index** (§0.1): one line, its gate, its phase
@@ -60,7 +60,7 @@ this file wins.
 
 **Definition of done (no exceptions).** `run-gates.mjs` runs every gate
 below against the running **production build** (`rm -rf .next && next build
-&& next start`, never `next dev`), maps every result to R1–R36, and is green
+&& next start`, never `next dev`), maps every result to R1–R37, and is green
 only when every gate passed AND every rule has its evidence in the same run:
 
 ```
@@ -142,6 +142,7 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
 | R34 | SEO audit | The site is SEO-audited before and after, and every page is properly linked: no orphans, ≤3 clicks, contextual links with descriptive anchors | seo-baseline, site-audit, launch-check, report | P0, P5, P7 |
 | R35 | AI access | Staff can run the site from Claude or ChatGPT: signed in as themselves, drafts first, sensitive actions approved by a person; every part of the application has a tool or a stated reason | mcp-access | P7 |
 | R36 | Journeys | Every visit is recorded first-party, step by step, consent-aware; funnels come from the business; staff see the whole journey in Site tools → Journeys | tracking-edge, mcp-access | P1, P7 |
+| R37 | Admin look | The CMS admin (sign-in, dashboard, Site tools, Journeys) is part of the site: its font, palette and logo through the theme block, the kit's panel system, fitted to the window; never a generic or half-styled admin | acceptance | P1, P8 |
 
 ### §0.2 Rule cards
 
@@ -837,6 +838,25 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   every Journeys tab opens); `mcp-access` (the analytics tools answer through
   the gateway); backend tests (`api/tests_journeys.py`: channels, stages,
   ordered funnels, visitor funnels, flow, pages, purge, forget, erase).
+#### R37 — The admin is part of the site
+- **Must:** set the site's identity in the `cms.css` theme block and `lib/brand.js`, so the sign-in page,
+  the dashboard, every Site tools page and Journeys read as part of the site: `--cms-font` (the site's
+  body font, e.g. `var(--font-x)`), the five `--cms-*` colours (R17), `--cms-canvas`, `--cms-login-bg` and
+  `--cms-login-ink` (the sign-in page in the site's own look: its dark hero, gradient or colour), and
+  `SITE_LOGO` / `SITE_LOGO_ON_DARK` in `lib/brand.js` (the site's logo files). The kit's admin is built
+  from one panel system (`components/admin/panels.jsx`: KPI strip, panels, ranked lists, tables, charts,
+  takeaways, fitted pages) and reads only theme tokens (`--cms-ink`, `--cms-muted`, `--cms-line`,
+  `--cms-surface` …), so it follows every site without per-page styling. On a laptop (≥1280×640) Journeys
+  is exactly the window's height, its rows share the space and lists scroll inside their panels; on a
+  phone nothing scrolls sideways. Look at the sign-in page, the dashboard and every Journeys tab at
+  1440×900 and 390px before P8, with real or sample data, and fix what looks unfinished.
+- **Never:** a hard-coded colour or font in an admin component (kit or site); the kit's default accent,
+  font or sign-in background left on a site that has its own; restyling the admin page by page instead of
+  through the theme tokens; an admin page that scrolls sideways on a phone; a dashboard that counts one
+  hard-coded form.
+- **Proven by:** acceptance "admin look: …" (the sign-in page uses the site's font, accent and brand; the
+  dashboard uses the site's font; Journeys fits a 1440×900 window; the dashboard fits a phone); backend
+  test `KitAdminTokenTests` (no palette colour in a kit admin file).
 ---
 
 ## §0.3 — Field notes (lessons from production integrations)
@@ -995,15 +1015,17 @@ pages only reachable through menus, generic anchors.
 
 **Exit check P0:** the audit table covers every file under `src/app` and `src/components` (count them); the owner-details list exists; `<frontend>/.gates/visual/baseline/index.json` and `<frontend>/.gates/seo-baseline.json` exist; every baseline failure has a phase that fixes it. No file changed (`git status` clean, `.gates/` aside).
 
-**P1 — Install the kit. Rules: R1, R4, R5, R6, R7, R8, R15, R17, R19, R25, R30, R32, R36.**
+**P1 — Install the kit. Rules: R1, R4, R5, R6, R7, R8, R15, R17, R19, R25, R30, R32, R36, R37.**
 1. Copy `frontend-kit/src/**` into `src/` (R1). Do not overwrite site files
    that aren't in the manifest; if a path collides, stop and report it. The
    kit brings the API client (R4), prompt/paste UI (R5, R6), revalidate route
    (R7), server reads with `X-CMS-Frontend` (R19) and SSR data (R8).
-2. Set `SITE_NAME` in `src/lib/brand.js` (or `NEXT_PUBLIC_SITE_NAME`). At the
-   top of `src/app/cms.css`, set the five `--cms-*` colours to the site's
-   palette at ≥4.5:1 contrast (R17) and `--cms-first-section-tools-top` to the
-   fixed header height + 8px (R15).
+2. Set `SITE_NAME`, `SITE_LOGO` and `SITE_LOGO_ON_DARK` in `src/lib/brand.js`
+   (or `NEXT_PUBLIC_SITE_NAME`). At the top of `src/app/cms.css`, set the five
+   `--cms-*` colours to the site's palette at ≥4.5:1 contrast (R17),
+   `--cms-first-section-tools-top` to the fixed header height + 8px (R15), and
+   the admin's identity (R37): `--cms-font` (the site's body font),
+   `--cms-canvas`, `--cms-login-bg` and `--cms-login-ink`.
 3. Copy `frontend-kit/scripts/check-inline.mjs` and `check-sections.mjs` to
    `scripts/` and add the npm scripts
    `"check:inline": "node scripts/check-inline.mjs src"` and
@@ -1217,7 +1239,7 @@ uses other words (for example "Booked a call").
 
 **Exit check P7:** run the seed **twice**; the second run changes nothing (idempotent); `GET settings/site/` shows `ai`, `collections`, `contact`, `seoDefaults.defaultOgImage` and the moved `analytics` IDs; no invented business detail was written; `GET tracking/plan/` shows an approved plan with no dangling triggers and `report.gaps` empty, and the latest check passed; `GET launch-check/` has no `article-categories` item; `GET seo/links/` shows `summary.fail` = 0; `GET journeys/funnels/` has a funnel ending in each lead form's `generate_lead`, and `GET journeys/overview/` counts the visits you made.
 
-**P8 — Verify (three passes). Rules: all, R1–R36.** One green run is not
+**P8 — Verify (three passes). Rules: all, R1–R37.** One green run is not
 proof: a fix for one gate can break another. `run-gates.mjs` enforces the
 order; you cannot skip a pass.
 
@@ -2199,12 +2221,15 @@ any of these, stop and undo it.
 - **R36** A second analytics script or visitor id of the site's own; funnels
   or stages written in code; an IP, user agent or personal detail in a
   journey step; staff or bots counted; a lead form without a funnel.
+- **R37** A generic admin on a branded site (kit default font, accent or
+  sign-in page); hard-coded admin colours; admin pages styled one by one;
+  Journeys that scrolls on a laptop or an admin that scrolls sideways on a phone.
 
 ## §12 — Fill-in prompt
 
 ```
 Integrate this frontend with dynamic-cms. Follow FRONTEND_INTEGRATION_PROMPT.md
-exactly — every rule R1–R36, no exceptions. Read the whole file first.
+exactly — every rule R1–R37, no exceptions. Read the whole file first.
 Kit: dynamic-cms/frontend-kit.
 Backend: <NEXT_PUBLIC_API_URL>   Site: <NEXT_PUBLIC_SITE_URL>
 Do: <Autonomous mode | Input router for: <files>>
@@ -2235,7 +2260,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 ### Rules
 - [x] **R1** <the rule> — evidence: kit-verbatim green (74 files); check-sections green
 - [x] **R2** … — evidence: <gate line(s) from .gates/pass-2-rules.md>
-… one line for EVERY rule R1–R36 …
+… one line for EVERY rule R1–R37 …
 
 §0.3 field notes: F1–F10 each ticked with evidence (e.g. F1: AI assist's "Site-wide, not counted" line lists header, footer, cookie banner; F3: panel load times; F7: app links set → footer QR + buttons)
 
@@ -2291,6 +2316,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R34** The SEO baseline was taken in P0; every baseline failure is fixed; every page has its own primary keyword; no orphan, buried or menu-only page; offerings and articles link each other in context; anchors are descriptive; the report has before/after numbers. (seo-baseline, site-audit "links: …", launch-check, report)
 - [ ] **R35** Staff connect Claude or ChatGPT as themselves; drafts and approvals hold; `mcp coverage` shows 0 undecided. (`mcp-access`)
 - [ ] **R36** Journeys records a test visit's pages, reading time and clicks in order, with nothing on the device without consent; admins aren't counted; every lead form has a funnel; every Journeys tab opens. (`tracking-edge` "journeys: …", `mcp-access`)
+- [ ] **R37** The sign-in page, dashboard and Journeys use the site's font, accent and logo; Journeys fits a 1440×900 window; nothing scrolls sideways on a phone. (acceptance "admin look: …")
 
 **Also checked by the gates**
 - [ ] Exactly one `<h1>` in each page's HTML. (acceptance, site-audit)
@@ -2321,7 +2347,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 4. Is every kit CORE file untouched (only ADAPT files and the `cms.css`
    theme block differ), and is every gate, check and `rules-map.json` exactly
    as shipped?
-5. Does `CMS_REPORT.md` tick every rule R1–R36 with evidence, quote the
+5. Does `CMS_REPORT.md` tick every rule R1–R37 with evidence, quote the
    pass-2 fingerprint, confirm the §11 sweep, give the SEO audit's
    before/after numbers, and list "Defaults taken" and "Needs from the
    owner" — with no invented business detail?

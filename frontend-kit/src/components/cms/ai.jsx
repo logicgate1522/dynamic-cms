@@ -14,7 +14,7 @@ import { useState } from "react";
 export function Notice({ tone = "info", children }) {
     if (!children) return null;
     const tones = {
-        info: "bg-[#EFF6FF] text-[#1E40AF]",
+        info: "bg-[var(--cms-accent-soft)] text-[#1E40AF]",
         success: "bg-[#ECFDF3] text-[#067647]",
         warning: "bg-[#FFFAEB] text-[#B54708]",
         error: "bg-[#FEF3F2] text-[#B42318]",
@@ -25,8 +25,8 @@ export function Notice({ tone = "info", children }) {
 export function Step({ number, title, children }) {
     return (
         <div className="space-y-2">
-            <p className="flex items-center gap-2 text-[12px] font-bold text-[#0F172A]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0F172A] text-[10px] text-white">{number}</span>
+            <p className="flex items-center gap-2 text-[12px] font-bold text-[var(--cms-ink)]">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--cms-ink)] text-[10px] text-white">{number}</span>
                 {title}
             </p>
             {children}
@@ -45,7 +45,7 @@ export function PromptBox({ prompt, rows = 8 }) {
                 rows={rows}
                 value={prompt}
                 onFocus={(e) => e.target.select()}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] leading-4 text-[#334155]"
+                className="w-full rounded-lg border border-[var(--cms-line)] bg-[var(--cms-subtle)] p-2.5 font-mono text-[11px] leading-4 text-[var(--cms-text)]"
             />
             <button
                 type="button"
@@ -58,11 +58,11 @@ export function PromptBox({ prompt, rows = 8 }) {
                         setError("Your browser blocked the clipboard — select the text above and copy it.");
                     }
                 }}
-                className="w-full rounded-lg bg-[#0F172A] px-3 py-2 text-[12px] font-semibold text-white hover:bg-[#1E293B]"
+                className="w-full rounded-lg bg-[var(--cms-ink)] px-3 py-2 text-[12px] font-semibold text-white hover:bg-[var(--cms-text)]"
             >
                 {copied ? "Copied ✓" : "Copy prompt"}
             </button>
-            <p className="text-[11px] text-[#64748B]">Paste it into ChatGPT, Claude or any AI chat, then paste the reply below.</p>
+            <p className="text-[11px] text-[var(--cms-muted)]">Paste it into ChatGPT, Claude or any AI chat, then paste the reply below.</p>
             <Notice tone="error">{error}</Notice>
         </div>
     );
@@ -77,7 +77,7 @@ export function PasteBox({ onApply, placeholder = "Paste the AI's reply here…"
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 placeholder={placeholder}
-                className="w-full rounded-lg border border-[#CBD5E1] p-2.5 font-mono text-[11px] leading-4 outline-none focus:border-[var(--cms-accent)]"
+                className="w-full rounded-lg border border-[var(--cms-line-strong)] p-2.5 font-mono text-[11px] leading-4 outline-none focus:border-[var(--cms-accent)]"
             />
             <button
                 type="button"
@@ -86,7 +86,7 @@ export function PasteBox({ onApply, placeholder = "Paste the AI's reply here…"
                     const ok = await onApply(value);
                     if (ok !== false) setValue("");
                 }}
-                className="w-full rounded-lg border-2 border-[var(--cms-accent)] bg-white px-3 py-2 text-[12px] font-semibold text-[var(--cms-accent-strong)] hover:bg-[var(--cms-accent-soft)] disabled:opacity-40"
+                className="w-full rounded-lg border-2 border-[var(--cms-accent)] bg-[var(--cms-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--cms-accent-strong)] hover:bg-[var(--cms-accent-soft)] disabled:opacity-40"
             >
                 {busy ? "Applying…" : applyLabel}
             </button>
@@ -96,13 +96,13 @@ export function PasteBox({ onApply, placeholder = "Paste the AI's reply here…"
 
 export function Segmented({ value, onChange, options }) {
     return (
-        <div className="inline-flex rounded-lg bg-[#F1F5F9] p-0.5">
+        <div className="inline-flex rounded-lg bg-[var(--cms-canvas)] p-0.5">
             {options.map(([key, label]) => (
                 <button
                     key={key}
                     type="button"
                     onClick={() => onChange(key)}
-                    className={`rounded-md px-3 py-1 text-[12px] font-semibold ${value === key ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                    className={`rounded-md px-3 py-1 text-[12px] font-semibold ${value === key ? "bg-[var(--cms-surface)] text-[var(--cms-ink)] shadow-sm" : "text-[var(--cms-text-2)]"}`}
                 >
                     {label}
                 </button>

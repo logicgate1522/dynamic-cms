@@ -27,7 +27,7 @@ export function startPick(onDone) {
     const banner = document.createElement("div");
     banner.className = "cms-ui";
     banner.setAttribute("data-cms-pick-banner", "");
-    banner.style.cssText = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:3000;background:#0F172A;color:#fff;padding:10px 16px;border-radius:999px;font:600 13px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.3)";
+    banner.style.cssText = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:3000;background:var(--cms-bar);color:#fff;padding:10px 16px;border-radius:999px;font:600 13px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.3)";
     banner.textContent = "Click the button, link or section you want to track · Esc to cancel";
     document.body.appendChild(banner);
     const finish = (result) => {
@@ -118,15 +118,15 @@ export default function PlanEditor({ plan, facts, onChange, onPick }) {
                 </>}
             >
                 {(plan.conversions || []).length ? (
-                    <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+                    <div className="divide-y divide-[var(--cms-line)] rounded-xl border border-[var(--cms-line)]">
                         {plan.conversions.map((c, index) => (
                             <div key={index} className="p-3" data-cms-conversion={c.id}>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Pill status={c.tier === "primary" ? "in_sync" : "skipped"}>{c.tier}</Pill>
-                                    <strong className="text-[13px] text-[#0F172A]">{c.label}</strong>
+                                    <strong className="text-[13px] text-[var(--cms-ink)]">{c.label}</strong>
                                     {c.enabled === false ? <Pill status="inactive">off</Pill> : null}
                                     {c.locked ? <Pill status="manual">locked</Pill> : null}
-                                    <span className="text-[11px] text-[#94A3B8]">{c.createdBy}</span>
+                                    <span className="text-[11px] text-[var(--cms-faint)]">{c.createdBy}</span>
                                     <span className="ml-auto flex gap-1">
                                         <button type="button" className={buttonStyles.link} onClick={() => setEditing(editing?.kind === "conversions" && editing.index === index ? null : { kind: "conversions", index })}>
                                             {editing?.kind === "conversions" && editing.index === index ? "Close" : "Edit"}
@@ -134,8 +134,8 @@ export default function PlanEditor({ plan, facts, onChange, onPick }) {
                                         <button type="button" className={buttonStyles.danger} onClick={() => remove("conversions", index)} aria-label={`Remove ${c.label}`}>✕</button>
                                     </span>
                                 </div>
-                                <p className="mt-1 text-[12px] text-[#475569]">{describeTrigger(c.trigger, plan)}</p>
-                                {c.rationale ? <p className="mt-0.5 text-[11px] text-[#94A3B8]">Why: {c.rationale}</p> : null}
+                                <p className="mt-1 text-[12px] text-[var(--cms-text-2)]">{describeTrigger(c.trigger, plan)}</p>
+                                {c.rationale ? <p className="mt-0.5 text-[11px] text-[var(--cms-faint)]">Why: {c.rationale}</p> : null}
                                 {editing?.kind === "conversions" && editing.index === index ? (
                                     <ConversionForm conversion={c} plan={plan} facts={facts} onChange={(patch) => update("conversions", index, patch)} />
                                 ) : null}
@@ -153,17 +153,17 @@ export default function PlanEditor({ plan, facts, onChange, onPick }) {
                     {(plan[kind] || []).length ? (
                         <div className="grid gap-2 sm:grid-cols-2">
                             {plan[kind].map((item, index) => (
-                                <div key={index} className="rounded-xl border border-[#E2E8F0] p-3">
+                                <div key={index} className="rounded-xl border border-[var(--cms-line)] p-3">
                                     <div className="flex items-center gap-2">
                                         <strong className="text-[13px]">{item.label}</strong>
-                                        <code className="text-[11px] text-[#94A3B8]">{item.id}</code>
+                                        <code className="text-[11px] text-[var(--cms-faint)]">{item.id}</code>
                                         {item.locked ? <Pill status="manual">locked</Pill> : null}
                                         <span className="ml-auto flex gap-1">
                                             <button type="button" className={buttonStyles.link} onClick={() => setEditing(editing?.kind === kind && editing.index === index ? null : { kind, index })}>Edit</button>
                                             <button type="button" className={buttonStyles.danger} onClick={() => remove(kind, index)} aria-label={`Remove ${item.label}`}>✕</button>
                                         </span>
                                     </div>
-                                    <p className="mt-1 text-[11px] text-[#64748B]">
+                                    <p className="mt-1 text-[11px] text-[var(--cms-muted)]">
                                         {[...(item.match?.paths || []), ...(item.match?.blocks || [])].join(", ") || "—"}
                                         {item.match?.formOptions?.length ? ` · form: ${item.match.formOptions.map((f) => f.option).join(", ")}` : ""}
                                     </p>
@@ -180,19 +180,19 @@ export default function PlanEditor({ plan, facts, onChange, onPick }) {
             <Section title="Audiences" description="Groups of visitors to show ads to (or exclude), with what to tell them. Created in each connected ad tool for you."
                      actions={<button type="button" className={buttonStyles.secondary} onClick={() => addSimple("audiences", "New audience")}>+ Add audience</button>}>
                 {(plan.audiences || []).length ? (
-                    <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+                    <div className="divide-y divide-[var(--cms-line)] rounded-xl border border-[var(--cms-line)]">
                         {plan.audiences.map((a, index) => (
                             <div key={index} className="p-3">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <strong className="text-[13px]">{a.label}</strong>
                                     {a.role === "exclusion" ? <Pill status="skipped">exclude</Pill> : null}
-                                    <span className="text-[11px] text-[#94A3B8]">{a.windowDays} days · {(a.tools || []).join(", ")}</span>
+                                    <span className="text-[11px] text-[var(--cms-faint)]">{a.windowDays} days · {(a.tools || []).join(", ")}</span>
                                     <span className="ml-auto flex gap-1">
                                         <button type="button" className={buttonStyles.link} onClick={() => setEditing(editing?.kind === "audiences" && editing.index === index ? null : { kind: "audiences", index })}>Edit</button>
                                         <button type="button" className={buttonStyles.danger} onClick={() => remove("audiences", index)} aria-label={`Remove ${a.label}`}>✕</button>
                                     </span>
                                 </div>
-                                <p className="mt-1 text-[12px] text-[#475569]">
+                                <p className="mt-1 text-[12px] text-[var(--cms-text-2)]">
                                     People who {(a.include || []).map((r) => describeRule(r, plan)).join(" or ") || "…"}
                                     {(a.exclude || []).length ? `, except those who ${(a.exclude || []).map((r) => describeRule(r, plan)).join(" or ")}` : ""}.
                                 </p>
@@ -214,9 +214,9 @@ export default function PlanEditor({ plan, facts, onChange, onPick }) {
 function Field({ label, children, help }) {
     return (
         <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold text-[#334155]">{label}</span>
+            <span className="mb-1 block text-[11px] font-semibold text-[var(--cms-text)]">{label}</span>
             {children}
-            {help ? <span className="mt-0.5 block text-[11px] text-[#94A3B8]">{help}</span> : null}
+            {help ? <span className="mt-0.5 block text-[11px] text-[var(--cms-faint)]">{help}</span> : null}
         </label>
     );
 }
@@ -235,7 +235,7 @@ function ConversionForm({ conversion: c, plan, facts, onChange }) {
     const blocks = Object.keys(facts?.blocks || {});
     const ev = c.trigger?.event;
     return (
-        <div className="mt-3 grid gap-3 rounded-lg bg-[#F8FAFC] p-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 rounded-lg bg-[var(--cms-subtle)] p-3 sm:grid-cols-2">
             <Field label="Name"><input className={input} value={c.label} onChange={(e) => onChange({ label: e.target.value.slice(0, 60) })} /></Field>
             <Field label="Kind">
                 <select className={input} value={c.tier} onChange={(e) => onChange({ tier: e.target.value, destinations: { ...c.destinations, ga4: e.target.value === "primary" ? "key_event" : "event", googleAds: e.target.value === "primary" ? "import_from_ga4" : null } })}>
@@ -362,7 +362,7 @@ function MatchForm({ item, kind, facts, onChange }) {
     const m = item.match || {};
     const list = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
     return (
-        <div className="mt-2 grid gap-2 rounded-lg bg-[#F8FAFC] p-2">
+        <div className="mt-2 grid gap-2 rounded-lg bg-[var(--cms-subtle)] p-2">
             <Field label="Name"><input className={input} value={item.label} onChange={(e) => onChange({ label: e.target.value.slice(0, 60) })} /></Field>
             {kind === "intents" ? (
                 <Field label="Pages (comma-separated)">
@@ -374,7 +374,7 @@ function MatchForm({ item, kind, facts, onChange }) {
                 <input className={input} value={(m.faqKeywords || []).join(", ")} onChange={(e) => onChange({ match: { ...m, faqKeywords: list(e.target.value) } })} />
             </Field>
             {kind !== "stages" && (m.formOptions || []).length ? (
-                <p className="text-[11px] text-[#64748B]">Form answer: {m.formOptions.map((f) => `${f.field} = “${f.option}”`).join(", ")}</p>
+                <p className="text-[11px] text-[var(--cms-muted)]">Form answer: {m.formOptions.map((f) => `${f.field} = “${f.option}”`).join(", ")}</p>
             ) : null}
             {kind === "intents" ? (
                 <Field label="Relative value (optional)" help="Used when a conversion's value is “sum of offering values”.">
@@ -395,7 +395,7 @@ function AudienceForm({ audience: a, plan, onChange }) {
     const keyOf = (r) => (r.conversion ? `conversion:${r.conversion}` : r.intent ? `intent:${r.intent}` : r.stage ? `stage:${r.stage}` : "");
     const pick = (side, key) => onChange({ [side]: key ? [options.find((o) => o.key === key).rule] : [] });
     return (
-        <div className="mt-3 grid gap-3 rounded-lg bg-[#F8FAFC] p-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 rounded-lg bg-[var(--cms-subtle)] p-3 sm:grid-cols-2">
             <Field label="Name"><input className={input} value={a.label} onChange={(e) => onChange({ label: e.target.value.slice(0, 60) })} /></Field>
             <Field label="Use it to"><input className={input} value={a.purpose || ""} onChange={(e) => onChange({ purpose: e.target.value.slice(0, 200) })} /></Field>
             <Field label="People who">

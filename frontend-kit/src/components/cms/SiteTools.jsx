@@ -55,7 +55,7 @@ export default function SiteTools() {
         <Drawer open width={900} title="Site tools" subtitle={label} onClose={closePanel}>
             <div className="mb-5 flex flex-wrap items-center gap-1">
                 {TOOLS.map(([key, name]) => (
-                    <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${tab === key ? "bg-[var(--cms-primary)] text-white" : "text-[#475569] hover:bg-[#F1F5F9]"}`}>
+                    <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${tab === key ? "bg-[var(--cms-primary)] text-white" : "text-[var(--cms-text-2)] hover:bg-[var(--cms-canvas)]"}`}>
                         {name}
                     </button>
                 ))}

@@ -64,26 +64,26 @@ export default function FunnelEditor({ funnel, events = [], onSaved, onCancel })
     return (
         <div className="space-y-4" data-cms-funnel-editor>
             <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-                <label className="text-[12px] font-semibold text-[#334155]">Name
+                <label className="text-[12px] font-semibold text-[var(--cms-text)]">Name
                     <input className={input} value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} placeholder="Visit to booking" />
                 </label>
-                <label className="text-[12px] font-semibold text-[#334155]">Follow
+                <label className="text-[12px] font-semibold text-[var(--cms-text)]">Follow
                     <select className={input} value={scope} onChange={(e) => setScope(e.target.value)}>
                         <option value="session">Within one visit</option>
                         <option value="visitor">Across visits</option>
                     </select>
                 </label>
                 {scope === "visitor" ? (
-                    <label className="text-[12px] font-semibold text-[#334155]">Within (days)
+                    <label className="text-[12px] font-semibold text-[var(--cms-text)]">Within (days)
                         <NumberInput integer min={1} max={90} className={input} value={windowDays} onChange={setWindowDays} />
                     </label>
                 ) : null}
             </div>
             <ol className="space-y-3">
                 {steps.map((s, i) => (
-                    <li key={i} className="rounded-xl border border-[#E2E8F0] p-3">
+                    <li key={i} className="rounded-xl border border-[var(--cms-line)] p-3">
                         <div className="mb-2 flex items-center gap-2">
-                            <span className="text-[12px] font-bold text-[#64748B]">{i + 1}.</span>
+                            <span className="text-[12px] font-bold text-[var(--cms-muted)]">{i + 1}.</span>
                             <input aria-label={`Step ${i + 1} name`} className={input} value={s.label} maxLength={60} placeholder="What this step means, e.g. Opened the booking page"
                                 onChange={(e) => setStep(i, { ...s, label: e.target.value })} />
                             <button type="button" className={buttonStyles.link} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
@@ -91,9 +91,9 @@ export default function FunnelEditor({ funnel, events = [], onSaved, onCancel })
                             <button type="button" className="text-[12px] font-semibold text-[#B42318] disabled:opacity-40" disabled={steps.length <= 2} onClick={() => setSteps(steps.filter((_, k) => k !== i))}>Remove</button>
                         </div>
                         {s.any.map((m, k) => (
-                            <div key={k} className="mb-2 rounded-lg bg-[#F8FAFC] p-2">
+                            <div key={k} className="mb-2 rounded-lg bg-[var(--cms-subtle)] p-2">
                                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                                    {k ? <span className="font-semibold text-[#64748B]">or</span> : null}
+                                    {k ? <span className="font-semibold text-[var(--cms-muted)]">or</span> : null}
                                     <select aria-label="Event" className={`${input} !w-auto`} value={m.event || ""} onChange={(e) => setMatcher(i, k, { ...m, event: e.target.value })}>
                                         <option value="">Any step</option>
                                         {names.map((n) => <option key={n} value={n}>{EVENT_LABELS[n] || n}</option>)}
@@ -103,7 +103,7 @@ export default function FunnelEditor({ funnel, events = [], onSaved, onCancel })
                                 </div>
                                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                                     {FIELDS.map(([key, name, hint]) => (
-                                        <label key={key} className="text-[11px] text-[#475569]">{name}
+                                        <label key={key} className="text-[11px] text-[var(--cms-text-2)]">{name}
                                             <input className={input} value={Array.isArray(m[key]) ? m[key].join(",") : m[key] || ""} placeholder={hint}
                                                 onChange={(e) => setMatcher(i, k, { ...m, [key]: key === "pageType" && e.target.value.includes(",") ? e.target.value.split(",").map((x) => x.trim()) : e.target.value })} />
                                         </label>

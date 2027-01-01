@@ -986,6 +986,46 @@ try {
         await ctx.close();
     }
 
+    /* ---------- 9h. The admin is part of the site (R37) ---------- */
+    {
+        // The site's body font, as visitors see it; the admin must use the same family (theme block --cms-font).
+        const family = (f) => String(f || "").split(",")[0].replace(/["']/g, "").trim().toLowerCase();
+        await visitor.goto(`${SITE}${PAGE}`);
+        const siteFont = family(await visitor.evaluate(() => getComputedStyle(document.body).fontFamily));
+        const fresh = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+        await fresh.goto(`${SITE}/admin/login`);
+        await fresh.locator("[data-cms-login]").waitFor({ timeout: 15000 }).catch(() => {});
+        const login = await fresh.evaluate(() => {
+            const root = document.querySelector("[data-cms-login]");
+            const button = root?.querySelector("button[type=submit]");
+            const probe = document.createElement("span");
+            probe.style.color = "var(--cms-accent)";
+            document.body.append(probe);
+            const accent = getComputedStyle(probe).color;
+            probe.remove();
+            return { font: root ? getComputedStyle(root).fontFamily : "", button: button ? getComputedStyle(button).backgroundColor : "", accent,
+                     brand: Boolean(root?.querySelector("img[alt], section span, section img")) };
+        });
+        await fresh.context().close();
+        check("admin look: the sign-in page uses the site's font, accent and brand", family(login.font) === siteFont && login.button === login.accent && login.brand,
+            `site ${siteFont} · sign-in ${family(login.font)} · button ${login.button} vs accent ${login.accent}`);
+        await page.goto(`${SITE}/admin`);
+        await page.locator("[data-cms-admin-shell]").waitFor({ timeout: 15000 }).catch(() => {});
+        const shellFont = family(await page.evaluate(() => getComputedStyle(document.querySelector("[data-cms-admin-shell]") || document.body).fontFamily));
+        check("admin look: the dashboard uses the site's font", shellFont === siteFont, `site ${siteFont} · dashboard ${shellFont}`);
+        await page.goto(`${SITE}/admin/journeys`);
+        await page.locator("[data-cms-journeys-panel]").waitFor({ timeout: 20000 }).catch(() => {});
+        await sleep(2500);
+        const fit = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, height: innerHeight }));
+        check("admin look: Journeys fits a laptop window (1440×900) without scrolling the page", fit.scroll <= fit.height + 2, `${fit.scroll}px for a ${fit.height}px window`);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(`${SITE}/admin`);
+        await sleep(2500);
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        check("admin look: the dashboard fits a phone (no sideways scrolling)", wide <= 1, `${wide}px too wide`);
+        await page.setViewportSize({ width: 1440, height: 900 });
+    }
+
     /* ---------- 10. Full-page admin still works ---------- */
     for (const path of ["/admin", "/admin/pages", "/admin/seo", "/admin/images", "/admin/sitemap", "/admin/settings", "/admin/tracking", "/admin/contacts"]) {
         await page.goto(`${SITE}${path}`);

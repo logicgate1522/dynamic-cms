@@ -72,13 +72,13 @@ export default function ToolsTab({ explain, settings, onChanged }) {
                     {BROWSER_TOOLS.map(([key, field]) => {
                         const on = Boolean(String(analytics[field] || "").trim());
                         return (
-                            <div key={key} className="rounded-xl border border-[#E2E8F0] p-3" data-cms-tool={key}>
+                            <div key={key} className="rounded-xl border border-[var(--cms-line)] p-3" data-cms-tool={key}>
                                 <div className="flex items-center gap-2">
                                     <strong className="text-[13px]">{TOOL_NAMES[key]}</strong>
                                     <span className="ml-auto"><Pill status={on ? "connected" : "skipped"}>{on ? analytics[field] : "not set"}</Pill></span>
                                 </div>
-                                <p className="mt-1 text-[11px] font-semibold text-[#334155]">{on ? "Use it to:" : "Add it to:"}</p>
-                                <ul className="mt-0.5 list-disc pl-4 text-[12px] text-[#475569]">
+                                <p className="mt-1 text-[11px] font-semibold text-[var(--cms-text)]">{on ? "Use it to:" : "Add it to:"}</p>
+                                <ul className="mt-0.5 list-disc pl-4 text-[12px] text-[var(--cms-text-2)]">
                                     {(explain?.[key] || []).map((line, i) => <li key={i}>{line}</li>)}
                                 </ul>
                             </div>
@@ -100,11 +100,11 @@ export default function ToolsTab({ explain, settings, onChanged }) {
                     {Object.entries(CONNECTIONS).map(([tool, spec]) => {
                         const c = connections[tool];
                         return (
-                            <div key={tool} className="rounded-xl border border-[#E2E8F0] p-3" data-cms-connection={tool}>
+                            <div key={tool} className="rounded-xl border border-[var(--cms-line)] p-3" data-cms-connection={tool}>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <strong className="text-[13px]">{spec.name}</strong>
                                     <Pill status={c?.status || "skipped"}>{c?.status ? c.status.replace("_", " ") : "not connected"}</Pill>
-                                    {c?.hint ? <code className="text-[11px] text-[#94A3B8]">{c.hint}</code> : null}
+                                    {c?.hint ? <code className="text-[11px] text-[var(--cms-faint)]">{c.hint}</code> : null}
                                     <span className="ml-auto flex gap-2">
                                         <button type="button" className={buttonStyles.link} onClick={() => setOpen(open === tool ? null : tool)}>{c ? "Update" : "Connect"}</button>
                                         {c ? <button type="button" className={buttonStyles.danger} disabled={Boolean(busy)} onClick={() => {
@@ -123,7 +123,7 @@ export default function ToolsTab({ explain, settings, onChanged }) {
                     })}
                 </div>
                 {preview ? (
-                    <div className="mt-3 rounded-lg bg-[#F8FAFC] p-3 text-[12px]">
+                    <div className="mt-3 rounded-lg bg-[var(--cms-subtle)] p-3 text-[12px]">
                         {Object.keys(preview).length ? Object.entries(preview).map(([tool, p]) => (
                             <p key={tool}><strong>{tool}</strong>: create {p.create.length}, update {p.update.length}, archive {p.archive.length}</p>
                         )) : "No tools connected."}
@@ -133,15 +133,15 @@ export default function ToolsTab({ explain, settings, onChanged }) {
 
             <Section title="What the CMS manages in your tools">
                 {(data.items || []).length ? (
-                    <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+                    <div className="overflow-x-auto rounded-xl border border-[var(--cms-line)]">
                         <table className="w-full text-left text-[12px]">
-                            <thead className="bg-[#F8FAFC] text-[#64748B]"><tr><th className="p-2">Tool</th><th className="p-2">Item</th><th className="p-2">Status</th><th className="p-2"></th></tr></thead>
+                            <thead className="bg-[var(--cms-subtle)] text-[var(--cms-muted)]"><tr><th className="p-2">Tool</th><th className="p-2">Item</th><th className="p-2">Status</th><th className="p-2"></th></tr></thead>
                             <tbody>
                                 {data.items.map((item, i) => (
-                                    <tr key={i} className="border-t border-[#E2E8F0] align-top">
+                                    <tr key={i} className="border-t border-[var(--cms-line)] align-top">
                                         <td className="p-2">{item.tool}</td>
                                         <td className="p-2">{item.kind.replace(/_/g, " ")} · <code>{item.plan_id}</code>
-                                            {item.manual ? <pre className="mt-1 whitespace-pre-wrap text-[11px] text-[#475569]">Create manually: {JSON.stringify(item.manual, null, 1)}</pre> : null}
+                                            {item.manual ? <pre className="mt-1 whitespace-pre-wrap text-[11px] text-[var(--cms-text-2)]">Create manually: {JSON.stringify(item.manual, null, 1)}</pre> : null}
                                         </td>
                                         <td className="p-2"><Pill status={item.status} />{item.error ? <span className="mt-0.5 block text-[11px] text-[#B42318]">{item.error}</span> : null}</td>
                                         <td className="p-2 whitespace-nowrap">
@@ -187,19 +187,19 @@ function GtmPush({ disabled, act }) {
 function ConnectForm({ tool, spec, fields, current, busy, onSubmit }) {
     const [account, setAccount] = useState(() => ({ ...current }));
     const [secret, setSecret] = useState({});
-    if (!fields) return <p className="mt-2 text-[12px] text-[#64748B]">Loading…</p>;
+    if (!fields) return <p className="mt-2 text-[12px] text-[var(--cms-muted)]">Loading…</p>;
     return (
-        <form className="mt-3 grid gap-2 rounded-lg bg-[#F8FAFC] p-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onSubmit({ account, secret }); }}>
-            <p className="text-[12px] text-[#475569] sm:col-span-2">{spec.help}</p>
+        <form className="mt-3 grid gap-2 rounded-lg bg-[var(--cms-subtle)] p-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onSubmit({ account, secret }); }}>
+            <p className="text-[12px] text-[var(--cms-text-2)] sm:col-span-2">{spec.help}</p>
             {fields.account.map((k) => (
                 <label key={k} className="block">
-                    <span className="mb-1 block text-[11px] font-semibold text-[#334155]">{spec.labels[k] || k}</span>
+                    <span className="mb-1 block text-[11px] font-semibold text-[var(--cms-text)]">{spec.labels[k] || k}</span>
                     <input className={input} value={account[k] || ""} onChange={(e) => setAccount({ ...account, [k]: e.target.value })} />
                 </label>
             ))}
             {fields.secret.map((k) => (
                 <label key={k} className={`block ${k === "serviceAccount" ? "sm:col-span-2" : ""}`}>
-                    <span className="mb-1 block text-[11px] font-semibold text-[#334155]">{spec.labels[k] || k} <span className="font-normal text-[#94A3B8]">(leave empty to keep the saved one)</span></span>
+                    <span className="mb-1 block text-[11px] font-semibold text-[var(--cms-text)]">{spec.labels[k] || k} <span className="font-normal text-[var(--cms-faint)]">(leave empty to keep the saved one)</span></span>
                     {k === "serviceAccount" ? (
                         <>
                             <input type="file" accept="application/json,.json" className="text-[12px]" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setSecret({ ...secret, [k]: await f.text() }); }} />

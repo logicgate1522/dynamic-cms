@@ -37,14 +37,14 @@ export default function PasteCode({ onApplied }) {
     }
 
     return (
-        <div className="rounded-xl border border-[#E2E8F0] p-3" data-cms-settings="paste-tracking-code">
-            <h3 className="text-[13px] font-bold text-[#0F172A]">Paste your tracking code</h3>
-            <p className="mt-0.5 text-[12px] text-[#475569]">
+        <div className="rounded-xl border border-[var(--cms-line)] p-3" data-cms-settings="paste-tracking-code">
+            <h3 className="text-[13px] font-bold text-[var(--cms-ink)]">Paste your tracking code</h3>
+            <p className="mt-0.5 text-[12px] text-[var(--cms-text-2)]">
                 Paste the head and/or body snippets from Tag Manager, Analytics, Meta, TikTok and the rest, all at once. The IDs are found and saved,
                 and each tool shows as connected. The site adds the tags itself, so don&apos;t paste them anywhere else.
             </p>
             <textarea
-                className="mt-2 h-32 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 font-mono text-[12px] outline-none focus:border-[var(--cms-accent)]"
+                className="mt-2 h-32 w-full rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-3 py-2 font-mono text-[12px] outline-none focus:border-[var(--cms-accent)]"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={"<!-- Google Tag Manager -->\n<script>(function(w,d,s,l,i){…})(window,document,'script','dataLayer','GTM-XXXXXXX');</script>\n…"}
@@ -52,7 +52,7 @@ export default function PasteCode({ onApplied }) {
                 data-cms-field="paste-tracking-code"
             />
             {preview ? (
-                <p className="mt-1 text-[12px] text-[#334155]">
+                <p className="mt-1 text-[12px] text-[var(--cms-text)]">
                     {preview.found.length ? <>Found: {preview.found.map((f) => `${f.label} (${f.value})`).join(", ")}</> : "Nothing recognised yet."}
                 </p>
             ) : null}

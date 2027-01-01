@@ -78,7 +78,7 @@ function PagesOverview({ defaultType }) {
             <Card className="mt-6 overflow-x-auto p-0">
                 <h2 className="px-5 pt-5 text-[15px] font-bold">CMS pages</h2>
                 <table className="mt-3 w-full min-w-[640px] text-left text-[13px]">
-                    <thead className="border-y border-[#E2E8F0] bg-[#F8FAFC] text-[11px] uppercase tracking-[0.08em] text-[#64748B]">
+                    <thead className="border-y border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
                             <th scope="col" className="px-5 py-3">Page</th>
                             <th scope="col" className="px-3 py-3">Status</th>
@@ -88,18 +88,18 @@ function PagesOverview({ defaultType }) {
                     </thead>
                     <tbody>
                         {pages === null ? (
-                            <tr><td colSpan={4} className="px-5 py-6 text-[#64748B]">Loading…</td></tr>
+                            <tr><td colSpan={4} className="px-5 py-6 text-[var(--cms-muted)]">Loading…</td></tr>
                         ) : pages.length === 0 ? (
-                            <tr><td colSpan={4} className="px-5 py-6 text-[#64748B]">No CMS pages yet. Build one above.</td></tr>
+                            <tr><td colSpan={4} className="px-5 py-6 text-[var(--cms-muted)]">No CMS pages yet. Build one above.</td></tr>
                         ) : (
                             pages.map((page) => (
-                                <tr key={page.id} className="border-b border-[#F1F5F9] last:border-0">
+                                <tr key={page.id} className="border-b border-[var(--cms-canvas)] last:border-0">
                                     <td className="px-5 py-3">
-                                        <p className="font-semibold text-[#0F172A]">{page.title}</p>
-                                        <p className="text-[12px] text-[#64748B]">/{page.path}</p>
+                                        <p className="font-semibold text-[var(--cms-ink)]">{page.title}</p>
+                                        <p className="text-[12px] text-[var(--cms-muted)]">/{page.path}</p>
                                     </td>
                                     <td className="px-3 py-3"><StatusBadge status={page.status} /></td>
-                                    <td className="px-3 py-3 text-[#475569]">{formatDate(page.updated_at)}</td>
+                                    <td className="px-3 py-3 text-[var(--cms-text-2)]">{formatDate(page.updated_at)}</td>
                                     <td className="px-5 py-3 text-right">
                                         <div className="flex justify-end gap-3">
                                             <Link href={`/${page.path}`} target="_blank" className={buttonStyles.link}>View</Link>
@@ -213,7 +213,7 @@ function HostManager({ kind, hostKey, onBack }) {
             <>
                 <button type="button" className={buttonStyles.link} onClick={onBack}>← Back</button>
                 <Notice error={error} />
-                {!error ? <p className="mt-4 text-[13px] text-[#64748B]">Loading…</p> : null}
+                {!error ? <p className="mt-4 text-[13px] text-[var(--cms-muted)]">Loading…</p> : null}
             </>
         );
     }
@@ -255,7 +255,7 @@ function HostManager({ kind, hostKey, onBack }) {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--cms-accent)]">{index + 1}. {humanize(section.section_type)}</p>
-                                <p className="mt-1 text-[14px] font-semibold text-[#0F172A]">{section.content.heading || section.content.text || "—"}</p>
+                                <p className="mt-1 text-[14px] font-semibold text-[var(--cms-ink)]">{section.content.heading || section.content.text || "—"}</p>
                             </div>
                             <div className="flex gap-1">
                                 <button type="button" className={buttonStyles.secondary} onClick={() => move(index, -1)} disabled={busy || index === 0} aria-label="Move up">↑</button>
@@ -270,14 +270,14 @@ function HostManager({ kind, hostKey, onBack }) {
                         {section.media.length ? (
                             <div className="mt-4 grid gap-3 sm:grid-cols-2">
                                 {section.media.map((m) => (
-                                    <div key={m.id} className={`flex gap-3 rounded-xl border p-3 ${m.image ? "border-[#E2E8F0]" : "border-[#FEC84B] bg-[#FFFAEB]"}`}>
-                                        <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[#F1F5F9]">
+                                    <div key={m.id} className={`flex gap-3 rounded-xl border p-3 ${m.image ? "border-[var(--cms-line)]" : "border-[#FEC84B] bg-[#FFFAEB]"}`}>
+                                        <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[var(--cms-canvas)]">
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
                                             {m.image ? <img src={mediaUrl(m.image.url)} alt="" className="h-full w-full object-cover" /> : null}
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="text-[12px] font-semibold">{m.slot}{m.required ? " *" : ""}</p>
-                                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#64748B]">{m.image_prompt || "No description"}</p>
+                                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--cms-muted)]">{m.image_prompt || "No description"}</p>
                                             <label className={`${buttonStyles.link} mt-1 inline-block cursor-pointer`}>
                                                 {m.image ? "Replace" : "Upload"}
                                                 <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(section, m.slot, e.target.files[0])} />
@@ -299,7 +299,7 @@ function HostManager({ kind, hostKey, onBack }) {
 function SectionContentEditor({ section, onSave, busy }) {
     const [draft, setDraft] = useState(() => structuredClone(section.draft_content ?? section.content));
     return (
-        <div className="mt-4 space-y-3 border-t border-[#E2E8F0] pt-4">
+        <div className="mt-4 space-y-3 border-t border-[var(--cms-line)] pt-4">
             <ObjectFields value={draft} template={section.draft_content ?? section.content} onChange={setDraft} />
             <button type="button" className={buttonStyles.primary} onClick={() => onSave(draft)} disabled={busy}>Save section</button>
         </div>

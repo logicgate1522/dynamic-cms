@@ -722,7 +722,8 @@ def overview(params):
         "live": live_count(),
         "identity": {"cookieless": cfg["cookieless"], "rememberedShare": _pct(remembered.count(), kpis["visits"])},
     }
-    out["insights"] = insights(out, qs)
+    out["takeaways"] = takeaways(out)
+    out["insights"] = insights(out)
     return out
 
 
@@ -731,12 +732,15 @@ def live_count():
     return JourneySession.objects.filter(last_at__gte=timezone.now() - timedelta(minutes=5), is_test=False).count()
 
 
-def insights(data, qs):
-    """Plain sentences for the owner — the few things worth acting on."""
+def takeaways(data):
+    """The few things worth acting on, for the dashboard's Key takeaways panel: [{icon, title, text, filter|tab}].
+    Each one leads to the data behind it (a filter for the page, or a tab)."""
     out = []
     k = data["kpis"]
     if not k["visits"]:
-        return ["No visits in this period yet. Visits appear here a few seconds after someone opens the site."]
+        return [{"icon": "journeys", "title": "No visits in this period yet", "text": "Visits appear here a few seconds after someone opens the site."}]
+    out.append({"icon": "users", "title": f"{k['visits']:,} visits from {k['visitors']:,} visitors",
+                "text": f"{k['engagedRate']}% engaged; {k['conversions']:,} converted ({k['conversionRate']}%).", "tab": "visits"})
     steps = data["ladder"]
     worst = None
     for a, b in zip(steps, steps[1:]):
@@ -745,32 +749,41 @@ def insights(data, qs):
             if worst is None or lost / a["reached"] > worst[0]:
                 worst = (lost / a["reached"], a, b)
     if worst:
-        out.append(f"The biggest drop is from “{worst[1]['label']}” to “{worst[2]['label']}”: "
-                   f"{round(worst[0] * 100)}% of the visits that got to {worst[1]['label'].lower()} went no further.")
+        out.append({"icon": "filter", "title": f"Biggest drop before “{worst[2]['label'].lower()}”",
+                    "text": f"{round(worst[0] * 100)}% of the visits that got to {worst[1]['label'].lower()} went no further.",
+                    "filter": {"stopped": worst[1]["index"]}, "tab": "visits"})
     channels = [c for c in data["channels"] if c["visits"] >= 20]
+    if channels:
+        top = channels[0]
+        out.append({"icon": "trend", "title": f"{top['label']} brings {round(100 * top['visits'] / k['visits'])}% of visits",
+                    "text": f"{top['visits']:,} visits, {top['conversionRate']}% of them converted.", "filter": {"channel": top["key"]}})
     if len(channels) >= 2:
         best = max(channels, key=lambda c: c["conversionRate"])
-        if best["conversionRate"] > 0:
-            out.append(f"{best['label']} brings the visits that convert best: {best['conversionRate']}% "
-                       f"({best['conversions']} of {best['visits']}).")
+        if best["conversionRate"] > 0 and best is not channels[0]:
+            out.append({"icon": "target", "title": f"{best['label']} converts best",
+                        "text": f"{best['conversionRate']}% of its visits convert ({best['conversions']} of {best['visits']}).", "filter": {"channel": best["key"]}})
         low = min(channels, key=lambda c: c["engagedRate"])
         if low["engagedRate"] < k["engagedRate"] - 15:
-            out.append(f"Visits from {low['label']} engage least ({low['engagedRate']}% vs {k['engagedRate']}% overall): "
-                       "check what those visitors land on.")
+            out.append({"icon": "eye", "title": f"Visits from {low['label']} engage least",
+                        "text": f"{low['engagedRate']}% against {k['engagedRate']}% overall: check what they land on.", "filter": {"channel": low["key"]}})
     devices = {d["key"]: d for d in data["devices"] if d["visits"] >= 20}
     if "mobile" in devices and "desktop" in devices:
         m, d = devices["mobile"], devices["desktop"]
         if d["conversionRate"] > 0 and m["conversionRate"] < d["conversionRate"] * 0.6:
-            out.append(f"Phones convert at {m['conversionRate']}% against {d['conversionRate']}% on computers: "
-                       "the path to the form on a phone is worth a look.")
+            out.append({"icon": "phone", "title": "Phones convert less than computers",
+                        "text": f"{m['conversionRate']}% against {d['conversionRate']}%: the path to the form on a phone is worth a look.", "filter": {"device": "mobile"}})
     exits = [e for e in data["exits"] if e["visits"] >= 20]
     if exits:
-        e = exits[0]
-        out.append(f"Most visits end on {e['label']} ({e['visits']} visits).")
-    if k["visits"] and data["returning"]["remembered"] and data["identity"]["rememberedShare"] < 30:
-        out.append("Most visitors did not accept analytics cookies, so a returning visitor usually counts as new: "
-                   "visits, pages and funnels within a visit are still complete.")
+        out.append({"icon": "leave", "title": f"Most visits end on {exits[0]['label']}", "text": f"{exits[0]['visits']:,} visits left from that page.", "tab": "pages"})
+    if data["returning"]["remembered"] and data["identity"]["rememberedShare"] < 30:
+        out.append({"icon": "info", "title": "Most visitors are counted without cookies",
+                    "text": "A returning visitor usually counts as new; visits, pages and funnels within a visit are complete."})
     return out[:6]
+
+
+def insights(data, qs=None):
+    """The same takeaways as plain sentences (AI tools, e-mails)."""
+    return [f"{t['title']}. {t['text']}" if t.get("text") else t["title"] for t in takeaways(data)]
 
 
 # ------------------------------------------------------------------ funnels

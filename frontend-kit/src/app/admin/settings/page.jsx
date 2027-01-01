@@ -194,10 +194,10 @@ export default function SettingsPage() {
             ) : null}
             {draft ? (
                 <>
-                    <div role="tablist" className="mb-5 flex flex-wrap gap-1 border-b border-[#E2E8F0]">
+                    <div role="tablist" className="mb-5 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
                         {TABS.map(([key, label]) => (
                             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} data-cms-settings-tab={key}
-                                className={`-mb-px border-b-2 px-4 py-2.5 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[#0F172A]" : "border-transparent text-[#64748B] hover:text-[#0F172A]"}`}>
+                                className={`-mb-px border-b-2 px-4 py-2.5 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[var(--cms-ink)]" : "border-transparent text-[var(--cms-muted)] hover:text-[var(--cms-ink)]"}`}>
                                 {label}
                             </button>
                         ))}
@@ -229,7 +229,7 @@ export default function SettingsPage() {
                     </div>
                 </>
             ) : (
-                <p className="text-[13px] text-[#64748B]">Loading…</p>
+                <p className="text-[13px] text-[var(--cms-muted)]">Loading…</p>
             )}
         </>
     );
@@ -241,7 +241,7 @@ function TrackingActions() {
     return (
         <Card data-cms-settings="tracking-actions">
             <h2 className="text-[15px] font-bold">Send every conversion to every tool</h2>
-            <p className="mt-1 text-[13px] text-[#475569]">
+            <p className="mt-1 text-[13px] text-[var(--cms-text-2)]">
                 Creates the conversions in each connected tool, then triggers every one of them once on the live site (marked as tests) so Google, Meta and the others
                 see them straight away. The full plan, tools and results are under Tracking.
             </p>
@@ -253,13 +253,13 @@ function TrackingActions() {
     );
 }
 
-const inputClass = "w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)] focus:ring-2 focus:ring-[var(--cms-accent)]/20";
+const inputClass = "w-full rounded-lg border border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-3 py-2 text-[13px] outline-none focus:border-[var(--cms-accent)] focus:ring-2 focus:ring-[var(--cms-accent)]/20";
 
 function Label({ children, help }) {
     return (
-        <span className="mb-1 block text-[12px] font-semibold text-[#334155]">
+        <span className="mb-1 block text-[12px] font-semibold text-[var(--cms-text)]">
             {children}
-            {help ? <span className="mt-0.5 block text-[11px] font-normal text-[#64748B]">{help}</span> : null}
+            {help ? <span className="mt-0.5 block text-[11px] font-normal text-[var(--cms-muted)]">{help}</span> : null}
         </span>
     );
 }
@@ -270,7 +270,7 @@ function AppLinksCard({ value, onChange }) {
     return (
         <Card data-cms-settings="app-links">
             <h2 className="text-[15px] font-bold">App download links</h2>
-            <p className="mt-1 text-[13px] text-[#475569]">
+            <p className="mt-1 text-[13px] text-[var(--cms-text-2)]">
                 Add your store links once. They appear on every app page, every download button and in the footer (with a scan-to-download QR code).
                 Untick a store to hide it everywhere, for example while only one app is live.
             </p>
@@ -280,19 +280,19 @@ function AppLinksCard({ value, onChange }) {
                     const url = entry.url.trim();
                     const valid = !url || /^https?:\/\/\S+$/.test(url);
                     return (
-                        <div key={key} className="rounded-xl border border-[#E2E8F0] p-3">
-                            <label className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
+                        <div key={key} className="rounded-xl border border-[var(--cms-line)] p-3">
+                            <label className="flex items-center gap-2 text-[13px] font-semibold text-[var(--cms-ink)]">
                                 <input type="checkbox" checked={entry.enabled} onChange={(e) => onChange({ ...value, [key]: { ...entry, enabled: e.target.checked } })} data-cms-field={`appLinks.${key}.enabled`} />
                                 {label}
                             </label>
                             <input className={`${inputClass} mt-2`} value={entry.url} disabled={!entry.enabled} placeholder={placeholder} onChange={(e) => onChange({ ...value, [key]: { ...entry, url: e.target.value } })} data-cms-field={`appLinks.${key}.url`} />
                             {!valid ? <span className="mt-1 block text-[12px] text-[#B42318]">Enter the full link, starting with https://</span> : null}
-                            {entry.enabled && !url ? <span className="mt-1 block text-[12px] text-[#64748B]">Not shown until you add a link.</span> : null}
+                            {entry.enabled && !url ? <span className="mt-1 block text-[12px] text-[var(--cms-muted)]">Not shown until you add a link.</span> : null}
                         </div>
                     );
                 })}
             </div>
-            <p className="mt-3 text-[12px] text-[#64748B]">Save settings after changing a link. The site updates within a minute.</p>
+            <p className="mt-3 text-[12px] text-[var(--cms-muted)]">Save settings after changing a link. The site updates within a minute.</p>
         </Card>
     );
 }
@@ -306,7 +306,7 @@ function FormNotificationsCard({ value, onChange }) {
     return (
         <Card data-cms-settings="forms">
             <h2 className="text-[15px] font-bold">Form notifications</h2>
-            <p className="mt-1 text-[13px] text-[#475569]">
+            <p className="mt-1 text-[13px] text-[var(--cms-text-2)]">
                 Every enquiry is saved in the Form inbox <strong>and</strong> emailed to this address (sent by FormSubmit.co).
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -335,7 +335,7 @@ function FormNotificationsCard({ value, onChange }) {
                 </button>
                 {test.message ? <span className={`text-[12px] ${test.ok ? "text-[#067647]" : "text-[#B42318]"}`}>{test.message}</span> : null}
             </div>
-            <p className="mt-3 text-[12px] text-[#64748B]">Save settings after changing the address. Spam caught by the form&apos;s trap is never emailed.</p>
+            <p className="mt-3 text-[12px] text-[var(--cms-muted)]">Save settings after changing the address. Spam caught by the form&apos;s trap is never emailed.</p>
         </Card>
     );
 }
@@ -346,7 +346,7 @@ function TrackingCard({ value, onChange }) {
     return (
         <Card data-cms-settings="tracking">
             <h2 className="text-[15px] font-bold">Tracking &amp; analytics</h2>
-            <p className="mt-1 text-[13px] text-[#475569]">
+            <p className="mt-1 text-[13px] text-[var(--cms-text-2)]">
                 Paste only the ID — the tags are added for you. Events sent automatically: <code>page_view</code> (navigation),
                 {" "}<code>generate_lead</code> (form submitted), <code>contact_click</code> (phone / email links).
             </p>
@@ -402,7 +402,7 @@ function TrackingCard({ value, onChange }) {
             </div>
 
             <details className="mt-6">
-                <summary className="cursor-pointer text-[13px] font-semibold text-[#334155]">Other tags (custom code)</summary>
+                <summary className="cursor-pointer text-[13px] font-semibold text-[var(--cms-text)]">Other tags (custom code)</summary>
                 {[["customHead", "In <head>"], ["customBodyStart", "Start of <body>"], ["customBodyEnd", "End of <body>"]].map(([k, l]) => (
                     <label key={k} className="mt-3 block">
                         <Label help="Paste the vendor's snippet exactly; one snippet per box. Tag Manager, Analytics, Meta, TikTok, LinkedIn, Clarity and Hotjar snippets become their ID above when you save. A script waits until the visitor accepts marketing cookies; add data-consent='necessary' to one the site can not do without.">{l}</Label>
@@ -422,7 +422,7 @@ function VerificationCard({ value, siteUrl, onChange }) {
     return (
         <Card data-cms-settings="verification">
             <h2 className="text-[15px] font-bold">Search engine verification</h2>
-            <p className="mt-1 text-[13px] text-[#475569]">
+            <p className="mt-1 text-[13px] text-[var(--cms-text-2)]">
                 Proves you own the site so you can use Google Search Console and Bing Webmaster Tools. Paste the code or the whole
                 {" "}<code>&lt;meta&gt;</code> tag you were given; the tag is added to every page. Verifying the whole domain with a DNS
                 record at your domain registrar works too and needs nothing here.
@@ -435,7 +435,7 @@ function VerificationCard({ value, siteUrl, onChange }) {
                     </label>
                 ))}
             </div>
-            <p className="mt-4 text-[12px] text-[#64748B]">
+            <p className="mt-4 text-[12px] text-[var(--cms-muted)]">
                 After saving, click <strong>Verify</strong> in the search tool, then submit your sitemap:{" "}
                 <code>{live ? `${base}/sitemap.xml` : "https://your-domain/sitemap.xml"}</code>
                 {live ? null : " (set the Public site URL below to your live https:// domain first)"}.

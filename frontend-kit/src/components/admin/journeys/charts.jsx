@@ -1,190 +1,276 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { num, pct } from "@/components/admin/panels";
 
 /* =========================================
-   Journeys charts (R36): plain SVG, no chart library (the kit depends on
-   next, react and tailwind only). Every chart scales to its container and
-   shows the exact numbers on hover or as text beside it.
+   Journeys charts (R36/R37): plain SVG drawn at the real pixel size of their
+   box, so they fill a panel of any height and text stays crisp. Colours come
+   from the site's theme (--cms-primary → --cms-accent), lines are monotone
+   (never above or below the real values), every mark can be hovered or tapped.
 ========================================= */
 
-export const SERIES = ["#2563EB", "#16A34A", "#F59E0B", "#DB2777", "#7C3AED", "#0891B2", "#64748B"];
+export { duration, num, pct } from "@/components/admin/panels";
 
-export const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString("en-GB"));
-export const pct = (n) => (n == null ? "—" : `${Number(n).toLocaleString("en-GB", { maximumFractionDigits: 1 })}%`);
-export function duration(s) {
-    if (s == null) return "—";
-    const v = Math.round(Number(s));
-    if (v < 60) return `${v}s`;
-    if (v < 3600) return `${Math.floor(v / 60)}m ${String(v % 60).padStart(2, "0")}s`;
-    const h = Math.floor(v / 3600);
-    return `${h}h ${Math.round((v % 3600) / 60)}m`;
-}
+const C = { ink: "var(--cms-ink)", muted: "var(--cms-muted)", faint: "var(--cms-faint)", line: "var(--cms-line)", accent: "var(--cms-accent)", primary: "var(--cms-primary)" };
+/** Categorical colours from the theme: accent and ink first, then mixes of them. */
+export const SERIES = ["var(--cms-accent)", "var(--cms-primary)", "color-mix(in srgb, var(--cms-accent) 45%, white)", "#16A34A", "#F59E0B",
+    "color-mix(in srgb, var(--cms-primary) 55%, white)", "#DB2777", "#7C3AED"];
+const tone = (t) => `color-mix(in srgb, var(--cms-primary) ${Math.round((1 - t) * 100)}%, var(--cms-accent))`;
+const compact = (n) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
+const dayLabel = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const niceStep = (max, ticks = 4) => {
+    const raw = Math.max(1, max) / ticks;
+    const p = 10 ** Math.floor(Math.log10(raw));
+    const f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+};
+const scaleTop = (max) => {
+    const step = niceStep(max);
+    return { top: Math.max(step, Math.ceil(Math.max(1, max) / step) * step), step };
+};
 
-/** Change against the previous period: green up, red down (or reversed with `lowerIsBetter`). */
-export function Delta({ now, before, lowerIsBetter = false, points = false }) {
-    if (before == null || now == null) return null;
-    if (!before && !now) return <span className="text-[11px] text-[#94A3B8]">no change</span>;
-    const diff = points ? now - before : before ? ((now - before) / before) * 100 : 100;
-    if (Math.abs(diff) < 0.05) return <span className="text-[11px] text-[#94A3B8]">no change</span>;
-    const good = lowerIsBetter ? diff < 0 : diff > 0;
-    const text = `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff).toLocaleString("en-GB", { maximumFractionDigits: 1 })}${points ? " pts" : "%"}`;
-    return <span className={`text-[11px] font-semibold ${good ? "text-[#067647]" : "text-[#B42318]"}`} title="Against the period before">{text}</span>;
-}
-
-/** Daily series as lines over a soft area. series: [{ key, label, color }]. */
-export function Trend({ data = [], series, height = 180, onPick }) {
+/** Width and height of an element, kept up to date. */
+export function useSize(fallback = { width: 600, height: 220 }) {
     const ref = useRef(null);
-    const [hover, setHover] = useState(null);
-    const W = 800;
-    const H = height;
-    const pad = { l: 34, r: 8, t: 10, b: 22 };
-    const max = Math.max(1, ...data.flatMap((d) => series.map((s) => Number(d[s.key]) || 0)));
-    const nice = max <= 5 ? 5 : Math.ceil(max / Math.pow(10, Math.floor(Math.log10(max)))) * Math.pow(10, Math.floor(Math.log10(max)));
-    const x = (i) => pad.l + (data.length <= 1 ? 0 : (i / (data.length - 1)) * (W - pad.l - pad.r));
-    const y = (v) => pad.t + (1 - v / nice) * (H - pad.t - pad.b);
-    const line = (key) => data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(Number(d[key]) || 0).toFixed(1)}`).join("");
-    const move = (e) => {
-        const box = ref.current?.getBoundingClientRect();
-        if (!box || !data.length) return;
-        const px = ((e.clientX - box.left) / box.width) * W;
-        const i = Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (data.length - 1));
-        setHover(Math.max(0, Math.min(data.length - 1, i)));
-    };
-    const ticks = data.length > 1 ? [0, Math.floor((data.length - 1) / 2), data.length - 1] : [0];
-    const h = hover != null ? data[hover] : null;
+    const [size, setSize] = useState(fallback);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return undefined;
+        const update = () => {
+            const r = el.getBoundingClientRect();
+            setSize({ width: Math.max(120, Math.floor(r.width)), height: Math.max(80, Math.floor(r.height)) });
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+    return [ref, size];
+}
+
+/** Fritsch–Carlson monotone curve: smooth, but never above or below the real values. */
+function monotone(pts) {
+    if (pts.length < 3) return pts.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join("");
+    const n = pts.length;
+    const d = [];
+    const m = [];
+    for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+    m.push(d[0]);
+    for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+    m.push(d[n - 2]);
+    for (let i = 0; i < n - 1; i++) {
+        if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+        const a = m[i] / d[i];
+        const b = m[i + 1] / d[i];
+        const s = a * a + b * b;
+        if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    let path = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 0; i < n - 1; i++) {
+        const h = (pts[i + 1][0] - pts[i][0]) / 3;
+        path += `C${pts[i][0] + h},${pts[i][1] + m[i] * h} ${pts[i + 1][0] - h},${pts[i + 1][1] - m[i + 1] * h} ${pts[i + 1][0]},${pts[i + 1][1]}`;
+    }
+    return path;
+}
+
+export function Legend({ series }) {
     return (
-        <div className="relative">
-            <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Daily ${series.map((s) => s.label).join(", ")}`}
-                onMouseMove={move} onMouseLeave={() => setHover(null)} onClick={() => h && onPick?.(h)} style={{ cursor: onPick ? "pointer" : "default" }}>
-                {[0, 0.5, 1].map((f) => (
-                    <g key={f}>
-                        <line x1={pad.l} x2={W - pad.r} y1={y(nice * f)} y2={y(nice * f)} stroke="#E2E8F0" strokeDasharray={f ? "3 3" : ""} />
-                        <text x={pad.l - 6} y={y(nice * f) + 4} textAnchor="end" fontSize="11" fill="#94A3B8">{fmt(Math.round(nice * f))}</text>
-                    </g>
-                ))}
-                {series.map((s, si) => (
-                    <g key={s.key}>
-                        {si === 0 ? <path d={`${line(s.key)}L${x(data.length - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill={s.color} opacity="0.08" /> : null}
-                        <path d={line(s.key)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" />
-                    </g>
-                ))}
-                {ticks.map((i) => data[i] ? (
-                    <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} fontSize="11" fill="#94A3B8">{shortDate(data[i].date)}</text>
-                ) : null)}
-                {h ? <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="#94A3B8" /> : null}
-                {h ? series.map((s) => <circle key={s.key} cx={x(hover)} cy={y(Number(h[s.key]) || 0)} r="3.5" fill={s.color} />) : null}
-            </svg>
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-[#475569]">
-                {series.map((s) => (
-                    <span key={s.key} className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: s.color }} />{s.label}</span>
-                ))}
-                {h ? <span className="ml-auto font-semibold text-[#0F172A]">{longDate(h.date)}: {series.map((s) => `${s.label} ${fmt(h[s.key])}`).join(" · ")}</span> : null}
-            </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-[var(--cms-muted)]">
+            {series.map((s) => (
+                <span key={s.key} className="inline-flex items-center gap-1.5">
+                    <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.name}
+                    <b className="[font-variant-numeric:tabular-nums] text-[var(--cms-ink)]">{s.total ?? num(s.data.reduce((a, b) => a + (b || 0), 0))}</b>
+                    {s.axis === "right" ? <span className="text-[var(--cms-faint)]">(right scale)</span> : null}
+                </span>
+            ))}
         </div>
     );
 }
 
-function shortDate(iso) {
-    try {
-        return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    } catch {
-        return iso;
-    }
-}
-function longDate(iso) {
-    try {
-        return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-    } catch {
-        return iso;
-    }
+function Tooltip({ x, y, width, children }) {
+    const left = Math.min(Math.max(4, x - 80), width - 164);
+    const below = y < 90;
+    return (
+        <div role="status" className="pointer-events-none absolute z-20 w-[160px] rounded-lg bg-[var(--cms-bar)] px-3 py-2 text-[12px] text-white shadow-[0_10px_24px_rgba(0,0,0,.25)]"
+            style={{ left, top: below ? y + 14 : y - 12, transform: below ? undefined : "translateY(-100%)" }}>{children}</div>
+    );
 }
 
 /**
- * Steps of a funnel (or the stage ladder) as bars that shrink, with what was
- * lost between each pair. steps: [{ label, reached, ofAll, fromPrevious, dropped?, medianSeconds?, insteadWent? }]
+ * Values over time. `series`: [{ key, name, data, color, axis: 'left'|'right', area }]. Hover for a day's numbers;
+ * click to `onPick(index)`. Fills its box: give it a height, or a flex parent that has one.
  */
-export function FunnelChart({ steps = [], onPick, unit = "visits" }) {
-    const [open, setOpen] = useState(null);
-    const top = Math.max(1, steps[0]?.reached || 0);
+export function AreaTrend({ labels, series, onPick, picked = null, format = num, label = "Trend", className = "h-56" }) {
+    const [ref, { width, height }] = useSize();
+    const [hover, setHover] = useState(null);
+    const right = series.some((s) => s.axis === "right");
+    const pad = { l: 38, r: right ? 32 : 12, t: 14, b: 26 };
+    const n = labels.length;
+    const left = scaleTop(Math.max(0, ...series.filter((s) => s.axis !== "right").flatMap((s) => s.data)));
+    const rs = scaleTop(Math.max(0, ...series.filter((s) => s.axis === "right").flatMap((s) => s.data)));
+    const x = (i) => pad.l + (n < 2 ? (width - pad.l - pad.r) / 2 : (i / (n - 1)) * (width - pad.l - pad.r));
+    const y = (v, axis) => pad.t + (1 - (v || 0) / (axis === "right" ? rs.top : left.top)) * (height - pad.t - pad.b);
+    const ticks = Array.from({ length: Math.round(left.top / left.step) + 1 }, (_, i) => i * left.step);
+    const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((width - pad.l - pad.r) / 76))));
+    const at = (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        return Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - pad.l) / Math.max(1, width - pad.l - pad.r)) * (n - 1))));
+    };
+    const show = hover ?? picked;
+    const main = series[0];
     return (
-        <ol className="space-y-1" data-cms-funnel-chart>
-            {steps.map((s, i) => {
-                const w = Math.max(2, (s.reached / top) * 100);
-                const lost = i ? (steps[i - 1].reached - s.reached) : 0;
-                return (
-                    <li key={i}>
-                        {i ? (
-                            <div className="flex items-center gap-2 py-0.5 pl-3 text-[11px] text-[#64748B]">
-                                <span aria-hidden="true">↓</span>
-                                <span><strong className="text-[#0F172A]">{pct(s.fromPrevious)}</strong> went on</span>
-                                {lost > 0 ? <span className="text-[#B42318]">· {fmt(lost)} stopped</span> : null}
-                                {s.medianSeconds != null ? <span>· typically {duration(s.medianSeconds)} later</span> : null}
-                                {s.insteadWent?.length ? (
-                                    <button type="button" className="font-semibold text-[var(--cms-accent)] hover:underline" onClick={() => setOpen(open === i ? null : i)}>
-                                        {open === i ? "hide" : "where did they go?"}
-                                    </button>
-                                ) : null}
-                            </div>
-                        ) : null}
-                        {open === i && s.insteadWent?.length ? (
-                            <ul className="mb-1 ml-6 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#334155]">
-                                {s.insteadWent.map((w2, k) => <li key={k} className="flex justify-between gap-3"><span className="truncate">{w2.path}</span><span>{fmt(w2.count)}</span></li>)}
-                            </ul>
-                        ) : null}
-                        <button type="button" disabled={!onPick} onClick={() => onPick?.(s, i)}
-                            className="group flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left enabled:hover:bg-[#F8FAFC]">
-                            <span className="w-[34%] min-w-[110px] shrink-0 truncate text-[12px] font-semibold text-[#0F172A]" title={s.label}>{i + 1}. {s.label}</span>
-                            <span className="relative h-7 flex-1 overflow-hidden rounded-md bg-[#F1F5F9]">
-                                <span className="absolute inset-y-0 left-0 rounded-md transition-[width]" style={{ width: `${w}%`, background: SERIES[0], opacity: 1 - i * (0.5 / Math.max(1, steps.length - 1)) }} />
-                                <span className="absolute inset-y-0 left-2 flex items-center text-[12px] font-bold text-white mix-blend-normal" style={{ textShadow: "0 0 2px rgba(0,0,0,.35)" }}>{fmt(s.reached)}</span>
-                            </span>
-                            <span className="w-14 shrink-0 text-right text-[12px] text-[#475569]" title={`Share of all ${unit} that started`}>{pct(s.ofAll)}</span>
-                        </button>
-                    </li>
-                );
-            })}
-        </ol>
-    );
-}
-
-/** Ranked rows with a bar for the main value. rows: [{ key, label, ... }] */
-export function Bars({ rows = [], value = "visits", extra, onPick, empty = "Nothing yet.", max: fixedMax, format = fmt }) {
-    if (!rows.length) return <p className="py-3 text-[12px] text-[#94A3B8]">{empty}</p>;
-    const max = fixedMax || Math.max(1, ...rows.map((r) => Number(r[value]) || 0));
-    return (
-        <ul className="space-y-1">
-            {rows.map((r, i) => (
-                <li key={i}>
-                    <button type="button" disabled={!onPick} onClick={() => onPick?.(r)} className="relative flex w-full items-center gap-2 overflow-hidden rounded-md px-2 py-1 text-left text-[12px] enabled:hover:bg-[#F8FAFC]">
-                        <span className="absolute inset-y-0 left-0 rounded-md bg-[#DBEAFE]" style={{ width: `${Math.max(1, ((Number(r[value]) || 0) / max) * 100)}%` }} />
-                        <span className="relative min-w-0 flex-1 truncate text-[#0F172A]" title={r.label}>{r.label}</span>
-                        {extra ? <span className="relative shrink-0 text-[11px] text-[#475569]">{extra(r)}</span> : null}
-                        <span className="relative w-14 shrink-0 text-right font-semibold text-[#0F172A]">{format(r[value])}</span>
-                    </button>
-                </li>
-            ))}
-        </ul>
-    );
-}
-
-/** One bar split into parts (devices, new vs returning). parts: [{ label, value }] */
-export function Split({ parts = [] }) {
-    const total = parts.reduce((a, p) => a + (Number(p.value) || 0), 0);
-    if (!total) return <p className="py-2 text-[12px] text-[#94A3B8]">Nothing yet.</p>;
-    return (
-        <div>
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F1F5F9]" role="img" aria-label={parts.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(", ")}>
-                {parts.map((p, i) => <span key={i} style={{ width: `${(p.value / total) * 100}%`, background: SERIES[i % SERIES.length] }} />)}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#334155]">
-                {parts.map((p, i) => (
-                    <span key={i} className="inline-flex items-center gap-1.5">
-                        <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SERIES[i % SERIES.length] }} />
-                        {p.label} <strong>{Math.round((p.value / total) * 100)}%</strong> <span className="text-[#94A3B8]">({fmt(p.value)})</span>
-                    </span>
+        <div ref={ref} className={`cms-chart relative w-full min-w-0 ${className}`}>
+            <svg width={width} height={height} role="img" aria-label={`${label}: ${series.map((s) => `${s.name} ${num(s.data.reduce((a, b) => a + (b || 0), 0))}`).join(", ")}`}
+                className={`block touch-none ${onPick ? "cursor-pointer" : ""}`} onPointerMove={(e) => setHover(at(e))} onPointerLeave={() => setHover(null)} onClick={(e) => onPick?.(at(e))}>
+                <defs>
+                    {series.map((s) => (
+                        <linearGradient key={s.key} id={`cms-g-${s.key}`} x1="0" x2="0" y1="0" y2="1">
+                            <stop offset="0%" style={{ stopColor: s.color, stopOpacity: 0.22 }} />
+                            <stop offset="100%" style={{ stopColor: s.color, stopOpacity: 0 }} />
+                        </linearGradient>
+                    ))}
+                </defs>
+                {ticks.map((t) => (
+                    <g key={t}>
+                        <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} style={{ stroke: C.line }} />
+                        <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" style={{ fill: C.faint }}>{compact(t)}</text>
+                    </g>
                 ))}
-            </div>
+                {right ? [0, rs.top / 2, rs.top].map((t) => <text key={t} x={width - pad.r + 8} y={y(t, "right") + 4} fontSize="11" style={{ fill: C.faint }}>{compact(t)}</text>) : null}
+                {labels.map((l, i) => ((i % every === 0 || i === n - 1) && (i === n - 1 || n - 1 - i >= every) ? (
+                    <text key={l} x={x(i)} y={height - 7} textAnchor={n < 2 ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" style={{ fill: C.faint }}>{dayLabel(l)}</text>
+                ) : null))}
+                {series.map((s) => {
+                    const pts = s.data.map((v, i) => [x(i), y(v, s.axis)]);
+                    const path = monotone(pts);
+                    return (
+                        <g key={s.key}>
+                            {s.area && n > 1 ? <path d={`${path}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill={`url(#cms-g-${s.key})`} /> : null}
+                            {n > 1 ? <path d={path} fill="none" style={{ stroke: s.color }} strokeWidth={s.axis === "right" ? 1.8 : 2.4} strokeLinejoin="round" strokeLinecap="round" />
+                                : <circle cx={x(0)} cy={y(s.data[0], s.axis)} r="4" style={{ fill: s.color }} />}
+                        </g>
+                    );
+                })}
+                {picked !== null ? <line x1={x(picked)} x2={x(picked)} y1={pad.t} y2={height - pad.b} style={{ stroke: C.accent }} strokeWidth="1.5" /> : null}
+                {show !== null ? (
+                    <g>
+                        <line x1={x(show)} x2={x(show)} y1={pad.t} y2={height - pad.b} style={{ stroke: C.faint }} strokeDasharray="3 3" />
+                        {series.map((s) => <circle key={s.key} cx={x(show)} cy={y(s.data[show], s.axis)} r="5" style={{ fill: "var(--cms-surface)", stroke: s.color }} strokeWidth="2.5" />)}
+                    </g>
+                ) : null}
+            </svg>
+            {show !== null && main ? (
+                <Tooltip x={x(show)} y={y(main.data[show], main.axis)} width={width}>
+                    <div className="text-[13px] font-bold [font-variant-numeric:tabular-nums]">{format(main.data[show])} <span className="font-medium">{main.name.toLowerCase()}</span></div>
+                    <div className="text-[11px] text-white/70">{dayLabel(labels[show])}</div>
+                    {series.slice(1).map((s) => (
+                        <div key={s.key} className="mt-0.5 flex justify-between gap-2 text-[11px]"><span className="inline-flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />{s.name}</span><b>{format(s.data[show])}</b></div>
+                    ))}
+                    {onPick ? <div className="mt-1 text-[10px] text-white/60">Click to show only this day</div> : null}
+                </Tooltip>
+            ) : null}
+        </div>
+    );
+}
+
+/**
+ * A funnel drawn as a cone: each band's width is its share of the first step (with a floor so it stays readable;
+ * zero is an empty outline). `steps`: [{ key, label, value }]. Click a band to `onSelect(key)`.
+ */
+export function FunnelCone({ steps, selected, onSelect, className = "h-64" }) {
+    const [ref, { width, height }] = useSize();
+    const first = Math.max(1, steps[0]?.value || 0);
+    const n = steps.length;
+    const gap = 3;
+    const bh = (height - gap * (n - 1)) / Math.max(1, n);
+    const w = (v) => width * (v ? Math.max(0.3, v / first) : 0.3);
+    return (
+        <div ref={ref} className={`cms-chart relative w-full min-w-0 ${className}`} data-cms-funnel-chart>
+            <svg width={width} height={height} role="list" aria-label="Funnel" className="block">
+                {steps.map((s, i) => {
+                    const top = w(s.value);
+                    const bottom = i < n - 1 ? Math.min(top, w(steps[i + 1].value)) : top * 0.86;
+                    const y0 = i * (bh + gap);
+                    const cx = width / 2;
+                    const on = selected === s.key;
+                    const dim = selected != null && !on;
+                    const room = (top + bottom) / 2;
+                    const pick = () => onSelect?.(on ? null : s.key);
+                    return (
+                        <g key={s.key} role="listitem" tabIndex={0} aria-label={`${s.label}: ${num(s.value)}`} onClick={pick}
+                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }} className="cursor-pointer outline-none">
+                            <title>{`${s.label}: ${num(s.value)} (${pct(Math.round((s.value / first) * 1000) / 10)} of the first step)`}</title>
+                            <path d={`M${cx - top / 2},${y0} L${cx + top / 2},${y0} L${cx + bottom / 2},${y0 + bh} L${cx - bottom / 2},${y0 + bh} Z`}
+                                style={{ fill: s.value ? tone(i / Math.max(1, n - 1)) : "var(--cms-subtle)", stroke: on ? "var(--cms-accent)" : s.value ? "none" : "var(--cms-line-strong)", opacity: dim ? 0.4 : 1, transition: "opacity .2s" }}
+                                strokeWidth={on ? 3 : 1} strokeDasharray={s.value ? undefined : "4 3"} />
+                            {bh >= 18 ? (
+                                <foreignObject x={cx - room / 2} y={y0} width={room} height={bh} style={{ pointerEvents: "none" }}>
+                                    <div className="flex h-full items-center justify-center px-1 text-center" style={{ color: s.value ? "#fff" : "var(--cms-muted)", opacity: dim ? 0.65 : 1 }}>
+                                        <span className="min-w-0 leading-none">
+                                            <b className="block [font-variant-numeric:tabular-nums]" style={{ fontSize: Math.max(12, Math.min(18, bh * 0.44)) }}>{num(s.value)}</b>
+                                            {bh >= 30 && room > 120 ? <span className="mt-0.5 block truncate text-[10.5px] font-medium opacity-85">{s.label}</span> : null}
+                                        </span>
+                                    </div>
+                                </foreignObject>
+                            ) : null}
+                        </g>
+                    );
+                })}
+            </svg>
+        </div>
+    );
+}
+
+/** Share of a whole. `parts`: [{ key, label, value, color, icon }]. Click a slice or row to `onPick(key)`. */
+export function Donut({ parts, center, sub, onPick, selected, className = "h-40" }) {
+    const [ref, { width, height }] = useSize({ width: 300, height: 140 });
+    const [hover, setHover] = useState(null);
+    const total = parts.reduce((a, p) => a + (p.value || 0), 0);
+    const R = 52;
+    const CIRC = 2 * Math.PI * R;
+    const lens = parts.map((p) => (total ? (p.value / total) * CIRC : 0));
+    const slices = parts.map((p, i) => ({ ...p, len: lens[i], offset: lens.slice(0, i).reduce((a, b) => a + b, 0) }));
+    const show = hover || selected;
+    const shown = show && parts.find((p) => p.key === show);
+    const ring = Math.round(Math.max(64, Math.min(150, height, width * 0.3)));
+    if (!total) return <p className="m-0 py-6 text-center text-[13px] text-[var(--cms-muted)]">No visits in this period.</p>;
+    return (
+        <div ref={ref} className={`cms-chart flex min-w-0 items-center gap-4 ${className}`}>
+            <svg viewBox="0 0 132 132" className="shrink-0" style={{ width: ring, height: ring }} role="img" aria-label={parts.map((p) => `${p.label} ${num(p.value)}`).join(", ")}>
+                <circle cx="66" cy="66" r={R} fill="none" style={{ stroke: "var(--cms-subtle)" }} strokeWidth="15" />
+                {slices.map((s) => (s.len > 0 ? (
+                    <circle key={s.key} cx="66" cy="66" r={R} fill="none" style={{ stroke: s.color, opacity: show && show !== s.key ? 0.4 : 1, transition: "opacity .2s, stroke-width .2s" }}
+                        strokeWidth={show === s.key ? 19 : 15} strokeDasharray={`${Math.max(0, s.len - (parts.length > 1 ? 1.5 : 0))} ${CIRC}`} strokeDashoffset={-s.offset}
+                        transform="rotate(-90 66 66)" className={onPick ? "cursor-pointer" : ""} onPointerEnter={() => setHover(s.key)} onPointerLeave={() => setHover(null)}
+                        onClick={() => onPick?.(selected === s.key ? null : s.key)}><title>{`${s.label}: ${num(s.value)}`}</title></circle>
+                ) : null))}
+                <text x="66" y={sub ? 66 : 73} textAnchor="middle" fontSize="24" fontWeight="800" style={{ fill: C.ink }}>{shown ? num(shown.value) : center ?? num(total)}</text>
+                {sub ? <text x="66" y="84" textAnchor="middle" fontSize="11" style={{ fill: C.muted }}>{shown ? `${total ? Math.round((shown.value / total) * 100) : 0}%` : sub}</text> : null}
+            </svg>
+            <ul className="cms-scroll m-0 max-h-full min-w-0 flex-1 list-none overflow-y-auto p-0">
+                {parts.map((p) => {
+                    const on = selected === p.key;
+                    const row = (
+                        <>
+                            <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
+                            {p.icon}
+                            <span className="min-w-0 flex-1 truncate text-left">{p.label}</span>
+                            <b className="[font-variant-numeric:tabular-nums] text-[var(--cms-ink)]">{num(p.value)}</b>
+                            <span className="w-9 text-right text-[11.5px] [font-variant-numeric:tabular-nums] text-[var(--cms-muted)]">{total ? Math.round((p.value / total) * 100) : 0}%</span>
+                        </>
+                    );
+                    return (
+                        <li key={p.key}>
+                            {onPick ? (
+                                <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : p.key)} onPointerEnter={() => setHover(p.key)} onPointerLeave={() => setHover(null)}
+                                    className={`flex w-full items-center gap-2 rounded-md px-1.5 py-[3px] text-[13px] transition ${on ? "bg-[var(--cms-accent-soft)]" : "hover:bg-[var(--cms-subtle)]"}`}>{row}</button>
+                            ) : <div className="flex items-center gap-2 px-1.5 py-[3px] text-[13px]">{row}</div>}
+                        </li>
+                    );
+                })}
+            </ul>
         </div>
     );
 }
@@ -194,7 +280,7 @@ export function StageTrack({ stage = 0, converted = false, labels = [] }) {
     return (
         <span className="inline-flex items-center gap-0.5" title={labels[stage] || ""} aria-label={`Got to: ${labels[stage] || stage}`}>
             {[0, 1, 2, 3, 4, 5].map((i) => (
-                <span key={i} className={`inline-block h-2 w-3 rounded-sm ${i <= stage ? (converted ? "bg-[#16A34A]" : "bg-[#2563EB]") : "bg-[#E2E8F0]"}`} />
+                <span key={i} className="inline-block h-2 w-3 rounded-sm" style={{ background: i <= stage ? (converted ? "#16A34A" : "var(--cms-accent)") : "var(--cms-line)" }} />
             ))}
         </span>
     );
@@ -202,24 +288,25 @@ export function StageTrack({ stage = 0, converted = false, labels = [] }) {
 
 /**
  * Page-to-page flow. nodes: [{ id, step, label, visits, end? }], links: [{ source, target, visits }].
- * Columns are steps; band thickness is the number of visits.
+ * Columns are steps; band thickness is the number of visits. Fills its box.
  */
-export function Sankey({ nodes = [], links = [], onPickNode, height: minHeight = 360 }) {
+export function Sankey({ nodes = [], links = [], onPickNode, className = "h-[420px]" }) {
+    const [ref, size] = useSize({ width: 860, height: 420 });
     const [hover, setHover] = useState(null);
     const layout = useMemo(() => {
         const steps = Math.max(1, ...nodes.map((n) => n.step + 1));
-        const W = 860;
-        const colW = 14;
+        const W = Math.max(560, size.width);
+        const colW = 12;
         const gap = 10;
         const cols = Array.from({ length: steps }, () => []);
         for (const n of nodes) cols[n.step].push(n);
         for (const c of cols) c.sort((a, b) => (a.end ? 1 : 0) - (b.end ? 1 : 0) || b.visits - a.visits);
         const biggest = Math.max(1, ...cols.map((c) => c.reduce((a, n) => a + n.visits, 0)));
         const maxNodes = Math.max(1, ...cols.map((c) => c.length));
-        const H = Math.max(minHeight, maxNodes * 34);
+        const H = Math.max(size.height, maxNodes * 30);
         const scale = (H - gap * (maxNodes + 1)) / biggest;
         const pos = {};
-        const xFor = (i) => (steps === 1 ? 0 : (i / (steps - 1)) * (W - colW - 150));
+        const xFor = (i) => (steps === 1 ? 0 : (i / (steps - 1)) * (W - colW - 170));
         cols.forEach((c, i) => {
             let yy = gap;
             for (const n of c) {
@@ -242,62 +329,70 @@ export function Sankey({ nodes = [], links = [], onPickNode, height: minHeight =
             const mx = (x0 + x1) / 2;
             return { ...l, th, d: `M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}`, end: t.node.end };
         }).filter(Boolean);
-        return { W, H, colW, pos, bands };
-    }, [nodes, links, minHeight]);
-    if (!nodes.length) return <p className="py-6 text-center text-[12px] text-[#94A3B8]">No journeys in this period yet.</p>;
-    const { W, H, colW, pos, bands } = layout;
+        // Characters that fit between one column and the next (about 6.6px each at 11.5px).
+        const room = Math.max(10, Math.floor(((steps > 1 ? (W - colW - 170) / (steps - 1) : W) - colW - 48) / 6.6));
+        return { W, H, colW, pos, bands, steps, room };
+    }, [nodes, links, size.width, size.height]);
+    if (!nodes.length) return <p className="py-6 text-center text-[13px] text-[var(--cms-muted)]">No journeys in this period yet.</p>;
+    const { W, H, colW, pos, bands, steps, room } = layout;
     const lit = (b) => hover == null || b.source === hover || b.target === hover;
     return (
-        <div className="overflow-x-auto" data-cms-sankey>
-            <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full min-w-[620px]" role="img" aria-label="How visits move from page to page">
-                {bands.map((b, i) => (
-                    <path key={i} d={b.d} fill="none" strokeWidth={b.th} strokeOpacity={lit(b) ? 0.35 : 0.08}
-                        stroke={b.end === "converted" ? "#16A34A" : b.end === "left" ? "#94A3B8" : SERIES[0]}>
-                        <title>{`${pos[b.source].node.label} → ${pos[b.target].node.label}: ${fmt(b.visits)} visits`}</title>
-                    </path>
+        <div ref={ref} className={`cms-chart cms-scroll min-w-0 overflow-auto ${className}`} data-cms-sankey>
+            <svg width={W} height={H} role="img" aria-label="How visits move from page to page" className="block">
+                {Array.from({ length: steps }, (_, i) => (
+                    <text key={i} x={steps === 1 ? 0 : (i / (steps - 1)) * (W - colW - 170)} y={10} fontSize="10" fontWeight="700" letterSpacing=".08em" style={{ fill: C.faint }}>{i === 0 ? "START" : `STEP ${i + 1}`}</text>
                 ))}
-                {Object.values(pos).map(({ x, y, h, node }) => (
-                    <g key={node.id} onMouseEnter={() => setHover(node.id)} onMouseLeave={() => setHover(null)}
-                        onClick={() => !node.end && onPickNode?.(node)} style={{ cursor: !node.end && onPickNode ? "pointer" : "default" }}>
-                        <rect x={x} y={y} width={colW} height={h} rx="2" fill={node.end === "converted" ? "#16A34A" : node.end === "left" ? "#94A3B8" : "#1E3A8A"} />
-                        <text x={x + colW + 5} y={y + Math.min(h / 2, 14) + 4} fontSize="11" fill="#0F172A">
-                            {truncate(node.label, 26)} <tspan fill="#64748B">{fmt(node.visits)}</tspan>
-                        </text>
-                        <title>{`${node.label}: ${fmt(node.visits)} visits`}</title>
-                    </g>
-                ))}
+                <g transform="translate(0,14)">
+                    {bands.map((b, i) => (
+                        <path key={i} d={b.d} fill="none" strokeWidth={b.th}
+                            style={{ stroke: b.end === "converted" ? "#16A34A" : b.end === "left" ? "var(--cms-faint)" : "var(--cms-accent)", strokeOpacity: lit(b) ? 0.32 : 0.07, transition: "stroke-opacity .15s" }}>
+                            <title>{`${pos[b.source].node.label} → ${pos[b.target].node.label}: ${num(b.visits)} visits`}</title>
+                        </path>
+                    ))}
+                    {Object.values(pos).map(({ x, y, h, node }) => (
+                        <g key={node.id} onMouseEnter={() => setHover(node.id)} onMouseLeave={() => setHover(null)} onClick={() => !node.end && onPickNode?.(node)} style={{ cursor: !node.end && onPickNode ? "pointer" : "default" }}>
+                            <rect x={x} y={y} width={colW} height={h} rx="3" style={{ fill: node.end === "converted" ? "#16A34A" : node.end === "left" ? "var(--cms-faint)" : "var(--cms-primary)" }} />
+                            <text x={x + colW + 6} y={y + Math.min(h / 2, 14) + 4} fontSize="11.5" style={{ fill: C.ink, paintOrder: "stroke", stroke: "var(--cms-surface)", strokeWidth: 4, strokeLinejoin: "round" }}>
+                                {node.label.length > room ? `${node.label.slice(0, room - 1)}…` : node.label} <tspan style={{ fill: C.muted }} fontWeight="700">{num(node.visits)}</tspan>
+                            </text>
+                            <title>{`${node.label}: ${num(node.visits)} visits`}</title>
+                        </g>
+                    ))}
+                </g>
             </svg>
         </div>
     );
 }
 
-function truncate(s, n) {
-    const t = String(s || "");
-    return t.length > n ? `${t.slice(0, n - 1)}…` : t;
-}
-
-/** A small table shaded by share (funnel split by channel/device/…). */
-export function HeatTable({ steps = [], rows = [] }) {
-    if (!rows.length) return <p className="py-3 text-[12px] text-[#94A3B8]">Not enough visits to split yet.</p>;
+/** A funnel split by channel/device/… as a table shaded by share. */
+export function HeatTable({ steps = [], rows = [], label = "Group" }) {
+    if (!rows.length) return <p className="py-3 text-center text-[13px] text-[var(--cms-muted)]">Not enough visits to split yet.</p>;
+    const tops = steps.map((_, k) => Math.max(0, ...rows.map((r) => (r.steps[0] ? r.steps[k] / r.steps[0] : 0))));
     return (
-        <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
-            <table className="w-full text-left text-[12px]">
-                <thead className="bg-[#F8FAFC] text-[#64748B]">
+        <div className="cms-scroll min-h-0 flex-1 overflow-auto">
+            <table className="w-full border-collapse text-left text-[13px]" style={{ minWidth: 120 + steps.length * 96 }}>
+                <thead className="sticky top-0 z-[1] bg-[var(--cms-surface)]">
                     <tr>
-                        <th className="p-2">Group</th>
-                        {steps.map((s, i) => <th key={i} className="p-2 text-right">{i + 1}. {truncate(s.label, 18)}</th>)}
-                        <th className="p-2 text-right">Completed</th>
+                        <th className="border-b border-[var(--cms-line)] px-2 py-2 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--cms-muted)]">{label}</th>
+                        {steps.map((s, i) => <th key={i} className="border-b border-[var(--cms-line)] px-2 py-2 text-right text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--cms-muted)]">{s.label.length > 16 ? `${s.label.slice(0, 15)}…` : s.label}</th>)}
+                        <th className="border-b border-[var(--cms-line)] px-2 py-2 text-right text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--cms-muted)]">Completed</th>
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((r, i) => (
-                        <tr key={i} className="border-t border-[#E2E8F0]">
-                            <td className="p-2 font-semibold text-[#0F172A]">{r.label}</td>
+                        <tr key={i} className="border-b border-[var(--cms-line)] last:border-0">
+                            <td className="px-2 py-1.5 font-semibold text-[var(--cms-ink)]">{r.label}</td>
                             {r.steps.map((n, k) => {
                                 const share = r.steps[0] ? n / r.steps[0] : 0;
-                                return <td key={k} className="p-2 text-right" style={{ background: `rgba(37,99,235,${(share * 0.28).toFixed(2)})` }}>{fmt(n)}</td>;
+                                return (
+                                    <td key={k} className="px-1.5 py-1">
+                                        <span className="block rounded-md px-2 py-1 text-right [font-variant-numeric:tabular-nums]" style={{ background: `color-mix(in srgb, var(--cms-accent) ${Math.round(6 + (tops[k] ? share / tops[k] : 0) * 44)}%, transparent)` }}>
+                                            <b className="text-[13px] text-[var(--cms-ink)]">{num(n)}</b><span className="block text-[11px] text-[var(--cms-muted)]">{Math.round(share * 100)}%</span>
+                                        </span>
+                                    </td>
+                                );
                             })}
-                            <td className="p-2 text-right font-semibold">{pct(r.rate)}</td>
+                            <td className="px-2 py-1.5 text-right font-bold">{pct(r.rate)}</td>
                         </tr>
                     ))}
                 </tbody>
