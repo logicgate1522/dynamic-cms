@@ -59,14 +59,14 @@ export default function SitemapPage() {
     );
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Sitemap"
                 description="Every URL search engines are told about. Exclude pages that shouldn't be found, raise the priority of key pages, and add routes that exist only in the site's code."
                 actions={<button type="button" className={buttonStyles.primary} disabled={!dirty} onClick={save}>Save sitemap</button>}
             />
             <Notice error={error} success={success} />
-            <Card className="mb-4">
+            <Card className="mb-3">
                 <p className="text-[13px] font-semibold">Code routes</p>
                 <p className="mt-1 text-[12px] text-[var(--cms-muted)]">Pages built in code (not in the CMS) appear in the sitemap only when listed here.</p>
                 <div className="mt-3 flex flex-wrap gap-1">
@@ -88,7 +88,7 @@ export default function SitemapPage() {
                     </form>
                 </div>
             </Card>
-            <Card className="overflow-x-auto p-0">
+            <Card className="cms-page-fill overflow-x-auto p-0">
                 <div className="flex items-center justify-between px-5 pt-4">
                     <p className="text-[13px] text-[var(--cms-muted)]">{report ? `${report.included} of ${report.entries.length} URLs included` : "Loading…"}</p>
                     <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter by path" className="rounded-lg border border-[var(--cms-line-strong)] px-3 py-1.5 text-[12px]" />
@@ -126,6 +126,6 @@ export default function SitemapPage() {
                     </tbody>
                 </table>
             </Card>
-        </>
+        </div>
     );
 }

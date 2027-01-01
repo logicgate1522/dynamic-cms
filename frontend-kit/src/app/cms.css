@@ -163,11 +163,21 @@
 /* Fitted admin pages (R37, components/admin/panels.jsx): on a laptop or larger the page is exactly the window's height,
    its rows share the space, charts fill their panel and long lists scroll inside it. Phones and short windows flow. */
 @media (min-width: 1280px) and (min-height: 640px) {
-    .cms-admin-wide .cms-fit { height: calc(100svh - 2.5rem); overflow: hidden; }
+    /* Rows keep a readable minimum (FitRows minmax); on a short window the content area scrolls, never the page. */
+    .cms-admin-wide .cms-fit { height: calc(100svh - 2rem); overflow: hidden auto; }
     .cms-fit .cms-fit-body { flex: 1 1 0; min-height: 0; }
     .cms-fit .cms-fit-rows { height: 100%; grid-template-rows: var(--rows); }
     .cms-fit .cms-fit-rows > *, .cms-fit .cms-fit-rows > * > * { min-height: 0; }
     .cms-fit .cms-panel { min-height: 0; }
     .cms-fit .cms-panel .cms-chart { height: auto; flex: 1 1 0; min-height: 0; }
     .cms-admin-wide .cms-fit .cms-fit-hide { display: none; }
+    /* List pages (R37): the page is the window; the header and filters stay, lists scroll inside their panel. */
+    .cms-admin-wide .cms-page { display: flex; flex-direction: column; height: calc(100svh - 2rem); min-height: 0; }
+    .cms-page > *, .cms-page .cms-page-col > * { flex-shrink: 0; }
+    .cms-page .cms-page-col { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+    .cms-page .cms-page-fill { flex: 1 1 0; min-height: 0; overflow: auto; }
+    .cms-page .cms-split { flex: 1 1 0; min-height: 0; align-items: stretch; }
+    .cms-page .cms-split > * { height: 100%; max-height: none; min-height: 0; overflow-y: auto; position: static; }
+    .cms-page :is(.cms-page-fill, .cms-split > *) > table thead th,
+    .cms-page :is(.cms-page-fill, .cms-split > *) table thead th { position: sticky; top: 0; z-index: 1; background: var(--cms-subtle); box-shadow: inset 0 -1px 0 var(--cms-line); }
 }

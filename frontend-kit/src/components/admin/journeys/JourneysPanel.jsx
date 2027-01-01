@@ -159,7 +159,7 @@ function Overview({ filters, set, openVisits, go }) {
     const devices = { device: d.devices, browser: d.browsers, os: d.os, app: d.inApp };
     const deviceFilter = { device: "device", browser: "browser", os: "os", app: "in_app" };
     return (
-        <FitRows rows="auto minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)" className="pb-1">
+        <FitRows rows="max-content minmax(185px,1.3fr) minmax(142px,1fr) minmax(142px,1fr)" className="pb-1">
             <div data-cms-journeys-overview>
                 <KpiStrip items={[
                     { icon: "users", label: "Visitors", value: num(k.visitors), delta: <Delta now={k.visitors} before={p.visitors} />, hint: `${num(k.visits)} visits · ${num(d.returning.returning)} came back`, onClick: () => openVisits({}) },
@@ -265,7 +265,7 @@ function Funnels({ filters, openVisits }) {
     const steps = r ? toSteps(r.steps.map((s, i) => ({ ...s, key: String(i), index: null, dropped: i < r.steps.length - 1 ? r.steps[i].reached - r.steps[i + 1].reached : null,
         insteadWent: r.steps[i + 1]?.insteadWent || [] }))) : [];
     return (
-        <FitRows rows="auto minmax(0,1.25fr) minmax(0,1fr)" data-cms-journeys-funnels>
+        <FitRows rows="max-content minmax(272px,1.25fr) minmax(210px,1fr)" data-cms-journeys-funnels>
             <div className="flex flex-wrap items-center gap-2" data-cms-journeys-funnels>
                 {funnels.map((f) => (
                     <button key={f.id} type="button" onClick={() => setSelected(f.id)}
@@ -325,7 +325,7 @@ function Flow({ filters }) {
     const state = useApi(`journeys/flow/?${query(filters, { mode, depth, ...(mode === "from" ? { page } : {}) })}`);
     const d = state.data;
     return (
-        <FitRows rows="minmax(0,1fr)" data-cms-journeys-flow>
+        <FitRows rows="minmax(360px,1fr)" data-cms-journeys-flow>
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]" data-cms-journeys-flow>
                 <Panel title={mode === "converting" ? "The pages people read before converting" : "How visits move through the site"}
                     note="Band thickness is the number of visits. Green ends in a conversion, grey leaves the site. Click a page to start the flow there."
@@ -362,7 +362,7 @@ function Flow({ filters }) {
                                 </li>
                             ))}
                         </ol>
-                    ) : <EmptyState title="No visits in this period yet" icon="flow" />}
+                    ) : <EmptyState compact title="No visits in this period yet" icon="flow" />}
                 </Panel>
             </div>
         </FitRows>
@@ -377,7 +377,7 @@ function Pages({ filters, set }) {
     const d = state.data;
     const rows = useMemo(() => [...(d?.pages || [])].sort((a, b) => (Number(b[sort]) || 0) - (Number(a[sort]) || 0)), [d, sort]);
     return (
-        <FitRows rows="minmax(0,1fr)" data-cms-journeys-pages>
+        <FitRows rows="minmax(320px,1fr)" data-cms-journeys-pages>
             <div data-cms-journeys-pages className="min-h-0">
                 <Panel className="h-full" title="Every page" note={d ? `Reading time counts only while the page is visible and the visitor is active. Lift: how much more often visits that saw the page converted than all visits (${pct(d.conversionRate)}). Click a page to filter by it.` : ""}
                     action={<Segmented label="Sort" value={sort} onChange={setSort} options={[["views", "Views"], ["avgSeconds", "Reading time"], ["exitRate", "Exit rate"], ["conversionRate", "Converted"], ["lift", "Lift"]]} />}>
@@ -410,7 +410,7 @@ function Visits({ filters, extra, setExtra, open }) {
     const d = state.data;
     const stages = d?.stages || [];
     return (
-        <FitRows rows="minmax(0,1fr)" data-cms-journeys-visits>
+        <FitRows rows="minmax(320px,1fr)" data-cms-journeys-visits>
             <div data-cms-journeys-visits className="min-h-0">
                 <Panel className="h-full" title={d ? `${num(d.total)} visits` : "Visits"}
                     action={(
@@ -542,7 +542,7 @@ function Live({ open }) {
     const d = state.data;
     if (!d) return <div data-cms-journeys-live><Loading state={state} rows={1} /></div>;
     return (
-        <FitRows rows="auto minmax(0,1fr)" data-cms-journeys-live>
+        <FitRows rows="max-content minmax(260px,1fr)" data-cms-journeys-live>
             <div data-cms-journeys-live>
                 <KpiStrip items={[
                     { icon: "radio", label: "On the site now", value: num(d.now), tone: d.now ? "#16A34A" : undefined, hint: "Active in the last 5 minutes" },
@@ -568,7 +568,7 @@ function Live({ open }) {
                                 </li>
                             ))}
                         </ul>
-                    ) : <EmptyState title="Nothing in the last 30 minutes" icon="radio" />}
+                    ) : <EmptyState compact title="Nothing in the last 30 minutes" icon="radio" />}
                 </Panel>
             </div>
         </FitRows>

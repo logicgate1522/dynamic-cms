@@ -89,7 +89,9 @@ instructions the docs already answer.
    - leave the admin generic on a branded site, hard-code an admin colour or
      font, or restyle admin pages one by one (R37 — the site's font, palette,
      sign-in look and logo go in the `cms.css` theme block and `lib/brand.js`;
-     look at sign-in, dashboard and every Journeys tab at 1440×900 and 390px)
+     every admin page fits a laptop window and uses its width — lists scroll
+     inside their panel (`cms-page`, `FitPage`); funnels keep their shape; look
+     at every admin page at 1440×900, 1280×720 and 390px)
    - register site chrome or a multi-route component without `shared: true`
      — also through `withCmsProps` / `cmsCopy` / a helper around them (R5, F1)
    - coerce a controlled input on every keystroke (use `NumberInput`, F2);

@@ -178,7 +178,7 @@ export default function SettingsPage() {
     }
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Site settings"
                 description="Form notifications, tracking, organisation details, search defaults and verification codes."
@@ -186,15 +186,8 @@ export default function SettingsPage() {
             />
             <Notice error={error || loadError} success={success} />
             {draft ? (
-                <SetupCard
-                    refreshKey={setupKey}
-                    onJump={(group) => { setTab(GROUP_TAB[group] || "business"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                    onApplied={() => { setSetupKey((k) => k + 1); reload(); }}
-                />
-            ) : null}
-            {draft ? (
                 <>
-                    <div role="tablist" className="mb-5 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
+                    <div role="tablist" className="mb-3 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
                         {TABS.map(([key, label]) => (
                             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} data-cms-settings-tab={key}
                                 className={`-mb-px border-b-2 px-4 py-2.5 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[var(--cms-ink)]" : "border-transparent text-[var(--cms-muted)] hover:text-[var(--cms-ink)]"}`}>
@@ -202,7 +195,12 @@ export default function SettingsPage() {
                             </button>
                         ))}
                     </div>
-                    <div className="mb-6 space-y-6">
+                    <div className="cms-page-fill mb-2 space-y-4" data-cms-settings-body>
+                        <SetupCard
+                            refreshKey={setupKey}
+                            onJump={(group) => { setTab(GROUP_TAB[group] || "business"); document.querySelector("[data-cms-settings-body]")?.scrollTo({ top: 0, behavior: "smooth" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                            onApplied={() => { setSetupKey((k) => k + 1); reload(); }}
+                        />
                         {tab === "business" ? <AppLinksCard value={draft.appLinks} onChange={(appLinks) => setDraft({ ...draft, appLinks })} /> : null}
                         {tab === "leads" ? <FormNotificationsCard value={draft.forms} onChange={(forms) => setDraft({ ...draft, forms })} /> : null}
                         {tab === "tracking" ? (
@@ -231,7 +229,7 @@ export default function SettingsPage() {
             ) : (
                 <p className="text-[13px] text-[var(--cms-muted)]">Loading…</p>
             )}
-        </>
+        </div>
     );
 }
 

@@ -124,7 +124,7 @@ export default function TrackingPanel({ initialTab = "overview", inDrawer = fals
     const s = state.data;
     const plan = draft || s?.plan;
     return (
-        <div data-cms-tracking-panel>
+        <div className="cms-page-col" data-cms-tracking-panel>
             <div className="mb-4 flex flex-wrap items-center gap-2">
                 {plan ? <Pill status={plan.status}>{plan.status === "approved" ? `approved · v${plan.version}` : "draft"}</Pill> : null}
                 {s?.stale ? <Pill status="warn">site changed since approval</Pill> : null}
@@ -157,6 +157,7 @@ export default function TrackingPanel({ initialTab = "overview", inDrawer = fals
                 ))}
             </div>
 
+            <div className="cms-page-fill">
             {tab === "overview" ? <Overview data={overview.data} plan={plan} /> : null}
             {tab === "plan" && plan ? (
                 <PlanEditor plan={plan} facts={facts.data} onChange={(next) => { setDraft(next); setDirty(true); }} onPick={inDrawer ? pick : undefined} />
@@ -164,6 +165,7 @@ export default function TrackingPanel({ initialTab = "overview", inDrawer = fals
             {tab === "tools" ? <ToolsTab explain={s?.tools} settings={settings.data} onChanged={reloadAll} /> : null}
             {tab === "checks" ? <ChecksTab plan={plan} settings={settings.data} onDone={reloadAll} autoRun={autoRun} /> : null}
             {tab === "ai" ? <AiTab onProposal={(p) => setProposal({ ...p, source: "ai" })} /> : null}
+            </div>
         </div>
     );
 }

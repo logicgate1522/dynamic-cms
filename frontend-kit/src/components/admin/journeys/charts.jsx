@@ -26,9 +26,11 @@ const niceStep = (max, ticks = 4) => {
     const f = raw / p;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 };
-const scaleTop = (max) => {
-    const step = niceStep(max);
-    return { top: Math.max(step, Math.ceil(Math.max(1, max) / step) * step), step };
+// Counts get whole-number ticks (never 0.3 of a visit) and a scale of at least 4.
+const scaleTop = (max, whole = false) => {
+    const m = whole ? Math.max(4, max) : max;
+    const step = whole ? Math.max(1, niceStep(m)) : niceStep(m);
+    return { top: Math.max(step, Math.ceil(Math.max(1, m) / step) * step), step };
 };
 
 /** Width and height of an element, kept up to date. */
@@ -108,8 +110,11 @@ export function AreaTrend({ labels, series, onPick, picked = null, format = num,
     const right = series.some((s) => s.axis === "right");
     const pad = { l: 38, r: right ? 32 : 12, t: 14, b: 26 };
     const n = labels.length;
-    const left = scaleTop(Math.max(0, ...series.filter((s) => s.axis !== "right").flatMap((s) => s.data)));
-    const rs = scaleTop(Math.max(0, ...series.filter((s) => s.axis === "right").flatMap((s) => s.data)));
+    const whole = (list) => list.every((v) => Number.isInteger(v || 0));
+    const leftData = series.filter((s) => s.axis !== "right").flatMap((s) => s.data);
+    const rightData = series.filter((s) => s.axis === "right").flatMap((s) => s.data);
+    const left = scaleTop(Math.max(0, ...leftData), whole(leftData));
+    const rs = scaleTop(Math.max(0, ...rightData), whole(rightData));
     const x = (i) => pad.l + (n < 2 ? (width - pad.l - pad.r) / 2 : (i / (n - 1)) * (width - pad.l - pad.r));
     const y = (v, axis) => pad.t + (1 - (v || 0) / (axis === "right" ? rs.top : left.top)) * (height - pad.t - pad.b);
     const ticks = Array.from({ length: Math.round(left.top / left.step) + 1 }, (_, i) => i * left.step);
@@ -180,38 +185,48 @@ export function AreaTrend({ labels, series, onPick, picked = null, format = num,
  * zero is an empty outline). `steps`: [{ key, label, value }]. Click a band to `onSelect(key)`.
  */
 export function FunnelCone({ steps, selected, onSelect, className = "h-64" }) {
+    // Always a funnel: one tapering silhouette cut into bands (the shape never depends on the numbers, so flat or
+    // empty steps still read as a funnel); each band carries its count and its share of the first step.
     const [ref, { width, height }] = useSize();
     const first = Math.max(1, steps[0]?.value || 0);
-    const n = steps.length;
+    const n = Math.max(1, steps.length);
     const gap = 3;
-    const bh = (height - gap * (n - 1)) / Math.max(1, n);
-    const w = (v) => width * (v ? Math.max(0.3, v / first) : 0.3);
+    const bh = (height - gap * (n - 1)) / n;
+    const narrow = Math.max(Math.min(width, 132), width * 0.34);
+    const at = (y) => width - (width - narrow) * Math.pow(Math.min(1, Math.max(0, y / Math.max(1, height))), 0.9);
+    const cx = width / 2;
     return (
         <div ref={ref} className={`cms-chart relative w-full min-w-0 ${className}`} data-cms-funnel-chart>
             <svg width={width} height={height} role="list" aria-label="Funnel" className="block">
                 {steps.map((s, i) => {
-                    const top = w(s.value);
-                    const bottom = i < n - 1 ? Math.min(top, w(steps[i + 1].value)) : top * 0.86;
                     const y0 = i * (bh + gap);
-                    const cx = width / 2;
+                    const y1 = y0 + bh;
+                    const top = at(y0);
+                    const bottom = at(y1);
                     const on = selected === s.key;
                     const dim = selected != null && !on;
-                    const room = (top + bottom) / 2;
+                    const share = Math.round((s.value / first) * 1000) / 10;
+                    const empty = !s.value;
+                    const room = bottom - 16;
+                    const stacked = bh >= 38;
                     const pick = () => onSelect?.(on ? null : s.key);
                     return (
                         <g key={s.key} role="listitem" tabIndex={0} aria-label={`${s.label}: ${num(s.value)}`} onClick={pick}
                             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }} className="cursor-pointer outline-none">
-                            <title>{`${s.label}: ${num(s.value)} (${pct(Math.round((s.value / first) * 1000) / 10)} of the first step)`}</title>
-                            <path d={`M${cx - top / 2},${y0} L${cx + top / 2},${y0} L${cx + bottom / 2},${y0 + bh} L${cx - bottom / 2},${y0 + bh} Z`}
-                                style={{ fill: s.value ? tone(i / Math.max(1, n - 1)) : "var(--cms-subtle)", stroke: on ? "var(--cms-accent)" : s.value ? "none" : "var(--cms-line-strong)", opacity: dim ? 0.4 : 1, transition: "opacity .2s" }}
-                                strokeWidth={on ? 3 : 1} strokeDasharray={s.value ? undefined : "4 3"} />
-                            {bh >= 18 ? (
-                                <foreignObject x={cx - room / 2} y={y0} width={room} height={bh} style={{ pointerEvents: "none" }}>
-                                    <div className="flex h-full items-center justify-center px-1 text-center" style={{ color: s.value ? "#fff" : "var(--cms-muted)", opacity: dim ? 0.65 : 1 }}>
-                                        <span className="min-w-0 leading-none">
-                                            <b className="block [font-variant-numeric:tabular-nums]" style={{ fontSize: Math.max(12, Math.min(18, bh * 0.44)) }}>{num(s.value)}</b>
-                                            {bh >= 30 && room > 120 ? <span className="mt-0.5 block truncate text-[10.5px] font-medium opacity-85">{s.label}</span> : null}
-                                        </span>
+                            <title>{`${s.label}: ${num(s.value)} (${pct(share)} of the first step)`}</title>
+                            <path d={`M${cx - top / 2},${y0} L${cx + top / 2},${y0} L${cx + bottom / 2},${y1} L${cx - bottom / 2},${y1} Z`}
+                                style={{ fill: empty ? "color-mix(in srgb, var(--cms-accent) 9%, var(--cms-surface))" : tone(i / Math.max(1, n - 1)),
+                                    stroke: on ? "var(--cms-accent)" : "none", opacity: dim ? 0.4 : 1, transition: "opacity .2s" }} strokeWidth={on ? 3 : 0} />
+                            {bh >= 16 ? (
+                                <foreignObject x={cx - room / 2} y={y0} width={Math.max(0, room)} height={bh} style={{ pointerEvents: "none" }}>
+                                    <div className={`flex h-full items-center justify-center text-center leading-none ${stacked ? "flex-col gap-1" : "gap-2"}`}
+                                        style={{ color: empty ? "var(--cms-muted)" : "#fff", opacity: dim ? 0.65 : 1 }}>
+                                        <b className="[font-variant-numeric:tabular-nums]" style={{ fontSize: Math.max(12, Math.min(19, bh * 0.4)) }}>{num(s.value)}</b>
+                                        {room > 90 ? (
+                                            <span className="min-w-0 truncate text-[11px] font-medium opacity-90">
+                                                {s.label}{i ? <span className="opacity-80"> · {pct(share)}</span> : null}
+                                            </span>
+                                        ) : null}
                                     </div>
                                 </foreignObject>
                             ) : null}

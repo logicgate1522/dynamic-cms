@@ -66,23 +66,24 @@ function PagesOverview({ defaultType }) {
     }, [load]);
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Pages & builder"
                 description="Build new landing, service or article pages from AI-generated JSON. Pages stay as drafts until every required image is uploaded."
             />
             <Notice error={error} />
 
+            <div className="cms-split grid items-start gap-3 xl:grid-cols-2">
             <Builder defaultType={defaultType} onBuilt={load} />
 
-            <Card className="mt-6 overflow-x-auto p-0">
+            <Card className="overflow-x-auto p-0">
                 <h2 className="px-5 pt-5 text-[15px] font-bold">CMS pages</h2>
-                <table className="mt-3 w-full min-w-[640px] text-left text-[13px]">
+                <table className="mt-3 w-full text-left text-[13px]">
                     <thead className="border-y border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
                             <th scope="col" className="px-5 py-3">Page</th>
                             <th scope="col" className="px-3 py-3">Status</th>
-                            <th scope="col" className="px-3 py-3">Updated</th>
+                            <th scope="col" className="hidden px-3 py-3 2xl:table-cell">Updated</th>
                             <th scope="col" className="px-5 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
@@ -96,10 +97,10 @@ function PagesOverview({ defaultType }) {
                                 <tr key={page.id} className="border-b border-[var(--cms-canvas)] last:border-0">
                                     <td className="px-5 py-3">
                                         <p className="font-semibold text-[var(--cms-ink)]">{page.title}</p>
-                                        <p className="text-[12px] text-[var(--cms-muted)]">/{page.path}</p>
+                                        <p className="max-w-[260px] truncate text-[12px] text-[var(--cms-muted)]" title={`/${page.path}`}>/{page.path}</p>
                                     </td>
                                     <td className="px-3 py-3"><StatusBadge status={page.status} /></td>
-                                    <td className="px-3 py-3 text-[var(--cms-text-2)]">{formatDate(page.updated_at)}</td>
+                                    <td className="hidden whitespace-nowrap px-3 py-3 text-[var(--cms-text-2)] 2xl:table-cell">{formatDate(page.updated_at)}</td>
                                     <td className="px-5 py-3 text-right">
                                         <div className="flex justify-end gap-3">
                                             <Link href={`/${page.path}`} target="_blank" className={buttonStyles.link}>View</Link>
@@ -112,7 +113,8 @@ function PagesOverview({ defaultType }) {
                     </tbody>
                 </table>
             </Card>
-        </>
+            </div>
+        </div>
     );
 }
 

@@ -8,6 +8,11 @@
   `SITE_LOGO` and `SITE_LOGO_ON_DARK` (ADAPT). Without them the admin keeps the neutral look and the "admin look" checks fail on a site with its own font.
 - Journeys is rebuilt: cone funnel, trend, donut, ranked lists, takeaways (`takeaways` in `journeys/overview/`), fitted to the window on a laptop.
   The dashboard counts unread messages across every form (it used to read one form called "quote").
+- Every admin page fits the window on a laptop and uses its full width: the dashboard is a fitted page, list pages
+  (pages, blog, submissions, contacts, tracking, SEO, images, sitemap, redirects, settings) keep their header and
+  scroll the list inside its panel with a sticky table header. Funnels are one tapering shape whatever the numbers
+  (they used to turn into blocks on flat data); counts get whole-number chart ticks. New checks "admin look: every
+  admin page fits a laptop window", "… use the window's width", "the funnel keeps a funnel shape"; tests `KitAdminLayoutTests`.
 
 # Upgrade Notes — Fixes from a first full integration with Journeys (CMS-066 to CMS-072)
 

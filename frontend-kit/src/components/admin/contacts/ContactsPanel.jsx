@@ -31,18 +31,20 @@ async function download(path, filename) {
 export default function ContactsPanel() {
     const [tab, setTab] = useState("list");
     return (
-        <div data-cms-contacts-panel>
-            <div className="mb-4 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
+        <div className="cms-page-col" data-cms-contacts-panel>
+            <div className="mb-3 flex flex-wrap gap-1 border-b border-[var(--cms-line)]">
                 {TABS.map(([key, label]) => (
                     <button key={key} type="button" onClick={() => setTab(key)} className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === key ? "border-[var(--cms-accent)] text-[var(--cms-ink)]" : "border-transparent text-[var(--cms-muted)] hover:text-[var(--cms-ink)]"}`}>
                         {label}
                     </button>
                 ))}
             </div>
-            {tab === "list" ? <ContactList /> : null}
-            {tab === "groups" ? <Groups /> : null}
-            {tab === "settings" ? <ContactSettings /> : null}
-            {tab === "audit" ? <Audit /> : null}
+            <div className="cms-page-fill">
+                {tab === "list" ? <ContactList /> : null}
+                {tab === "groups" ? <Groups /> : null}
+                {tab === "settings" ? <ContactSettings /> : null}
+                {tab === "audit" ? <Audit /> : null}
+            </div>
         </div>
     );
 }

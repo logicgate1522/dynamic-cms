@@ -142,7 +142,7 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
 | R34 | SEO audit | The site is SEO-audited before and after, and every page is properly linked: no orphans, ≤3 clicks, contextual links with descriptive anchors | seo-baseline, site-audit, launch-check, report | P0, P5, P7 |
 | R35 | AI access | Staff can run the site from Claude or ChatGPT: signed in as themselves, drafts first, sensitive actions approved by a person; every part of the application has a tool or a stated reason | mcp-access | P7 |
 | R36 | Journeys | Every visit is recorded first-party, step by step, consent-aware; funnels come from the business; staff see the whole journey in Site tools → Journeys | tracking-edge, mcp-access | P1, P7 |
-| R37 | Admin look | The CMS admin (sign-in, dashboard, Site tools, Journeys) is part of the site: its font, palette and logo through the theme block, the kit's panel system, fitted to the window; never a generic or half-styled admin | acceptance | P1, P8 |
+| R37 | Admin look | The CMS admin (sign-in, dashboard, Site tools, Journeys) is part of the site: its font, palette and logo through the theme block, the kit's panel system; every page fits the window on a laptop and uses its width, funnels keep their shape; never a generic or half-styled admin | acceptance | P1, P8 |
 
 ### §0.2 Rule cards
 
@@ -846,17 +846,26 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   `SITE_LOGO` / `SITE_LOGO_ON_DARK` in `lib/brand.js` (the site's logo files). The kit's admin is built
   from one panel system (`components/admin/panels.jsx`: KPI strip, panels, ranked lists, tables, charts,
   takeaways, fitted pages) and reads only theme tokens (`--cms-ink`, `--cms-muted`, `--cms-line`,
-  `--cms-surface` …), so it follows every site without per-page styling. On a laptop (≥1280×640) Journeys
-  is exactly the window's height, its rows share the space and lists scroll inside their panels; on a
-  phone nothing scrolls sideways. Look at the sign-in page, the dashboard and every Journeys tab at
-  1440×900 and 390px before P8, with real or sample data, and fix what looks unfinished.
+  `--cms-surface` …), so it follows every site without per-page styling. On a laptop (≥1280×640) **every**
+  admin page is exactly the window's height: the dashboard and Journeys share the height between rows
+  (`FitPage` / `FitRows`), list pages keep their header and filters and scroll the list inside its panel
+  (`cms-page` + `cms-page-fill` / `cms-split`, sticky table headers). Pages use the window's width with a
+  small even gutter, never a centred column with empty sides. A funnel always has a funnel's shape (one
+  tapering silhouette; the numbers go in the bands), so flat or empty steps still read as a funnel. On a
+  phone nothing scrolls sideways. Look at the sign-in page, the dashboard, every Site tools page and every
+  Journeys tab at 1440×900, 1280×720 and 390px before P8, with real or sample data, and fix what looks
+  unfinished: wrapped labels, cut-off columns, empty space, a cramped or clipped sidebar.
 - **Never:** a hard-coded colour or font in an admin component (kit or site); the kit's default accent,
   font or sign-in background left on a site that has its own; restyling the admin page by page instead of
-  through the theme tokens; an admin page that scrolls sideways on a phone; a dashboard that counts one
+  through the theme tokens; an admin page that scrolls on a laptop when its list could scroll inside its
+  panel; a centred column with empty sides; a funnel whose bands are sized by the numbers (flat data turns
+  it into blocks); an admin page that scrolls sideways on a phone; a dashboard that counts one
   hard-coded form.
 - **Proven by:** acceptance "admin look: …" (the sign-in page uses the site's font, accent and brand; the
-  dashboard uses the site's font; Journeys fits a 1440×900 window; the dashboard fits a phone); backend
-  test `KitAdminTokenTests` (no palette colour in a kit admin file).
+  dashboard uses the site's font; Journeys fits a 1440×900 window; every admin page fits a laptop window;
+  admin pages use the window's width; the funnel keeps a funnel shape; the dashboard fits a phone); backend
+  tests `KitAdminTokenTests` (no palette colour in a kit admin file) and `KitAdminLayoutTests` (every admin
+  page is a fitted page, no centred column).
 ---
 
 ## §0.3 — Field notes (lessons from production integrations)
@@ -2223,7 +2232,9 @@ any of these, stop and undo it.
   journey step; staff or bots counted; a lead form without a funnel.
 - **R37** A generic admin on a branded site (kit default font, accent or
   sign-in page); hard-coded admin colours; admin pages styled one by one;
-  Journeys that scrolls on a laptop or an admin that scrolls sideways on a phone.
+  an admin page that scrolls on a laptop instead of scrolling its list in its
+  panel; empty side columns; a funnel sized by its numbers; an admin that
+  scrolls sideways on a phone.
 
 ## §12 — Fill-in prompt
 
@@ -2316,7 +2327,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R34** The SEO baseline was taken in P0; every baseline failure is fixed; every page has its own primary keyword; no orphan, buried or menu-only page; offerings and articles link each other in context; anchors are descriptive; the report has before/after numbers. (seo-baseline, site-audit "links: …", launch-check, report)
 - [ ] **R35** Staff connect Claude or ChatGPT as themselves; drafts and approvals hold; `mcp coverage` shows 0 undecided. (`mcp-access`)
 - [ ] **R36** Journeys records a test visit's pages, reading time and clicks in order, with nothing on the device without consent; admins aren't counted; every lead form has a funnel; every Journeys tab opens. (`tracking-edge` "journeys: …", `mcp-access`)
-- [ ] **R37** The sign-in page, dashboard and Journeys use the site's font, accent and logo; Journeys fits a 1440×900 window; nothing scrolls sideways on a phone. (acceptance "admin look: …")
+- [ ] **R37** The sign-in page, dashboard and Journeys use the site's font, accent and logo; every admin page fits a 1440×900 window and uses its width; the funnel keeps its shape; nothing scrolls sideways on a phone. (acceptance "admin look: …")
 
 **Also checked by the gates**
 - [ ] Exactly one `<h1>` in each page's HTML. (acceptance, site-audit)

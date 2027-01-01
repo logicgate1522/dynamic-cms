@@ -37,9 +37,10 @@ export function FitPage({ header, bar, children, className = "" }) {
     );
 }
 
-/** Rows of a fitted page: `rows` is the grid-template-rows used when the page fits the window. */
-export function FitRows({ rows, children, className = "" }) {
-    return <div className={`cms-fit-rows grid gap-3 ${className}`} style={{ "--rows": rows }}>{children}</div>;
+/** Rows of a fitted page: `rows` is the grid-template-rows used when the page fits the window. Use `max-content` for
+ * rows that must never shrink (headline numbers) and `minmax(<readable px>, <n>fr)` for panels. */
+export function FitRows({ rows, children, className = "", ...rest }) {
+    return <div {...rest} className={`cms-fit-rows grid gap-3 ${className}`} style={{ "--rows": rows }}>{children}</div>;
 }
 
 /** Title with the accent bar, the tabs beside the filters, and the active filters as chips. */
@@ -125,9 +126,9 @@ export function KpiStrip({ items }) {
                 const wide = i === items.length - 1 && items.length % 2 ? "max-md:col-span-2" : "";
                 const body = (
                     <span className="flex items-start gap-3">
-                        {k.icon ? <span className="mt-0.5 hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)] sm:flex"><Icon name={k.icon} size={20} /></span> : null}
+                        {k.icon ? <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)] sm:flex 2xl:h-10 2xl:w-10"><Icon name={k.icon} size={19} /></span> : null}
                         <span className="min-w-0">
-                            <span className="block text-[12.5px] font-semibold text-[var(--cms-text-2)]">{k.label}</span>
+                            <span className="block truncate text-[12.5px] font-semibold text-[var(--cms-text-2)]" title={k.label}>{k.label}</span>
                             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className="text-[24px] font-bold leading-none tracking-tight [font-variant-numeric:tabular-nums]" style={{ color: k.tone || "var(--cms-ink)" }}>{k.value}</span>{k.delta}
                             </span>
@@ -316,10 +317,11 @@ export function Problem({ children }) {
     return <p role="alert" className="m-0 rounded-xl bg-[#FEF3F2] px-4 py-3 text-[13px] font-semibold text-[#B42318]">{children}</p>;
 }
 
-export function EmptyState({ title, children, action, icon = "journeys" }) {
+export function EmptyState({ title, children, action, icon = "journeys", compact = false }) {
+    // compact: inside a panel (fills what is left of it); otherwise a page-level empty state.
     return (
-        <div className="flex min-h-48 flex-col items-center justify-center rounded-[var(--cms-radius)] border border-dashed border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-4 py-10 text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)]"><Icon name={icon} size={22} /></span>
+        <div className={`flex flex-col items-center justify-center rounded-[var(--cms-radius)] border border-dashed border-[var(--cms-line-strong)] bg-[var(--cms-surface)] px-4 text-center ${compact ? "min-h-0 flex-1 py-4" : "min-h-48 py-10"}`}>
+            <span className={`${compact ? "mb-2 h-9 w-9" : "mb-3 h-12 w-12"} flex items-center justify-center rounded-2xl bg-[var(--cms-accent-soft)] text-[var(--cms-accent-strong)]`}><Icon name={icon} size={compact ? 18 : 22} /></span>
             <p className="m-0 text-[15px] font-semibold text-[var(--cms-ink)]">{title}</p>
             {children ? <p className="mx-auto mb-0 mt-1 max-w-md text-[13px] text-[var(--cms-muted)]">{children}</p> : null}
             {action ? <div className="mt-3">{action}</div> : null}

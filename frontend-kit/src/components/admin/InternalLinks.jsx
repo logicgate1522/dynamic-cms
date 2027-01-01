@@ -45,7 +45,7 @@ export default function InternalLinks() {
     const suggestions = data?.suggestions || [];
 
     return (
-        <section className="mt-10" data-cms-internal-links>
+        <section className="mt-6 xl:mt-0" data-cms-internal-links>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h2 className="text-[18px] font-bold text-[var(--cms-ink)]">Internal links</h2>

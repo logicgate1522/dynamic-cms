@@ -55,7 +55,7 @@ export default function ImagesPage() {
     const list = rows(data);
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Images"
                 description="Every uploaded image. Alt text describes the image for screen readers and search engines — fill it in for every image that carries meaning."
@@ -71,7 +71,7 @@ export default function ImagesPage() {
                 }
             />
             <Notice error={error} success={success} />
-            <div className="mb-4 flex gap-1">
+            <div className="mb-3 flex gap-1">
                 {FILTERS.map(([key, label]) => (
                     <button key={key} type="button" onClick={() => { setFilter(key); setPage(1); }} className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${filter === key ? "bg-[var(--cms-primary)] text-white" : "bg-[var(--cms-surface)] text-[var(--cms-text-2)]"}`}>
                         {label}
@@ -80,7 +80,7 @@ export default function ImagesPage() {
                 <span className="ml-auto self-center text-[12px] text-[var(--cms-muted)]">{data?.count ?? "…"} image(s)</span>
             </div>
             {data && !list.length ? <Card><p className="text-[13px] text-[var(--cms-muted)]">Nothing here.</p></Card> : null}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="cms-page-fill grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {list.map((image) => (
                     <ImageCard key={image.id} image={image} onChanged={load} onError={setError} />
                 ))}
@@ -91,7 +91,7 @@ export default function ImagesPage() {
                     <button type="button" className={buttonStyles.secondary} disabled={!data.next} onClick={() => setPage((p) => p + 1)}>Next →</button>
                 </div>
             ) : null}
-        </>
+        </div>
     );
 }
 

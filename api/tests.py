@@ -2935,3 +2935,30 @@ class KitAdminTokenTests(APITestCase):
             if found or re.search(r"\bbg-white\b(?!/)", f.read_text()):
                 bad[str(f.relative_to(src))] = sorted(found) or ["bg-white"]
         self.assertEqual(bad, {}, "use the --cms-* tokens (cms.css) instead")
+
+
+class KitAdminLayoutTests(APITestCase):
+    """R37: every kit admin page fits the window on a laptop and uses its width (lists scroll inside their panels)."""
+
+    def test_every_admin_page_is_a_fitted_page(self):
+        from pathlib import Path
+        src = Path(__file__).resolve().parent.parent / "frontend-kit" / "src"
+        panels = {"JourneysPanel": src / "components/admin/journeys/JourneysPanel.jsx"}
+        loose = []
+        for page in sorted((src / "app" / "admin").rglob("page.jsx")):
+            rel = page.relative_to(src / "app" / "admin").as_posix()
+            if rel.startswith("login/"):
+                continue
+            text = page.read_text()
+            used = [f for name, f in panels.items() if name in text]
+            if not ("cms-page" in text or "FitPage" in text or any("FitPage" in f.read_text() for f in used)):
+                loose.append(rel)
+        self.assertEqual(loose, [], "wrap the page in cms-page (or FitPage) and mark its list cms-page-fill / cms-split")
+
+    def test_admin_shell_has_no_centred_column(self):
+        from pathlib import Path
+        import re
+        shell = (Path(__file__).resolve().parent.parent / "frontend-kit/src/components/admin/AdminShell.jsx").read_text()
+        main = re.search(r"<main[^>]*>", shell).group(0)
+        self.assertNotIn("mx-auto", main)
+        self.assertIn("cms-admin-wide", main)

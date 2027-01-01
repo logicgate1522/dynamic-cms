@@ -14,11 +14,11 @@ function Panel() {
 
 export default function TrackingPage() {
     return (
-        <>
+        <div className="cms-page">
             <PageTitle title="Tracking" description="Which actions count as results, which offerings and customer types they come from, which tools receive them — and proof that every conversion works." />
             <Suspense fallback={null}>
                 <Panel />
             </Suspense>
-        </>
+        </div>
     );
 }

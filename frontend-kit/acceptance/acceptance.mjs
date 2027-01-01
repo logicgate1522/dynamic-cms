@@ -1018,6 +1018,38 @@ try {
         await sleep(2500);
         const fit = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, height: innerHeight }));
         check("admin look: Journeys fits a laptop window (1440×900) without scrolling the page", fit.scroll <= fit.height + 2, `${fit.scroll}px for a ${fit.height}px window`);
+        // Every page in the admin menu: the page is the window (lists scroll inside their panels) and it uses the
+        // window's width (a small even gutter, no centred column with empty sides).
+        await page.goto(`${SITE}/admin`);
+        await page.locator("[data-cms-admin-shell] aside nav a").first().waitFor({ timeout: 15000 }).catch(() => {});
+        const adminPages = await page.evaluate(() => [...new Set([...document.querySelectorAll("[data-cms-admin-shell] aside nav a")].map((a) => new URL(a.href).pathname))]);
+        const tall = [];
+        const margins = [];
+        for (const path of adminPages) {
+            await page.goto(`${SITE}${path}`);
+            await page.locator("main").waitFor({ timeout: 15000 }).catch(() => {});
+            await sleep(2000);
+            const m = await page.evaluate(() => {
+                const main = document.querySelector("main");
+                const box = main?.getBoundingClientRect();
+                const first = main?.firstElementChild?.getBoundingClientRect();
+                return { scroll: document.documentElement.scrollHeight, height: innerHeight, left: first ? first.left - box.left : 0, right: first ? box.right - first.right : 0 };
+            });
+            if (m.scroll > m.height + 2) tall.push(`${path} ${m.scroll}px`);
+            if (Math.max(m.left, m.right) > 48) margins.push(`${path} ${Math.round(m.left)}/${Math.round(m.right)}px`);
+        }
+        check("admin look: every admin page fits a laptop window (1440×900); lists scroll inside their panels", adminPages.length >= 5 && !tall.length,
+            tall.length ? tall.join(" · ") : `${adminPages.length} pages`);
+        check("admin look: admin pages use the window's width (no empty side columns)", adminPages.length >= 5 && !margins.length, margins.join(" · ") || `${adminPages.length} pages`);
+        // The dashboard's funnel: bands never widen going down and the last is clearly narrower, whatever the numbers.
+        await page.goto(`${SITE}/admin`);
+        await page.locator("[data-cms-funnel-chart] path").first().waitFor({ timeout: 15000 }).catch(() => {});
+        const bands = await page.evaluate(() => [...document.querySelectorAll("[data-cms-funnel-chart] path")].map((el) => {
+            const n = (el.getAttribute("d") || "").match(/-?\d+(\.\d+)?/g)?.map(Number) || [];
+            return n.length >= 8 ? { top: n[2] - n[0], bottom: n[4] - n[6] } : null;
+        }).filter(Boolean));
+        const shaped = bands.length >= 3 && bands.every((b, i) => b.bottom <= b.top + 0.5 && (i === 0 || b.top <= bands[i - 1].bottom + 0.5)) && bands[bands.length - 1].bottom <= bands[0].top * 0.6;
+        check("admin look: the funnel keeps a funnel shape (every band narrower than the one above)", shaped, bands.map((b) => `${Math.round(b.top)}→${Math.round(b.bottom)}`).join(" "));
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(`${SITE}/admin`);
         await sleep(2500);

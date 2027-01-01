@@ -448,7 +448,7 @@ export default function SubmissionsPage() {
     const current = (forms || []).find((f) => f.name === form);
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Form submissions"
                 description="Enquiries from the site's forms, newest first. Unread ones have a blue dot. Set a notification email on the server to also get them by email."
@@ -510,7 +510,7 @@ export default function SubmissionsPage() {
             ) : null}
 
             {data && rows(data).length ? (
-                <div className="lg:grid lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:items-start lg:gap-4">
+                <div className="cms-split lg:grid lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:items-start lg:gap-4">
                     <div className="overflow-hidden rounded-xl border border-[var(--cms-line)] bg-[var(--cms-surface)] lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
                         <ul>
                             {list.map((sub) => <Row key={sub.id} sub={sub} active={selected?.id === sub.id} onOpen={() => open(sub)} />)}
@@ -533,6 +533,6 @@ export default function SubmissionsPage() {
                     <Enquiry sub={selected} spec={spec} onToggle={toggle} />
                 </Drawer>
             ) : null}
-        </>
+        </div>
     );
 }

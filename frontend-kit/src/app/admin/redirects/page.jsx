@@ -76,7 +76,7 @@ export default function RedirectsPage() {
     const input = "h-10 w-full rounded-lg border border-[var(--cms-line-strong)] px-3 text-[13px] outline-none focus:border-[var(--cms-accent)]";
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Redirects"
                 description="Send old URLs to new ones. Add a redirect whenever a page's URL changes so links and search rankings carry over."
@@ -109,7 +109,7 @@ export default function RedirectsPage() {
                 </form>
             </Card>
 
-            <Card className="mt-6 overflow-x-auto p-0">
+            <Card className="cms-page-fill mt-3 overflow-x-auto p-0">
                 <table className="w-full min-w-[720px] text-left text-[13px]">
                     <thead className="border-b border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
@@ -150,6 +150,6 @@ export default function RedirectsPage() {
                     </tbody>
                 </table>
             </Card>
-        </>
+        </div>
     );
 }

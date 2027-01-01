@@ -27,7 +27,7 @@ export default function BlogAdminPage() {
     }, [load]);
 
     return (
-        <>
+        <div className="cms-page">
             <PageTitle
                 title="Blog posts"
                 description="Articles shown on the Resources page. Drafts and scheduled posts are only visible to signed-in admins."
@@ -40,7 +40,7 @@ export default function BlogAdminPage() {
             />
             <Notice error={error} success={success} />
 
-            <Card className="overflow-x-auto p-0">
+            <Card className="cms-page-fill overflow-x-auto p-0">
                 <table className="w-full min-w-[720px] text-left text-[13px]">
                     <thead className="border-b border-[var(--cms-line)] bg-[var(--cms-subtle)] text-[11px] uppercase tracking-[0.08em] text-[var(--cms-muted)]">
                         <tr>
@@ -105,6 +105,6 @@ export default function BlogAdminPage() {
                     }}
                 />
             ) : null}
-        </>
+        </div>
     );
 }
