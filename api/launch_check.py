@@ -204,7 +204,8 @@ def run_launch_check():
             "Replace the address with that alias in Settings → Form notifications.")
 
     # 4. Visitors must see edits.
-    if not getattr(settings, "FRONTEND_REVALIDATE_URL", "") or not getattr(settings, "REVALIDATE_SECRET", ""):
+    from .revalidation import frontend_urls
+    if not frontend_urls() or not getattr(settings, "REVALIDATE_SECRET", ""):
         add("webhook", "warning", "Cache refresh webhook is off",
             "Published edits reach visitors only when the page cache expires.",
             "Set FRONTEND_REVALIDATE_URL and REVALIDATE_SECRET on both sides.")

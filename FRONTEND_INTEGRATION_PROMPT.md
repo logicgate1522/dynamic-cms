@@ -1010,7 +1010,8 @@ pages only reachable through menus, generic anchors.
    `"check:sections": "node scripts/check-sections.mjs"`.
 4. Env (`.env.local`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`,
    `REVALIDATE_SECRET` (the same value as the backend; never `NEXT_PUBLIC_`).
-   On the backend: `FRONTEND_REVALIDATE_URL=<site>/api/revalidate`, plus the
+   On the backend: `FRONTEND_REVALIDATE_URL=<site>/api/revalidate` (several,
+   comma-separated, when one backend serves two domains or builds), plus the
    site origin in `CORS_ALLOWED_ORIGINS` **and** `CSRF_TRUSTED_ORIGINS`.
 5. Root layout (exact shape):
    ```jsx

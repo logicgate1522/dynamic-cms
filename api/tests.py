@@ -1408,6 +1408,15 @@ class RevalidationWebhookTests(AdminAuthMixin, APITestCase):
         self.assertEqual(json_loads(body), {"tags": ["cms:home:hero"]})
 
 
+    @override_settings(FRONTEND_REVALIDATE_URL="https://a.test/api/revalidate, https://b.test/api/revalidate")
+    def test_every_site_of_one_backend_is_refreshed(self):
+        """CMS-063: one backend behind two domains (two builds) refreshes both."""
+        from unittest import mock
+        from api import revalidation
+        with mock.patch.object(revalidation._opener, "open") as urlopen:
+            revalidation._deliver({"cms:settings"})
+        self.assertEqual([c[0][0].full_url for c in urlopen.call_args_list], ["https://a.test/api/revalidate", "https://b.test/api/revalidate"])
+
     def test_post_follows_a_trailing_slash_redirect(self):
         """A site with trailingSlash answers /api/revalidate with 308 -> /api/revalidate/."""
         import urllib.request

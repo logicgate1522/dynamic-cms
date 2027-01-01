@@ -50,13 +50,25 @@ def sign(body: bytes, timestamp: str, secret: str) -> str:
     return f"sha256={digest}"
 
 
+def frontend_urls():
+    """FRONTEND_REVALIDATE_URL: one site's webhook, or several separated by commas (one backend behind two
+    domains or two builds, CMS-063). Every one of them is refreshed."""
+    raw = getattr(settings, "FRONTEND_REVALIDATE_URL", "") or ""
+    items = raw if isinstance(raw, (list, tuple)) else str(raw).split(",")
+    return [u.strip() for u in items if u and u.strip()]
+
+
 def _deliver(tags):
-    url = getattr(settings, "FRONTEND_REVALIDATE_URL", "")
     secret = getattr(settings, "REVALIDATE_SECRET", "")
-    if not url or not secret:
+    if not secret:
         return
     body = json.dumps({"tags": sorted(tags)}).encode()
     timestamp = str(int(time.time()))
+    for url in frontend_urls():
+        _send(url, body, timestamp, secret)
+
+
+def _send(url, body, timestamp, secret):
     request = urllib.request.Request(
         url,
         data=body,
@@ -110,7 +122,7 @@ def _enqueue(tags):
 def notify(*tags):
     """Queue tags for delivery once the current transaction commits (a rolled
     back transaction never notifies). Calls within ~0.3s are coalesced."""
-    if not getattr(settings, "FRONTEND_REVALIDATE_URL", ""):
+    if not frontend_urls():
         return
     transaction.on_commit(lambda: _enqueue(tags))
 

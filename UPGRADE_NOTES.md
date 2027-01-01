@@ -1,5 +1,6 @@
 # Upgrade Notes — The project's own user model; two gate fixes
 
+- `FRONTEND_REVALIDATE_URL` may list several webhooks separated by commas (CMS-063): a backend behind two domains refreshes both sites.
 - `api/models.py`: `CustomUser` is swappable and every CMS key follows `settings.AUTH_USER_MODEL` (CMS-060). A project that keeps
   `auth.User` (or its own model) mounts the CMS without switching users; `api_customuser` is then never created. Projects that use
   `api.CustomUser` see no change (no new migration; `0001` only gains the `swappable` option).
