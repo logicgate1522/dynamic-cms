@@ -463,10 +463,13 @@ def ingest(request, body):
         conv = [c for c in str(d.get("conversions") or "").strip("|").split("|") if c and re.match(r"^[a-z0-9_-]{1,60}$", c)][:5]
         value = d.get("value")
         value = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < 1e9 else None
+        form = _clean_text(d.get("form_name"), 60)
+        if name == "generate_lead" and _lead_recorded(session, form, at):
+            continue  # the server already recorded it from the submission (record_lead)
         seq += 1
         JourneyEvent.objects.create(
             session=session, seq=seq, at=at, name=name, path=path, page_type=page_type, intent=intent,
-            block=_clean_text(d.get("block"), 80), form=_clean_text(d.get("form_name"), 60),
+            block=_clean_text(d.get("block"), 80), form=form,
             label=_clean_text(d.get("cta_label") or d.get("nav_label") or d.get("faq_topic") or d.get("page_title") or "", 100),
             conv=f"|{'|'.join(conv)}|" if conv else "", value=value, props=_props(d))
         kept += 1
@@ -475,18 +478,7 @@ def ingest(request, body):
             if not session.landing_path:
                 session.landing_path = path
             session.exit_path = path
-        stage = _stage_of(name, path, page_type, intent, conv, session, maps)
-        if stage > session.stage:
-            for s in range(session.stage + 1, stage + 1):
-                session.stage_at.setdefault(STAGES[s], at.isoformat())
-            session.stage = stage
-        if stage == 5:
-            session.converted = True
-            tag = conv[0] if conv else name
-            if tag not in session.conversions:
-                session.conversions = (session.conversions + [tag])[:10]
-            if value:
-                session.value = max(session.value, value)
+        _apply_step(session, name, path, page_type, intent, conv, value, at, maps)
     session.events = seq
     session.last_at = max(session.last_at, now)
     session.save()
@@ -499,6 +491,68 @@ def ingest(request, body):
     visitor.remembered = visitor.remembered or remembered
     visitor.save()
     return kept
+
+
+LEAD_WINDOW = timedelta(minutes=10)
+
+
+def _lead_recorded(session, form, at):
+    from .models import JourneyEvent
+    return JourneyEvent.objects.filter(session=session, name="generate_lead", form=form,
+                                       at__gte=at - LEAD_WINDOW, at__lte=at + LEAD_WINDOW).exists()
+
+
+def _apply_step(session, name, path, page_type, intent, conv, value, at, maps):
+    stage = _stage_of(name, path, page_type, intent, conv, session, maps)
+    if stage > session.stage:
+        for s in range(session.stage + 1, stage + 1):
+            session.stage_at.setdefault(STAGES[s], at.isoformat())
+        session.stage = stage
+    if stage == 5:
+        session.converted = True
+        tag = conv[0] if conv else name
+        if tag not in session.conversions:
+            session.conversions = (session.conversions + [tag])[:10]
+        if value:
+            session.value = max(session.value, value)
+
+
+@transaction.atomic
+def record_lead(request, submission, envelope, conversions):
+    """A stored enquiry is a step of the visit that sent it, recorded by the server from the submission itself,
+    so a page that navigates away at once, or a blocked beacon, never loses the lead. The browser's own copy is
+    then dropped as a duplicate. Only an open visit of the same browser is extended; none is created."""
+    from .models import JourneyEvent, JourneySession, JourneyVisitor
+    cfg = settings_data()
+    consent = envelope.get("consent") or {}
+    consented = bool(consent.get("analytics"))
+    if request is None or not cfg["enabled"] or (not consented and not cfg["cookieless"]):
+        return None
+    key, _ = visitor_key(request, (envelope.get("profile") or {}).get("vid"), consented)
+    visitor = JourneyVisitor.objects.filter(key=key).first()
+    if visitor is None:
+        return None
+    now = timezone.now()
+    session = (JourneySession.objects.select_for_update().filter(visitor=visitor, last_at__gte=now - timedelta(minutes=cfg["sessionMinutes"]))
+               .order_by("-last_at").first())
+    form = _clean_text(submission.form_name, 60)
+    if session is None or _lead_recorded(session, form, now):
+        return None
+    path = norm_path(envelope.get("page") or session.exit_path)
+    maps = page_maps()
+    conv = [c["id"] for c in conversions or [] if re.match(r"^[a-z0-9_-]{1,60}$", str(c.get("id") or ""))][:5]
+    value = max([c.get("value") or 0 for c in conversions or []] + [0]) or None
+    session.events += 1
+    JourneyEvent.objects.create(session=session, seq=session.events, at=now, name="generate_lead", path=path,
+                                page_type=maps["types"].get(path, ""), intent=maps["intents"].get(path, ""), form=form,
+                                conv=f"|{'|'.join(conv)}|" if conv else "", value=value, props={"recorded": "server"})
+    _apply_step(session, "generate_lead", path, "", "", conv, value, now, maps)
+    session.last_at = now
+    session.save()
+    visitor.best_stage = max(visitor.best_stage, session.stage)
+    visitor.last_seen = now
+    visitor.save(update_fields=["best_stage", "last_seen"])
+    return session.sid
 
 
 def link_contact(vid, contact):
@@ -806,7 +860,10 @@ def suggest_funnels(facts=None):
     pages = facts.get("pages") or []
     types = {p["path"]: p.get("type") for p in pages}
     offering_types = sorted({t for t in types.values() if t in OFFERING_TYPES})
-    forms = [f for f in facts.get("forms") or [] if f.get("name")]
+    # Only forms that ask how to reach the person end in a lead (the tracking plan's rule); a coverage check or
+    # a newsletter box without a phone/email is not an enquiry.
+    from .tracking_library import lead_forms
+    forms = [f for f in lead_forms(facts) if f.get("name")]
     booking = [p for p in facts.get("ctaPages") or [] if p != "/"]
     shop = any(t == "product" for t in types.values())
     out = []

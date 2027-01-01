@@ -29,7 +29,8 @@ class JourneyBase(APITestCase):
             "organization": {"name": "Acme Ltd"}, "seoDefaults": {"siteUrl": ORIGIN, "locale": "en_GB"},
             "collections": {"services": {"label": "Service", "plural": "Services", "indexPath": "/services",
                                          "pathPrefix": "/services", "pageType": "service"}}}})
-        ComponentData.objects.create(name="form-enquiry", data={"fields": [{"name": "name", "type": "text"}]})
+        ComponentData.objects.create(name="form-enquiry", data={"fields": [{"name": "name", "type": "text"}, {"name": "email", "type": "email"}]})
+        ComponentData.objects.create(name="form-coverage", data={"fields": [{"name": "postcode", "type": "text"}]})  # not an enquiry
         TrackingScan.objects.update_or_create(pk=1, defaults={"data": {"pages": [
             {"path": "/", "title": "Home"}, {"path": "/services/payroll", "title": "Payroll"},
             {"path": "/blog/tips", "title": "Tips"}, {"path": "/contact", "title": "Contact", "forms": [{"name": "enquiry"}]}]}})
@@ -208,6 +209,7 @@ class ReportTests(JourneyBase):
         self.assertIn("visit-to-enquiry", keys)
         self.assertIn("form-enquiry", keys)
         self.assertIn("reading-to-enquiry", keys)
+        self.assertNotIn("form-coverage", keys)  # a form that asks for no email or phone is no lead
         self.assertTrue(all(f["auto"] for f in data["funnels"]))
 
     def test_a_funnel_counts_steps_in_order(self):
@@ -386,3 +388,39 @@ class ContactJourneyTests(JourneyBase):
         self.assertEqual(exported["journeys"][0]["landing"], "/")
         self.staff.post(f"/api/contacts/{keep.pk}/merge/", {"other": other.pk}, format="json")
         self.assertEqual(len(j.contact_journeys(keep)), 1)
+
+
+@override_settings(TRACKING_INLINE_DELIVERY=False, TRACKING_SECRET_KEY=KEY)
+class ServerLeadTests(TrackingBase):
+    """A stored enquiry is a step of its visit even when the browser's copy never arrives; a late copy is not counted twice."""
+
+    def beacon(self, events, consent=False):
+        body = {"k": "vid-abcdef12" if consent else None, "consent": {"analytics": consent}, "c": {"ref": ""},
+                "e": [{"n": n, "p": p, "t": timezone.now().timestamp() * 1000, "d": d} for n, p, d in events]}
+        return self.client.generic("POST", "/api/journeys/collect/", json.dumps(body), content_type="text/plain",
+                                   HTTP_ORIGIN="https://acme.test", HTTP_USER_AGENT=DESK_UA)
+
+    def submit(self, consent=False, eid="evt-87654321"):
+        return self.client.post("/api/forms/quote/submit/", {
+            "name": "Jo Smith", "email": "jo@acme.test", "business_type": "Limited company",
+            "_cms": {"event_id": eid, "consent": {"analytics": consent}, "profile": {"vid": "vid-abcdef12"} if consent else {},
+                     "page": "/contact"}}, format="json", HTTP_ORIGIN="https://acme.test", HTTP_USER_AGENT=DESK_UA)
+
+    def test_the_lead_is_recorded_from_the_submission_without_consent(self):
+        self.beacon([("page_view", "/contact", {})])
+        self.assertIn(self.submit().status_code, (200, 201))
+        s = JourneySession.objects.get()
+        self.assertTrue(s.converted)
+        lead = s.steps.get(name="generate_lead")
+        self.assertEqual((lead.form, lead.path, lead.props.get("recorded")), ("quote", "/contact", "server"))
+        self.beacon([("generate_lead", "/contact", {"form_name": "quote"})])  # the browser's copy, late
+        self.assertEqual(s.steps.filter(name="generate_lead").count(), 1)
+
+    def test_with_consent_too_and_never_a_new_visit(self):
+        self.assertIn(self.submit(consent=True).status_code, (200, 201))
+        self.assertEqual(JourneySession.objects.count(), 0)  # no open visit: nothing is invented
+        from .models import FormSubmission
+        FormSubmission.objects.all().delete()  # the form ignores the same email twice within a minute
+        self.beacon([("page_view", "/contact", {})], consent=True)
+        self.submit(consent=True, eid="evt-11112222")
+        self.assertEqual(JourneySession.objects.get().steps.filter(name="generate_lead").count(), 1)

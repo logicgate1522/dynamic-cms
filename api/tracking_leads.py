@@ -181,6 +181,9 @@ def after_submission(submission, envelope, request=None):
 
     from .tracking_dispatch import enqueue_lead
     enqueue_lead(submission, envelope, conversions, intent, segment)
+    if not submission.is_spam:
+        from .journeys import record_lead
+        record_lead(request, submission, envelope, conversions)  # R36: the lead is a step of its visit
 
     if not submission.is_test:
         from .contacts import upsert_from_submission
