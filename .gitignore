@@ -31,3 +31,6 @@ frontend-kit/acceptance/package-lock.json
 
 # Screenshots of failed gate runs
 frontend-kit/acceptance/*-failure.png
+
+# IP-to-town database (manage.py geoip_update)
+geoip/

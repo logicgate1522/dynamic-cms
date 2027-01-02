@@ -37,10 +37,11 @@ class JourneyBase(APITestCase):
 
     def send(self, events, k=None, consent=False, ua=DESK_UA, origin=ORIGIN, ctx=None, **extra):
         now = timezone.now().timestamp() * 1000
+        headers = {k: extra.pop(k) for k in list(extra) if k.startswith("HTTP_")}
         body = {"k": k, "s": "tab12345", "consent": {"analytics": consent}, "c": ctx or {"ref": "https://www.google.com/", "lang": "en-GB"},
                 "e": [{"n": n, "p": p, "t": now + i, "d": d} for i, (n, p, d) in enumerate(events)], **extra}
         return self.client.generic("POST", "/api/journeys/collect/", json.dumps(body), content_type="text/plain",
-                                   HTTP_ORIGIN=origin, HTTP_USER_AGENT=ua, REMOTE_ADDR="203.0.113.9")
+                                   HTTP_ORIGIN=origin, HTTP_USER_AGENT=ua, REMOTE_ADDR="203.0.113.9", **headers)
 
 
 class CollectTests(JourneyBase):
@@ -426,3 +427,149 @@ class ServerLeadTests(TrackingBase):
         self.beacon([("page_view", "/contact", {})], consent=True)
         self.submit(consent=True, eid="evt-11112222")
         self.assertEqual(JourneySession.objects.get().steps.filter(name="generate_lead").count(), 1)
+
+
+class PlainWordsTests(JourneyBase):
+    """R36: each step reads as the action taken — the button's words and section, the question, the field they stopped at."""
+
+    def setUp(self):
+        super().setUp()
+        ComponentData.objects.filter(name="form-enquiry").update(data={"label": "Free consultation", "fields": [
+            {"name": "name", "type": "text", "label": "First name"}, {"name": "phone", "type": "tel", "label": "Mobile number"},
+            {"name": "email", "type": "email", "label": "Email address"}]})
+
+    def visit(self):
+        self.send([
+            ("page_view", "/", {"page_title": "Home | Acme Ltd"}),
+            ("section_view", "/", {"block": "home-prices", "block_title": "Prices"}),
+            ("cta_click", "/", {"block": "home-prices", "block_title": "Prices", "cta_label": "Book a call", "cta_target": "/contact"}),
+            ("ui_click", "/", {"block": "home-prices", "block_title": "Prices", "click_text": "Monthly", "click_kind": "tab"}),
+            ("rage_click", "/", {"click_text": "Next", "click_kind": "button", "count": 3}),
+            ("faq_open", "/", {"block": "home-faq", "faq_question": "Do you travel to Honiton?"}),
+            ("page_leave", "/", {"ms": 42000, "scroll": 64, "last_block": "home-faq", "last_block_title": "Questions"}),
+            ("page_view", "/contact", {"page_title": "Contact"}),
+            ("form_start", "/contact", {"form_name": "enquiry", "field": "name", "field_label": "First name"}),
+            ("form_field", "/contact", {"form_name": "enquiry", "field": "name", "field_label": "First name"}),
+            ("form_abandon", "/contact", {"form_name": "enquiry", "last_field": "name", "next_field": "phone", "filled": 1, "fields": 3}),
+            ("page_leave", "/contact", {"ms": 20000, "scroll": 80}),
+        ])
+        return JourneySession.objects.get()
+
+    def test_steps_read_as_actions(self):
+        s = self.visit()
+        d = self.staff.get(f"/api/journeys/visits/{s.sid}/").json()
+        texts = [x["text"] for x in d["steps"]]
+        self.assertIn("Opened “Home” (/)", texts)
+        self.assertIn("Looked at the “Prices” section", texts)
+        self.assertIn("Clicked “Book a call” in the “Prices” section", texts)
+        self.assertIn("Opened the “Monthly” tab in the “Prices” section", texts)
+        self.assertIn("Clicked “Next” again and again", texts)
+        self.assertIn("Opened the question “Do you travel to Honiton?”", texts)
+        self.assertIn("Started filling in the “Free consultation” form", texts)
+        self.assertIn("Filled in “First name”", texts)
+        self.assertIn("Left the “Free consultation” form unfinished — stopped at “Mobile number” (1 of 3 fields filled)", texts)
+        home = d["steps"][0]
+        self.assertEqual(home["detail"], "read for 42s, scrolled 64% down, last saw the “Questions” section")
+        self.assertEqual(d["steps"][2]["detail"], "went to /contact")
+
+    def test_where_they_stopped_and_why_each_stage(self):
+        s = self.visit()
+        d = self.staff.get(f"/api/journeys/visits/{s.sid}/").json()
+        self.assertEqual(d["stopped"]["path"], "/contact")
+        self.assertIn("Left from “Contact” after 20s on that page, 80% down", d["stopped"]["text"])
+        self.assertIn("stopped at “Mobile number”", d["stopped"]["form"])
+        stages = {x["key"]: x for x in d["stages"]}
+        self.assertEqual(stages["ready"]["why"], "Clicked “Book a call” in the “Prices” section")
+        self.assertEqual(stages["started"]["why"], "Started filling in the “Free consultation” form")
+        self.assertTrue(all(x["means"] for x in d["stages"]))
+        ladder = self.staff.get("/api/journeys/overview/").json()["ladder"]
+        self.assertTrue(all(step["means"] for step in ladder))
+
+    def test_visit_list_says_what_they_did(self):
+        self.visit()
+        row = self.staff.get("/api/journeys/visits/").json()["visits"][0]
+        self.assertEqual(row["did"], "Clicked “Book a call” · Clicked “Next” again and again · Opened the question “Do you travel to Honiton?” · +2 more")
+
+    def test_old_steps_use_the_site_facts(self):
+        """A question recorded before its text was sent is named from the scan; a field from the form's definition."""
+        TrackingScan.objects.update_or_create(pk=1, defaults={"data": {"pages": [
+            {"path": "/", "title": "Home", "faqs": [{"question": "How much is it?", "block": "home-faq", "item": "questions.2"}]}]}})
+        cache.clear()
+        self.send([("page_view", "/", {}), ("faq_open", "/", {"block": "home-faq", "item": "questions.2"}),
+                   ("form_abandon", "/", {"form_name": "enquiry", "last_field": "phone"})])
+        d = self.staff.get(f"/api/journeys/visits/{JourneySession.objects.get().sid}/").json()
+        texts = [x["text"] for x in d["steps"]]
+        self.assertIn("Opened the question “How much is it?”", texts)
+        self.assertIn("Left the “Free consultation” form unfinished — last filled “Mobile number”", texts)
+
+    def test_field_values_never_kept(self):
+        self.send([("page_view", "/", {}), ("form_field", "/", {"form_name": "enquiry", "field": "email", "field_label": "Email address", "value": "a@b.com"}),
+                   ("ui_click", "/", {"click_text": "Call 07700 900123 now"})])
+        steps = JourneySession.objects.get().steps.all()
+        self.assertNotIn("a@b.com", json.dumps([s.props for s in steps]))
+        self.assertNotIn("07700", json.dumps([s.props for s in steps]) + " ".join(s.label for s in steps))
+
+
+class TownTests(JourneyBase):
+    """R36: a visit records its town (from the host's headers or the IP-to-city file), never the IP."""
+
+    def test_town_from_host_headers(self):
+        self.send([("page_view", "/", {})], HTTP_CF_IPCOUNTRY="GB", HTTP_CF_REGION="England", HTTP_CF_IPCITY="Exeter")
+        s = JourneySession.objects.get()
+        self.assertEqual((s.country, s.region, s.city), ("GB", "England", "Exeter"))
+        data = self.staff.get("/api/journeys/overview/").json()
+        self.assertEqual(data["towns"][0]["key"], "Exeter")
+        self.assertEqual(self.staff.get("/api/journeys/visits/?city=Exeter").json()["total"], 1)
+        self.assertNotIn("203.0.113.9", json.dumps(self.staff.get(f"/api/journeys/visits/{s.sid}/").json()))
+
+    def test_town_from_the_ip_file(self):
+        from unittest import mock
+        from . import geo
+
+        class Reader:
+            def get(self, ip):
+                return {"country": {"iso_code": "GB"}, "subdivisions": [{"names": {"en": "England"}}], "city": {"names": {"en": "Axminster"}}} if ip == "203.0.113.9" else None
+
+        with mock.patch.object(geo, "_db", return_value=Reader()):
+            self.send([("page_view", "/", {})])
+        self.assertEqual(JourneySession.objects.get().city, "Axminster")
+
+    def test_update_command_never_breaks_a_start(self):
+        import tempfile
+        from io import StringIO
+        from pathlib import Path
+        from unittest import mock
+        from django.core.management import call_command
+        from django.test import override_settings
+        with tempfile.TemporaryDirectory() as tmp, override_settings(GEOIP_DB_PATH=str(Path(tmp) / "city.mmdb")):
+            err = StringIO()
+            with mock.patch("api.management.commands.geoip_update._open", side_effect=OSError("offline")):
+                call_command("geoip_update", stdout=StringIO(), stderr=err)
+            self.assertIn("download failed", err.getvalue())
+            self.assertFalse((Path(tmp) / "city.mmdb").exists())
+            (Path(tmp) / "city.mmdb").write_bytes(b"old")
+            out = StringIO()
+            call_command("geoip_update", "--if-missing", stdout=out, stderr=StringIO())
+            self.assertIn("kept", out.getvalue())
+
+
+class ReadyStageTests(JourneyBase):
+    """CMS-075: a page that only carries a form (a form at the foot of every page) is not "Ready to act"."""
+
+    def test_only_booking_pages_mean_ready(self):
+        class S:
+            pages, engaged_ms = 1, 0
+        maps = {"formPages": ["/contact", "/"], "readyPages": ["/contact"], "types": {}, "intents": {}}
+        self.assertLess(j._stage_of("page_view", "/", "", "", [], S(), maps), 3)
+        self.assertEqual(j._stage_of("page_view", "/contact", "", "", [], S(), maps), 3)
+
+    def test_site_chrome_is_not_a_step(self):
+        self.send([("page_view", "/", {}), ("section_view", "/", {"block": "header"}), ("section_view", "/", {"block": "consent-banner"}),
+                   ("section_view", "/", {"block": "home-prices", "block_title": "Prices"})])
+        d = self.staff.get(f"/api/journeys/visits/{JourneySession.objects.get().sid}/").json()
+        self.assertEqual([x["text"] for x in d["steps"] if x["name"] == "section_view"], ["Looked at the “Prices” section"])
+
+    def test_sections_in_a_row_are_one_line(self):
+        self.send([("page_view", "/", {})] + [("section_view", "/", {"block": f"b{i}", "block_title": t}) for i, t in enumerate(["Hero", "Prices", "Reviews", "Questions", "Contact"])])
+        d = self.staff.get(f"/api/journeys/visits/{JourneySession.objects.get().sid}/").json()
+        self.assertEqual([x["text"] for x in d["steps"]][1], "Looked at 5 sections: “Hero”, “Prices”, “Reviews” and 2 more")

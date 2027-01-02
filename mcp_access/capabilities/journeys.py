@@ -111,8 +111,10 @@ class Visit(Args):
 
 @capability('get_visit', scope='analytics:read', title='One visit step by step')
 def get_visit(ctx, args: Visit):
-    """One visit as a timeline: every page with its reading time and scroll, every click, form step and conversion, and
-    (only when the visitor accepted analytics cookies) their other visits."""
+    """One visit as a timeline in plain words: each step's `text` says what the person did (the words of the button,
+    tab or link they clicked and its section, the question they opened, the form fields they filled and the one they
+    stopped at); `stopped` says where and how the visit ended; `stages` says what each stage means and which step got
+    the visit there; the visit's town. Their other visits only when they accepted analytics cookies."""
     data = ctx.call(JourneyVisitDetailView, sid=args.sid)
     data.pop('contactId', None)  # contacts stay with staff (R33)
     return data

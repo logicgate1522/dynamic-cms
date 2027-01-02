@@ -68,17 +68,22 @@ DEFAULTS = {
 OFFERING_TYPES = {"service", "product", "entry"}
 # Events that are an interaction (they make a visit "engaged").
 INTERACTIONS = {"cta_click", "faq_open", "form_start", "contact_click", "outbound_click", "file_download", "search",
-                "view_item", "add_to_cart", "nav_click"}
+                "view_item", "add_to_cart", "nav_click", "ui_click", "rage_click", "form_field"}
 READY = {"cta_click", "contact_click", "add_to_cart"}
 STARTED = {"form_start", "begin_checkout"}
 CONVERTED = {"generate_lead", "purchase"}
 # What a step may be (the tracking vocabulary plus shop events).
 EVENT_NAMES = {"page_view", "cta_click", "nav_click", "section_view", "scroll_depth", "service_engaged", "faq_open",
                "form_start", "form_error", "form_abandon", "generate_lead", "contact_click", "outbound_click",
-               "file_download", "search", "view_item", "add_to_cart", "begin_checkout", "purchase"}
+               "file_download", "search", "view_item", "add_to_cart", "begin_checkout", "purchase",
+               # Journeys only (never sent to marketing tools): any other click, repeated clicks, each form field filled.
+               "ui_click", "rage_click", "form_field"}
 # Step details kept as props (everything else is a column or dropped).
 PROPS = ("cta_target", "nav_area", "link_domain", "method", "faq_topic", "last_field", "field", "file_ext",
-         "search_term", "percent", "item_id", "quantity", "currency", "transaction_id", "item")
+         "search_term", "percent", "item_id", "quantity", "currency", "transaction_id", "item",
+         # Plain words for the step (journey_words): what was clicked, the section, the question, the form's progress.
+         "block_title", "click_text", "click_kind", "faq_question", "field_label", "last_label", "next_field", "next_label",
+         "filled", "fields", "count", "last_block", "last_block_title")
 PRIVATE_KEY = re.compile(r"email|phone|^name$|first_name|last_name|address|password|token|card|message", re.I)
 
 MAX_BODY = 32 * 1024
@@ -294,10 +299,14 @@ def page_maps():
         try:
             facts = get_facts()
             types, intents = plan_maps(get_plan(), facts)
-            data = {"types": types, "intents": intents, "formPages": list(facts.get("ctaPages") or []) + list(facts.get("formPages") or []),
+            cta = list(facts.get("ctaPages") or [])
+            data = {"types": types, "intents": intents, "formPages": cta + list(facts.get("formPages") or []),
+                    # "Ready to act" on a page view: the booking/contact pages calls to action lead to. Pages that only
+                    # carry a form too (a form at the foot of every page) are not a sign someone wants to act.
+                    "readyPages": cta or list(facts.get("formPages") or []),
                     "conversions": {c["id"]: c.get("tier") for c in (get_plan().get("conversions") or [])}}
         except Exception:
-            data = {"types": {}, "intents": {}, "formPages": [], "conversions": {}}
+            data = {"types": {}, "intents": {}, "formPages": [], "readyPages": [], "conversions": {}}
         cache.set(key, data, 300)
     return data
 
@@ -383,7 +392,7 @@ def _session_for(visitor, hint, ctx, request, now, cfg, is_test, remembered, ope
         sid=uuid.uuid4().hex, visitor=visitor, hint=str(hint or "")[:40], started_at=now, last_at=now,
         channel=channel, source=source[:100], medium=medium[:60], campaign=campaign, term=_clean_text(utm.get("term")),
         content=_clean_text(utm.get("content")), referrer_host=ref_host[:100], click=(clicks[0] if clicks else "")[:20],
-        country=geo.get("country", "")[:2], region=geo.get("region", "")[:100], language=lang if re.match(r"^[A-Za-z-]{2,10}$", lang) else "",
+        country=geo.get("country", "")[:2], region=geo.get("region", "")[:100], city=geo.get("city", "")[:100], language=lang if re.match(r"^[A-Za-z-]{2,10}$", lang) else "",
         remembered=remembered, is_test=is_test, **dev)
     return session, True
 
@@ -395,7 +404,7 @@ def _stage_of(name, path, page_type, intent, conv, session, maps):
         return 5
     if name in STARTED:
         return 4
-    if name in READY or (name == "page_view" and path in (maps.get("formPages") or [])):
+    if name in READY or (name == "page_view" and path in (maps.get("readyPages", maps.get("formPages")) or [])):
         return 3
     if name in ("service_engaged", "view_item") or (name == "page_view" and (page_type in OFFERING_TYPES or intent)):
         return 2
@@ -451,7 +460,10 @@ def ingest(request, body):
             before = last.ms if last else 0
             if last:
                 last.ms, last.scroll = max(last.ms, ms), max(last.scroll, scroll)
-                last.save(update_fields=["ms", "scroll"])
+                where = _props({k: d.get(k) for k in ("last_block", "last_block_title")})
+                if where:
+                    last.props = {**(last.props or {}), **where}
+                last.save(update_fields=["ms", "scroll", "props"])
             session.engaged_ms = min(session.engaged_ms + max(0, ms - before), 24 * 3600 * 1000)
             session.max_scroll = max(session.max_scroll, scroll)
             if session.engaged_ms >= 10000 and session.stage < 1:
@@ -470,7 +482,8 @@ def ingest(request, body):
         JourneyEvent.objects.create(
             session=session, seq=seq, at=at, name=name, path=path, page_type=page_type, intent=intent,
             block=_clean_text(d.get("block"), 80), form=form,
-            label=_clean_text(d.get("cta_label") or d.get("nav_label") or d.get("faq_topic") or d.get("page_title") or "", 100),
+            label=_clean_text(d.get("cta_label") or d.get("nav_label") or d.get("faq_question") or d.get("click_text")
+                              or d.get("faq_topic") or d.get("page_title") or "", 100),
             conv=f"|{'|'.join(conv)}|" if conv else "", value=value, props=_props(d))
         kept += 1
         if name == "page_view":
@@ -594,6 +607,7 @@ def purge(now=None):
 # ------------------------------------------------------------------ filters
 
 DIMENSIONS = {"channel": "channel", "source": "source", "campaign": "campaign", "device": "device", "country": "country",
+              "region": "region", "city": "city",
               "landing": "landing_path", "browser": "browser", "os": "os", "medium": "medium", "in_app": "in_app"}
 
 
@@ -685,7 +699,8 @@ def ladder(qs, labels):
     out, prev = [], total
     for i, key in enumerate(STAGES):
         reached = sum(n for s, n in counts.items() if s >= i)
-        out.append({"key": key, "index": i, "label": labels.get(key, STAGE_LABELS[key]), "reached": reached,
+        from .journey_words import STAGE_MEANS
+        out.append({"key": key, "index": i, "label": labels.get(key, STAGE_LABELS[key]), "means": STAGE_MEANS[key], "reached": reached,
                     "stoppedHere": counts.get(i, 0), "ofAll": _pct(reached, total), "fromPrevious": _pct(reached, prev)})
         prev = reached
     return out
@@ -717,6 +732,7 @@ def overview(params):
         "landing": _breakdown(qs, "landing_path"), "exits": _breakdown(qs, "exit_path"),
         "devices": _breakdown(qs, "device", 3), "browsers": _breakdown(qs, "browser", 8), "os": _breakdown(qs, "os", 8),
         "inApp": _breakdown(qs.exclude(in_app=""), "in_app", 8), "countries": _breakdown(qs.exclude(country=""), "country", 15),
+        "regions": _breakdown(qs.exclude(region=""), "region", 15), "towns": _breakdown(qs.exclude(city=""), "city", 20),
         "ladder": ladder(qs, cfg["stageLabels"]),
         "returning": {"remembered": remembered.values("visitor").distinct().count(), "returning": returning},
         "live": live_count(),
@@ -1177,7 +1193,7 @@ def _session_row(s, labels):
             "pages": s.pages, "events": s.events, "landing": s.landing_path, "exit": s.exit_path,
             "channel": s.channel, "channelLabel": CHANNEL_LABELS.get(s.channel, s.channel), "source": s.source,
             "medium": s.medium, "campaign": s.campaign, "device": s.device, "browser": s.browser, "os": s.os,
-            "inApp": s.in_app, "country": s.country, "region": s.region,
+            "inApp": s.in_app, "country": s.country, "region": s.region, "city": s.city,
             "stage": s.stage, "stageLabel": labels.get(STAGES[s.stage], STAGE_LABELS[STAGES[s.stage]]),
             "converted": s.converted, "conversions": s.conversions, "value": s.value, "remembered": s.remembered,
             "visitorVisits": getattr(s.visitor, "sessions", 1) if s.remembered else None}
@@ -1194,7 +1210,16 @@ def visit_list(params):
         offset = 0
     total = qs.count()
     order = "-last_at" if params.get("order") == "recent" else "-started_at"  # recent: the visits active most lately
-    rows = [_session_row(s, cfg["stageLabels"]) for s in qs.order_by(order)[offset:offset + 50]]
+    page = list(qs.order_by(order)[offset:offset + 50])
+    rows = [_session_row(s, cfg["stageLabels"]) for s in page]
+    from . import journey_words
+    from .models import JourneyEvent
+    ctx = journey_words.context()
+    steps = {}
+    for e in JourneyEvent.objects.filter(session__in=page, name__in=journey_words.KEY_STEPS).order_by("session_id", "seq"):
+        steps.setdefault(e.session_id, []).append(_step(e, None))
+    for s, row in zip(page, rows):
+        row["did"] = journey_words.summary(steps.get(s.pk, []), ctx)
     return {"total": total, "offset": offset, "visits": rows, "stages": [cfg["stageLabels"][k] for k in STAGES]}
 
 
@@ -1204,19 +1229,33 @@ def visit_detail(sid):
     s = JourneySession.objects.select_related("visitor").filter(sid=sid).first()
     if not s:
         return None
+    from . import journey_words
+    ctx = journey_words.context()
     steps = []
     for e in s.steps.order_by("seq")[:500]:
-        steps.append({"seq": e.seq, "at": e.at.isoformat(), "after": int((e.at - s.started_at).total_seconds()),
-                      "name": e.name, "path": e.path, "pageType": e.page_type, "intent": e.intent, "block": e.block,
-                      "form": e.form, "label": e.label, "conversions": [c for c in e.conv.strip("|").split("|") if c],
-                      "value": e.value, "seconds": round(e.ms / 1000) if e.ms else None, "scroll": e.scroll or None, "props": e.props})
+        step = _step(e, s)
+        if journey_words.quiet(step):
+            continue
+        step.update(journey_words.describe(step, ctx))
+        steps.append(step)
     other = []
     if s.remembered:
         other = [_session_row(o, cfg["stageLabels"]) for o in
                  JourneySession.objects.filter(visitor=s.visitor).exclude(pk=s.pk).select_related("visitor").order_by("-started_at")[:20]]
     contact = s.visitor.contact_id if s.remembered else None
-    return {"visit": _session_row(s, cfg["stageLabels"]), "stageAt": s.stage_at, "steps": steps,
-            "otherVisits": other, "contactId": contact}
+    row = _session_row(s, cfg["stageLabels"])
+    stages = journey_words.stage_reasons(steps, s.stage_at, cfg["stageLabels"], ctx)
+    stopped = journey_words.stopped(steps, row, ctx)
+    steps = journey_words.fold(steps)
+    return {"visit": row, "stageAt": s.stage_at, "steps": steps, "otherVisits": other, "contactId": contact,
+            "stopped": stopped, "stages": stages}
+
+
+def _step(e, session):
+    return {"seq": e.seq, "at": e.at.isoformat(), "after": max(0, int((e.at - session.started_at).total_seconds())) if session else 0,
+            "name": e.name, "path": e.path, "pageType": e.page_type, "intent": e.intent, "block": e.block,
+            "form": e.form, "label": e.label, "conversions": [c for c in e.conv.strip("|").split("|") if c],
+            "value": e.value, "seconds": round(e.ms / 1000) if e.ms else None, "scroll": e.scroll or None, "props": e.props}
 
 
 def contact_journeys(contact):
@@ -1227,7 +1266,9 @@ def contact_journeys(contact):
 
 
 def live():
+    from . import journey_words
     from .models import JourneyEvent, JourneySession
+    words = journey_words.context()
     now = timezone.now()
     active = JourneySession.objects.filter(last_at__gte=now - timedelta(minutes=5), is_test=False)
     recent = JourneySession.objects.filter(last_at__gte=now - timedelta(minutes=30), is_test=False)
@@ -1241,8 +1282,9 @@ def live():
         "countries": [{"key": c, "visits": n} for c, n in active.exclude(country="").values_list("country").annotate(n=Count("id")).order_by("-n")[:10]],
         "devices": [{"key": c, "visits": n} for c, n in active.values_list("device").annotate(n=Count("id")).order_by("-n")],
         "feed": [{"at": e.at.isoformat(), "name": e.name, "path": e.path, "label": e.label, "sid": e.session.sid,
+                  "text": journey_words.describe(_step(e, None), words)["text"],
                   "channel": CHANNEL_LABELS.get(e.session.channel, e.session.channel), "device": e.session.device,
-                  "country": e.session.country} for e in feed],
+                  "country": e.session.country, "city": e.session.city} for e in feed],
     }
 
 

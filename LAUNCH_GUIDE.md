@@ -146,8 +146,9 @@ your server (no Google account needed, nothing to set up):
 - **Overview:** visits, visitors, engaged and converted visits against the
   period before; where they come from (search, ads, social, AI assistants,
   email, other sites); landing and exit pages; phones or computers;
-  countries; and the **stage ladder**: Arrived → Engaged → Interested →
-  Ready to act → Started → Converted, with how many stopped at each step.
+  towns, regions and countries; and the **stage ladder**: Arrived → Engaged →
+  Interested → Ready to act → Started → Converted, with how many stopped at
+  each step and what each stage means.
 - **Funnels** are built from your business (your enquiry forms, service
   pages, articles, booking page, shop): "Visit to enquiry", one per form,
   "Reading to enquiry". **Build from the site** rebuilds them after you add a
@@ -158,9 +159,22 @@ your server (no Google account needed, nothing to set up):
   pages people read before they enquired.
 - **Pages:** real reading time, scroll depth, exits, and how much more often
   visits that saw a page went on to enquire (lift).
-- **Visits:** any single visit, step by step. **Live:** who is on the site now.
+- **Visits:** any single visit, step by step, in plain words: which page they
+  opened and how long they read it, the words of every button, tab or link
+  they clicked and the section it was in, each question they opened, each
+  form field they filled and the one they stopped at, where they left (the
+  last section seen, how far down) — and, for every stage, what got them
+  there. The list shows a one-line "What they did" for each visit.
+  **Live:** who is on the site now, and what they are doing.
+- **Towns:** the town (or nearest city) of each visit's internet connection,
+  from a free IP-location file the server downloads (DB-IP City Lite, no
+  account: `manage.py geoip_update`, run at every server start and refreshed
+  monthly) or from the host's location headers (Cloudflare and similar). It is
+  town-level at best — a phone on a mobile network often shows a nearby city —
+  and the exact village is what people type into a form (the enquiry shows it).
 
-Privacy: no name, email, IP address or device id is kept. Without analytics
+Privacy: no name, email, IP address or device id is kept, and never what
+someone types into a field (only that they filled it). Without analytics
 consent a visit is counted with nothing stored on the visitor's device: the
 server joins its pages with a key that changes every day, so the same person
 is a new visitor tomorrow. With consent, returning visitors are recognised and
@@ -168,7 +182,8 @@ an enquiry shows the visits before it. Visits are kept for 13 months and their
 single steps for 6 (Journeys → Settings). Launch check items:
 **"Journeys has not recorded a visit yet"** (open the site in a private window,
 then look at Live; the site must run the current kit), **"No funnels yet"**
-(Funnels → Build from the site), **"Journeys is switched off"**.
+(Funnels → Build from the site), **"Journeys is switched off"**, **"Visits have
+no town"** (run `manage.py geoip_update` on the server).
 
 ## 6. Cookie consent
 

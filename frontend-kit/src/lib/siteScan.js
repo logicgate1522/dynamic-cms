@@ -27,8 +27,12 @@ function norm(href, base) {
     }
 }
 
+// A line break is a space ("Personal training<br>at home" is not "trainingat").
 function text(el) {
-    return (el?.textContent || "").replace(/\s+/g, " ").trim();
+    if (!el) return "";
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll?.("br").forEach((br) => br.replaceWith(" "));
+    return (copy.textContent || "").replace(/\s+/g, " ").trim();
 }
 
 function blockFor(el) {

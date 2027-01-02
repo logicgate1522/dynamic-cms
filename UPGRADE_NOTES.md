@@ -1,3 +1,18 @@
+# Upgrade Notes — Journeys in plain words, with towns (R36)
+
+- Every step of a visit now reads as what the person did (`api/journey_words.py`): the words of every button, tab, switch or
+  link clicked and its section, each question opened, each form field filled (label only) and the one they stopped at, where
+  they left (last section, how far down). Each stage says what it means and which step got the visit there; the visits list
+  has "What they did"; Live shows sentences. The AI tool `get_visit` returns the same text.
+- The kit records clicks that are not calls to action, repeated clicks and each field filled for Journeys only
+  (`trackJourney` in `lib/track.js`; events `ui_click`, `rage_click`, `form_field`) — never sent to Google/Meta. Take the
+  kit's `lib/track.js`, `lib/trackCapture.js`, `lib/journey.js`, `lib/siteScan.js`, `components/admin/journeys/*`.
+- Towns: `pip install maxminddb` (in requirements), migrate (`JourneySession.city`), then `manage.py geoip_update` at every
+  server start (downloads DB-IP City Lite, ~120 MB, no account; refreshes after a month; keep `<BASE_DIR>/geoip` on a volume,
+  or set GEOIP_DB_PATH; MAXMIND_LICENSE_KEY uses GeoLite2 instead). Journeys shows Towns / Regions / Countries; leads get the
+  town too. Launch check: "Visits have no town".
+- "Ready to act" on a page view now needs a booking/contact page (CMS-075); the "?" of a question survives cleaning (CMS-076).
+
 # Upgrade Notes — The admin is part of the site (R37)
 
 - **New rule R37** (spec §0, five places) with acceptance checks "admin look: …"; rules go to R1–R37.

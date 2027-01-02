@@ -29,3 +29,5 @@ urllib3==2.8.0
 whitenoise==6.11.0
 django-oauth-toolkit==3.4.2
 pydantic==2.14.4
+# IP → town for Journeys and leads (reads DB-IP City Lite or MaxMind GeoLite2; manage.py geoip_update)
+maxminddb==3.3.0

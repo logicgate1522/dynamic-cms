@@ -31,7 +31,7 @@ const CHANNEL_LABEL = Object.fromEntries(CHANNELS.slice(1));
 const CHANNEL_ICON = { organic_search: "search", paid_search: "target", paid_social: "target", organic_social: "share", ai: "ai", email: "mail", referral: "link", affiliate: "link", display: "eye", direct: "cursor" };
 const DEVICES = [["", "All devices"], ["mobile", "Phones"], ["tablet", "Tablets"], ["desktop", "Computers"]];
 const DEVICE_LABEL = { mobile: "Phones", tablet: "Tablets", desktop: "Computers" };
-const FILTER_LABELS = { source: "Source", campaign: "Campaign", country: "Country", landing: "Landed on", browser: "Browser", os: "System", in_app: "App",
+const FILTER_LABELS = { source: "Source", campaign: "Campaign", country: "Country", region: "Region", city: "Town", landing: "Landed on", browser: "Browser", os: "System", in_app: "App",
     converted: "Converted", day: "Day", page: "Saw page", medium: "Medium" };
 const STAGE_ICON = ["eye", "layout", "target", "cursor", "form", "badge"];
 
@@ -94,14 +94,19 @@ function Loading({ state, rows = 3 }) {
 /* ---------------------------------------------------------------- stages */
 
 const toSteps = (list, key = "reached") => list.map((s, i) => ({
-    key: s.key ?? String(i), index: s.index ?? i, label: s.label, value: s[key] ?? s.reached ?? 0,
+    key: s.key ?? String(i), index: s.index ?? i, label: s.label, means: s.means, value: s[key] ?? s.reached ?? 0,
     ofAll: s.ofAll, fromPrevious: i ? s.fromPrevious : 100, stopped: s.stoppedHere ?? s.dropped ?? null, medianSeconds: s.medianSeconds, insteadWent: s.insteadWent,
 }));
 
 function StageTable({ steps, selected, onSelect, wide = false }) {
     const first = steps[0]?.value || 0;
     const cols = [
-        { key: "label", label: "Step", render: (s) => <span className="flex min-w-0 items-center gap-2 font-medium text-[var(--cms-ink)]">{wide ? <Icon name={STAGE_ICON[s.index] || "check"} size={15} className="text-[var(--cms-muted)]" /> : null}<span className="truncate">{s.label}</span></span> },
+        { key: "label", label: "Step", render: (s) => (
+            <span className="flex min-w-0 items-center gap-2 font-medium text-[var(--cms-ink)]" title={s.means || undefined}>
+                {wide ? <Icon name={STAGE_ICON[s.index] || "check"} size={15} className="text-[var(--cms-muted)]" /> : null}
+                <span className="min-w-0"><span className="block truncate">{s.label}</span>{wide && s.means ? <span className="block truncate text-[11px] font-normal text-[var(--cms-muted)]">{s.means}</span> : null}</span>
+            </span>
+        ) },
         { key: "value", label: "Visits", align: "right", render: (s) => <b>{num(s.value)}</b> },
         ...(wide ? [{ key: "of", label: "Of all", align: "right", render: (s) => pct(first ? Math.round((s.value / first) * 1000) / 10 : 0) }] : []),
         { key: "from", label: wide ? "Went on" : "Conv.", align: "right", render: (s) => <span className={s.fromPrevious < 30 && s.index ? "font-semibold text-[#B42318]" : ""}>{pct(s.fromPrevious)}</span> },
@@ -145,6 +150,7 @@ function Overview({ filters, set, openVisits, go }) {
     const [stage, setStage] = useState(null);
     const [detail, setDetail] = useState("landing");
     const [kind, setKind] = useState("device");
+    const [geo, setGeo] = useState("city");
     const d = state.data;
     if (!d) return <Loading state={state} />;
     if (!d.kpis.visits) return <div data-cms-journeys-overview><EmptyState title="No visits in this period">Visits are recorded from the moment the site runs this version. Signed-in staff are never counted.</EmptyState></div>;
@@ -195,9 +201,13 @@ function Overview({ filters, set, openVisits, go }) {
                     <RankList className="flex-1" compact selected={filters.source || null} onPick={(s) => set({ source: s || "" })}
                         rows={d.sources.slice(0, 8).map((r) => ({ key: r.key, label: r.label, value: r.visits }))} />
                 </Panel>
-                <Panel title="Where people are" note="From the hosting network's location headers (or a GeoIP file): country only, never the address. Click one to filter the page.">
-                    <RankList className="flex-1" compact selected={filters.country || null} onPick={(c) => set({ country: c || "" })} color="var(--cms-primary)" empty="No country information yet."
-                        rows={d.countries.slice(0, 8).map((c) => ({ key: c.key, label: countryName(c.key), icon: <span aria-hidden="true">{flag(c.key)}</span>, value: c.visits }))} />
+                <Panel title="Where people are" note="The town (or nearest city) of each visit's internet connection — never the address; the exact place is what people type into a form. IP location by DB-IP (db-ip.com), or the hosting network. Click one to filter the page."
+                    action={<Segmented label="Place" value={geo} onChange={setGeo} options={[["city", "Towns"], ["region", "Regions"], ["country", "Countries"]]} />}>
+                    <RankList className="flex-1" compact selected={filters[geo] || null} onPick={(c) => set({ [geo]: c || "" })} color="var(--cms-primary)"
+                        empty={geo === "country" ? "No location information yet." : "No towns yet: the server needs its IP-location file (manage.py geoip_update) or a host that sends location headers."}
+                        rows={geo === "country"
+                            ? d.countries.slice(0, 8).map((c) => ({ key: c.key, label: countryName(c.key), icon: <span aria-hidden="true">{flag(c.key)}</span>, value: c.visits }))
+                            : (geo === "city" ? d.towns || [] : d.regions || []).slice(0, 8).map((c) => ({ key: c.key, label: c.label, value: c.visits }))} />
                 </Panel>
                 <Takeaways items={(d.takeaways || []).map((t) => ({ ...t, onClick: t.filter || t.tab ? act(t) : undefined }))} />
             </div>
@@ -300,7 +310,7 @@ function Funnels({ filters, openVisits }) {
                     </Panel>
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                         <Panel title="Split by" note="How far each group got. Darker cells are a bigger share of that group's entries."
-                            action={<Segmented label="Split by" value={breakdown} onChange={setBreakdown} options={[["channel", "Channel"], ["source", "Source"], ["device", "Device"], ["country", "Country"], ["landing", "Landing page"]]} />}>
+                            action={<Segmented label="Split by" value={breakdown} onChange={setBreakdown} options={[["channel", "Channel"], ["source", "Source"], ["device", "Device"], ["city", "Town"], ["country", "Country"], ["landing", "Landing page"]]} />}>
                             <HeatTable steps={r.steps} rows={(r.breakdown?.rows || []).map((g) => ({ ...g, label: breakdown === "country" ? `${flag(g.key)} ${countryName(g.key)}` : breakdown === "device" ? DEVICE_LABEL[g.key] || g.label : g.label }))} label={breakdown[0].toUpperCase() + breakdown.slice(1)} />
                         </Panel>
                         <Panel title="Completion per day">
@@ -423,22 +433,24 @@ function Visits({ filters, extra, setExtra, open }) {
                     )}>
                     {!d ? <Loading state={state} rows={1} /> : (
                         <>
-                            <DataTable minWidth={900} rows={d.visits} rowKey={(v) => v.sid} onRow={(v) => open(v.sid)} empty="No visits match."
+                            <DataTable minWidth={1080} rows={d.visits} rowKey={(v) => v.sid} onRow={(v) => open(v.sid)} empty="No visits match."
                                 card={(v) => (
                                     <span className="block">
                                         <span className="flex items-center justify-between"><b className="text-[var(--cms-ink)]">{v.channelLabel}</b><StageTrack stage={v.stage} converted={v.converted} labels={stages} /></span>
                                         <span className="mt-1 block truncate text-[var(--cms-muted)]">{v.landing}{v.exit && v.exit !== v.landing ? ` → ${v.exit}` : ""}</span>
+                                        {v.did ? <span className="mt-1 block text-[12px] text-[var(--cms-text-2)]">{v.did}</span> : null}
                                         <span className="mt-1 block text-[11px] text-[var(--cms-faint)]">{formatDate(v.startedAt)} · {v.pages} pages · {duration(v.engagedSeconds)}</span>
                                     </span>
                                 )}
                                 columns={[
                                     { key: "when", label: "When", render: (v) => <span className="whitespace-nowrap">{formatDate(v.startedAt)}{v.visitorVisits > 1 ? <span className="ml-1 rounded bg-[var(--cms-subtle)] px-1 text-[10px]">visit {v.visitorVisits}</span> : null}</span> },
                                     { key: "from", label: "From", render: (v) => <span className="flex items-center gap-2"><Icon name={CHANNEL_ICON[v.channel] || "link"} size={15} className="text-[var(--cms-muted)]" /><span><b className="block font-semibold text-[var(--cms-ink)]">{v.channelLabel}</b><span className="text-[11px] text-[var(--cms-muted)]">{v.source}{v.campaign ? ` · ${v.campaign}` : ""}</span></span></span> },
-                                    { key: "path", label: "Landed → left", render: (v) => <span className="block max-w-[260px] truncate" title={`${v.landing} → ${v.exit}`}>{v.landing}{v.exit && v.exit !== v.landing ? ` → ${v.exit}` : ""}</span> },
+                                    { key: "path", label: "Landed → left", render: (v) => <span className="block max-w-[200px] truncate" title={`${v.landing} → ${v.exit}`}>{v.landing}{v.exit && v.exit !== v.landing ? ` → ${v.exit}` : ""}</span> },
+                                    { key: "did", label: "What they did", render: (v) => <span className="block max-w-[340px] truncate text-[12px] text-[var(--cms-text-2)]" title={v.did || ""}>{v.did || <span className="text-[var(--cms-faint)]">Only read</span>}</span> },
                                     { key: "pages", label: "Pages", align: "right", render: (v) => v.pages },
                                     { key: "reading", label: "Reading", align: "right", render: (v) => duration(v.engagedSeconds) },
                                     { key: "stage", label: "How far", render: (v) => <span className="flex items-center gap-2 whitespace-nowrap"><StageTrack stage={v.stage} converted={v.converted} labels={stages} /><span className="text-[11px] text-[var(--cms-muted)]">{v.stageLabel}</span></span> },
-                                    { key: "where", label: "Device", render: (v) => <span className="whitespace-nowrap text-[var(--cms-text-2)]">{DEVICE_LABEL[v.device] || v.device}{v.country ? ` · ${flag(v.country)}` : ""}</span> },
+                                    { key: "where", label: "Where", render: (v) => <span className="block max-w-[170px] truncate whitespace-nowrap text-[var(--cms-text-2)]" title={place(v)}>{DEVICE_LABEL[v.device] || v.device}{v.country ? ` · ${flag(v.country)}` : ""}{v.city ? ` ${v.city}` : ""}</span> },
                                 ]} />
                             {d.total > 50 ? (
                                 <div className="mt-2 flex shrink-0 items-center justify-between">
@@ -455,41 +467,60 @@ function Visits({ filters, extra, setExtra, open }) {
     );
 }
 
-const STEP_TEXT = {
-    page_view: "Viewed", cta_click: "Clicked", nav_click: "Menu", section_view: "Saw section", scroll_depth: "Scrolled", service_engaged: "Read closely",
-    faq_open: "Opened question", form_start: "Started form", form_error: "Form error", form_abandon: "Left form", generate_lead: "Sent enquiry",
-    contact_click: "Contact", outbound_click: "Left for", file_download: "Downloaded", search: "Searched", view_item: "Viewed product",
-    add_to_cart: "Added to basket", begin_checkout: "Checkout", purchase: "Bought",
-};
+const STEP_ICON = { page: "pages", section: "layout", read: "eye", click: "cursor", question: "info", form: "form", lead: "check", contact: "mail", leave: "leave", warn: "x" };
+const place = (v) => [v.city, v.region && v.region !== v.city ? v.region : "", v.country ? countryName(v.country) : ""].filter(Boolean).join(", ");
 
-/** One visit, step by step (also used on a contact's card). */
+/** One visit, step by step, in plain words (also used on a contact's card). */
 export function VisitTimeline({ sid, onOpen }) {
     const state = useApi(`journeys/visits/${sid}/`);
     const d = state.data;
     if (!d) return state.error ? <Problem>{state.error}</Problem> : <p className="py-4 text-[13px] text-[var(--cms-muted)]">Loading…</p>;
     const v = d.visit;
+    const stop = d.stopped || {};
     return (
         <div data-cms-visit-timeline>
             <div className="mb-3 grid grid-cols-2 gap-2 text-[12px] sm:grid-cols-4">
-                {[["From", `${v.channelLabel} · ${v.source}`], ["Device", `${DEVICE_LABEL[v.device] || v.device} · ${v.browser}`], ["Place", v.country ? `${flag(v.country)} ${countryName(v.country)}` : "Unknown"], ["Time", `${duration(v.seconds)} · ${duration(v.engagedSeconds)} reading`]].map(([k, val]) => (
-                    <div key={k} className="rounded-lg bg-[var(--cms-subtle)] px-2.5 py-2"><span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--cms-faint)]">{k}</span><span className="block truncate font-medium text-[var(--cms-ink)]">{val}</span></div>
+                {[["From", `${v.channelLabel} · ${v.source}`], ["Device", `${DEVICE_LABEL[v.device] || v.device} · ${v.browser}`], ["Place", v.country ? `${flag(v.country)} ${place(v)}` : "Unknown"], ["Time", `${duration(v.seconds)} · ${duration(v.engagedSeconds)} reading`]].map(([k, val]) => (
+                    <div key={k} className="rounded-lg bg-[var(--cms-subtle)] px-2.5 py-2"><span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--cms-faint)]">{k}</span><span className="block truncate font-medium text-[var(--cms-ink)]" title={val}>{val}</span></div>
                 ))}
             </div>
-            <p className="mb-3 flex items-center gap-2 text-[12px] text-[var(--cms-text-2)]"><StageTrack stage={v.stage} converted={v.converted} /> Got to: <b>{v.stageLabel}</b>{v.campaign ? ` · campaign ${v.campaign}` : ""}</p>
-            <ol className="relative ml-2 border-l-2 border-[var(--cms-line)]">
+            {stop.text ? (
+                <div data-cms-visit-stopped className={`mb-3 rounded-xl border px-3 py-2.5 text-[13px] ${v.converted ? "border-[#ABEFC6] bg-[#ECFDF3]" : "border-[#FEDF89] bg-[#FFFAEB]"}`}>
+                    <p className={`m-0 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] ${v.converted ? "text-[#067647]" : "text-[#B54708]"}`}><Icon name={v.converted ? "check" : "leave"} size={13} />{v.converted ? "How it ended" : "Where they stopped"}</p>
+                    <p className="m-0 mt-1 font-medium text-[var(--cms-ink)]">{stop.text}</p>
+                    {stop.form ? <p className="m-0 mt-0.5 text-[var(--cms-text-2)]">{stop.form}</p> : null}
+                </div>
+            ) : null}
+            {d.stages?.length ? (
+                <div className="mb-3 rounded-xl border border-[var(--cms-line)] px-3 py-2">
+                    <p className="m-0 mb-1.5 flex items-center gap-2 text-[12px] text-[var(--cms-text-2)]"><StageTrack stage={v.stage} converted={v.converted} /> Got to: <b className="text-[var(--cms-ink)]">{v.stageLabel}</b>{v.campaign ? ` · campaign ${v.campaign}` : ""}</p>
+                    <ul className="m-0 list-none space-y-1 p-0 text-[12px]">
+                        {d.stages.map((st) => (
+                            <li key={st.key} className="flex gap-2" title={st.means}>
+                                <b className="w-[92px] shrink-0 text-[var(--cms-ink)]">{st.label}</b>
+                                <span className="min-w-0 text-[var(--cms-text-2)]">{st.why || st.means}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
+            <ol className="relative m-0 ml-3 list-none border-l-2 border-[var(--cms-line)] p-0">
                 {d.steps.map((s, i) => {
-                    const big = s.name === "page_view";
-                    const win = ["generate_lead", "purchase"].includes(s.name) || s.conversions.length;
+                    const page = s.kind === "page";
+                    const win = s.kind === "lead" || s.conversions.length;
+                    const warn = s.kind === "warn" || s.kind === "leave";
                     return (
-                        <li key={i} className="relative mb-1.5 pl-4">
-                            <span className="absolute -left-[7px] top-1.5 h-3 w-3 rounded-full border-2 border-[var(--cms-surface)]" style={{ background: win ? "#16A34A" : big ? "var(--cms-accent)" : "var(--cms-faint)" }} />
-                            <div className={`flex flex-wrap items-baseline gap-x-2 text-[12.5px] ${big ? "font-semibold text-[var(--cms-ink)]" : "text-[var(--cms-text-2)]"}`}>
-                                <span className="w-12 shrink-0 text-[10.5px] font-normal text-[var(--cms-faint)]">+{duration(s.after)}</span>
-                                <span>{STEP_TEXT[s.name] || s.name.replace(/_/g, " ")}</span>
-                                <span className="truncate">{big ? s.path : s.label || s.form || s.props?.link_domain || s.props?.method || s.block}</span>
-                                {big && s.seconds != null ? <span className="font-normal text-[var(--cms-muted)]">· read {duration(s.seconds)}{s.scroll ? `, scrolled ${s.scroll}%` : ""}</span> : null}
-                                {!big && s.block ? <span className="text-[10.5px] text-[var(--cms-faint)]">in {s.block}</span> : null}
-                                {s.conversions.length ? <span className="rounded bg-[#ECFDF3] px-1 text-[10.5px] font-semibold text-[#067647]">{s.conversions.join(", ")}</span> : null}
+                        <li key={i} className="relative mb-2 pl-5" data-cms-step={s.name}>
+                            <span className={`absolute -left-[11px] top-0 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--cms-surface)] ${win ? "bg-[#16A34A] text-white" : page ? "bg-[var(--cms-accent)] text-white" : warn ? "bg-[#FEF0C7] text-[#B54708]" : "bg-[var(--cms-subtle)] text-[var(--cms-muted)]"}`}>
+                                <Icon name={STEP_ICON[s.kind] || "cursor"} size={11} stroke={2.2} />
+                            </span>
+                            <div className="flex items-baseline gap-2 text-[12.5px]">
+                                <span className="w-11 shrink-0 text-[10.5px] text-[var(--cms-faint)]">+{duration(s.after)}</span>
+                                <span className="min-w-0">
+                                    <span className={page || win ? "font-semibold text-[var(--cms-ink)]" : "text-[var(--cms-text)]"}>{s.text}</span>
+                                    {s.detail ? <span className="text-[var(--cms-muted)]"> · {s.detail}</span> : null}
+                                    {s.conversions.length ? <span className="ml-1.5 rounded bg-[#ECFDF3] px-1 text-[10.5px] font-semibold text-[#067647]">counts as {s.conversions.join(", ")}</span> : null}
+                                </span>
                             </div>
                         </li>
                     );
@@ -561,9 +592,8 @@ function Live({ open }) {
                                 <li key={i}>
                                     <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--cms-subtle)]" onClick={() => open(e.sid)}>
                                         <span className="w-16 shrink-0 text-[var(--cms-faint)] [font-variant-numeric:tabular-nums]">{new Date(e.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
-                                        <span className="w-28 shrink-0 font-semibold text-[var(--cms-ink)]">{STEP_TEXT[e.name] || e.name}</span>
-                                        <span className="flex-1 truncate">{e.name === "page_view" ? e.path : e.label || e.path}</span>
-                                        <span className="shrink-0 text-[var(--cms-muted)]">{e.channel} · {DEVICE_LABEL[e.device] || e.device}{e.country ? ` · ${flag(e.country)}` : ""}</span>
+                                        <span className="min-w-0 flex-1 truncate text-[var(--cms-ink)]" title={e.text}>{e.text}</span>
+                                        <span className="shrink-0 text-[var(--cms-muted)]">{e.channel} · {DEVICE_LABEL[e.device] || e.device}{e.country ? ` · ${flag(e.country)}` : ""}{e.city ? ` ${e.city}` : ""}</span>
                                     </button>
                                 </li>
                             ))}

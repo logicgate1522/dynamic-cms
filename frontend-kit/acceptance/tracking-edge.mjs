@@ -738,6 +738,15 @@ try {
         check("journeys: a visit's pages, reading time and clicks reach the journey store in order",
             views[0] === "/" && views.includes(next.split("?")[0].replace(/(.)\/+$/, "$1")) && (steps.find((x) => x.name === "page_view")?.seconds || 0) >= 2,
             mine ? `${views.join(" → ")} · first page read ${steps[0]?.seconds}s · ${steps.length} steps` : "no test visit recorded");
+        // Plain words (R36): every step says what the person did; the click carries the words they clicked; the visit
+        // says where it stopped, and each stage reached says what it means.
+        const detail = mine ? (await admin(`journeys/visits/${mine.sid}/`)).body : null;
+        const raw = steps.filter((x) => !x.text || /^[a-z]+(_[a-z]+)+$/.test(x.text) || x.text.toLowerCase() === x.name.replace(/_/g, " "));
+        const click = steps.find((x) => ["ui_click", "cta_click", "nav_click"].includes(x.name));
+        check("journeys: each step reads as a plain action (the words clicked, the section, where the visit stopped)",
+            !!detail && steps.length > 0 && !raw.length && !!click && /“.+”/.test(click.text) && /^(Converted, )?Left from /.test(detail.stopped?.text || "")
+                && (detail.stages || []).length > 0 && detail.stages.every((st) => st.means),
+            detail ? `${click ? click.text : "no click step"} · ${detail.stopped?.text || "no stop"}${raw.length ? ` · raw: ${raw.map((x) => x.name).join(", ")}` : ""}` : "no visit");
         check("journeys: without analytics consent the visit is counted and nothing is stored on the device",
             !!mine && mine.remembered === false && !stored.local.length && !stored.session.length && !stored.cookies.length,
             JSON.stringify(stored));

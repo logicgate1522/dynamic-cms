@@ -18,13 +18,20 @@
      form_abandon     started, not sent, page left (last field reached)
      outbound_click   link to another site · file_download  pdf/docx/…
      contact_click    tel: / mailto: / WhatsApp
+   Journeys only (trackJourney, never sent to the tags, R36):
+     ui_click         any other button, tab, switch, option or link: its words and section
+     rage_click       the same thing clicked 3 times within a second (it may not respond)
+     form_field       each field filled (its label, never its value)
+   Every click, question and form step carries the words a person saw (the
+   button's text, the section heading, the question), so Journeys can say
+   exactly what was done; the page leave carries the last section seen.
    Never tracked: admins (setting), edit mode, prerender, back-forward
    restores count as a new page view.
 ========================================= */
 
 import { notePageTime } from "@/lib/intentProfile";
 import { journeyFlush, journeyLeave } from "@/lib/journey";
-import { flush, track, trackingPlan } from "@/lib/track";
+import { flush, track, trackJourney, trackingPlan } from "@/lib/track";
 
 const DOWNLOAD_RE = /\.(pdf|docx?|xlsx?|csv|zip|pptx?|txt|rtf|odt|ods)(\?|#|$)/i;
 let started = false;
@@ -86,18 +93,69 @@ function classify(text) {
     return { intents: pick(plan.intents), segments: pick(plan.segments), stages: pick(plan.stages) };
 }
 
-function label(el) {
-    return (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
+function label(el, n = 60, { firstLine = false } = {}) {
+    let text = el.getAttribute("aria-label") || "";
+    if (!text && el.matches?.("input, select, textarea")) text = fieldLabel(el);
+    // innerText is what a person sees (a line break becomes a space); textContent for hidden elements.
+    if (!text) text = el.innerText || el.textContent || el.getAttribute("title") || el.querySelector?.("img[alt]")?.getAttribute("alt") || "";
+    if (firstLine) text = text.split(/\n+/).map((t) => t.trim()).find(Boolean) || text;
+    return text.replace(/\s+/g, " ").trim().slice(0, n);
+}
+
+/** The heading a person sees for a block ("Prices", "Questions"), for plain-words steps. */
+const titles = new WeakMap();
+function blockTitle(root) {
+    if (!root) return undefined;
+    if (!titles.has(root)) {
+        const h = root.querySelector("h1, h2, h3, h4, [role=heading]");
+        titles.set(root, h ? (h.innerText || h.textContent || "").replace(/\s+/g, " ").trim().slice(0, 90) : "");
+    }
+    return titles.get(root) || undefined;
+}
+
+/** What a field is called on screen: its <label>, aria-label or placeholder (never its value). */
+function fieldLabel(el) {
+    const text = el.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder")
+        || el.closest("fieldset")?.querySelector("legend")?.textContent || el.name || "";
+    return text.replace(/\s*\*\s*$/, "").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+const KIND = { tab: "tab", switch: "toggle", option: "option", menuitem: "option", checkbox: "checkbox", radio: "option", link: "link", button: "button" };
+function kindOf(el) {
+    const role = el.getAttribute("role");
+    if (KIND[role]) return KIND[role];
+    if (el.matches("input[type=checkbox]")) return "checkbox";
+    if (el.matches("input[type=radio], option")) return "option";
+    if (el.hasAttribute("aria-pressed")) return "toggle";
+    if (el.tagName === "A") return "link";
+    if (el.tagName === "IMG") return "image";
+    return "button";
+}
+
+const rage = new WeakMap(); // element -> click times
+function rageCheck(el, base) {
+    const now = Date.now();
+    const times = (rage.get(el) || []).filter((t) => now - t < 1000);
+    times.push(now);
+    rage.set(el, times);
+    if (times.length === 3) trackJourney("rage_click", { ...base, click_text: label(el), click_kind: kindOf(el), count: 3 });
 }
 
 /* ------------------------------------------------------------- clicks */
 
+const CLICKABLE = "a[href], button, [data-track-cta], [data-track-click], [role=button], [role=tab], [role=switch], [role=option], "
+    + "[role=menuitem], [role=checkbox], [role=radio], summary, label, input[type=checkbox], input[type=radio], input[type=submit], input[type=button], select";
+
 function onClick(event) {
-    const el = event.target?.closest?.("a[href], button, [data-track-cta]");
+    const el = event.target?.closest?.(CLICKABLE);
     if (!el || el.closest(".cms-ui, [data-cms-layer]")) return;
     const href = el.getAttribute("href") || "";
     const block = blockOf(el);
-    const base = { block: block.name || undefined, item: itemOf(el) || undefined, intent: blockIntent(block.name) };
+    const base = { block: block.name || undefined, item: itemOf(el) || undefined, intent: blockIntent(block.name), block_title: blockTitle(block.root) };
+    rageCheck(el, base);
+    // A form's own inputs are followed as form steps (form_field); a <label> click reaches its input.
+    if (el.matches("label") && el.control) return;
+    if (el.matches("input[type=checkbox], input[type=radio], select") && el.form) return;
     if (/^(tel:|mailto:)/i.test(href) || /wa\.me|api\.whatsapp\.com/i.test(href)) {
         track("contact_click", { ...base, method: href.startsWith("tel:") ? "phone" : href.startsWith("mailto:") ? "email" : "whatsapp" });
         return;
@@ -123,14 +181,22 @@ function onClick(event) {
         return;
     }
     const area = el.closest("header") ? "header" : el.closest("footer") ? "footer" : el.closest("[data-track-nav]") ? "menu" : "";
-    if (area && path) track("nav_click", { nav_area: area, nav_label: label(el), intent: plan.pageIntents?.[path] });
+    if (area && path) {
+        track("nav_click", { nav_area: area, nav_label: label(el), intent: plan.pageIntents?.[path] });
+        return;
+    }
     // FAQ toggles are buttons: handled after React updates aria-expanded. Only a change from closed to open counts
     // (clicking an answer that is already open, as in a pick-one list, is not a new open); <summary> is handled by
     // the toggle event of its <details> (CMS-068).
     if (el.hasAttribute("aria-expanded") && el.tagName !== "SUMMARY") {
         const before = el.getAttribute("aria-expanded");
         setTimeout(() => before !== "true" && faqToggled(el), 0);
+        return;
     }
+    if (el.tagName === "SUMMARY") return;
+    // Everything else a person clicks (a tab, a switch, a "next" button, a link inside the page): Journeys only.
+    const text = label(el);
+    if (text || path) trackJourney("ui_click", { ...base, click_text: text || undefined, click_kind: kindOf(el), cta_target: path || undefined });
 }
 
 function faqToggled(el) {
@@ -140,6 +206,7 @@ function faqToggled(el) {
     const topicEl = el.closest("[data-track-faq-topic]");
     const c = classify(text);
     track("faq_open", { block: block.name || undefined, item: itemOf(el) || undefined, faq_id: `${block.name}#${itemOf(el) || text.slice(0, 30)}`,
+        faq_question: label(el, 150, { firstLine: true }) || undefined, block_title: blockTitle(block.root),
         faq_topic: topicEl?.dataset.trackFaqTopic, intent: c.intents[0] || blockIntent(block.name), stage: c.stages[0],
         stages: c.stages, segments: c.segments, intents: c.intents });
 }
@@ -156,22 +223,54 @@ function onToggle(event) {
 
 /* -------------------------------------------------------------- forms */
 
-const forms = new Map(); // form element -> { name, last, submitted }
+const forms = new Map(); // form element -> { name, last, filled, submitted }
 
 function formOf(el) {
     const form = el?.closest?.("form");
     if (!form || form.closest(".cms-ui, [data-cms-layer]")) return null;
-    if (!forms.has(form)) forms.set(form, { name: form.dataset.cmsForm || form.getAttribute("name") || form.id || "form", last: "", started: false, submitted: false });
+    if (!forms.has(form)) {
+        forms.set(form, { form, name: form.dataset.cmsForm || form.getAttribute("name") || form.id || "form", last: "", lastLabel: "",
+                          filled: new Set(), started: false, submitted: false });
+    }
     return forms.get(form);
 }
 
+/** The fields a person can fill, in order (no hidden fields, honeypots or buttons; a radio group once). */
+function fieldsOf(form) {
+    const seen = new Set();
+    return [...form.elements].filter((el) => {
+        const key = el.name || el.id || fieldLabel(el);
+        if (!el.matches("input, select, textarea") || !key || seen.has(key) || el.disabled || /^(hidden|submit|button|reset|image)$/.test(el.type)) return false;
+        if (el.tabIndex < 0 || el.closest("[aria-hidden=true], [hidden]") || el.name === "website") return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+function hasValue(el) {
+    if ((el.type === "checkbox" || el.type === "radio") && el.name && el.form) return [...el.form.elements].some((x) => x.name === el.name && x.checked);
+    if (el.type === "checkbox" || el.type === "radio") return el.checked;
+    return String(el.value || "").trim() !== "";
+}
+
 function onInput(event) {
-    const state = formOf(event.target);
-    if (!state) return;
-    state.last = event.target.name || state.last;
+    const el = event.target;
+    const state = formOf(el);
+    if (!state || !el.matches?.("input, select, textarea")) return;
+    const key = el.name || el.id || "";
+    state.last = key || state.last;
+    state.lastLabel = fieldLabel(el) || state.lastLabel;
     if (!state.started) {
         state.started = true;
-        track("form_start", { form_name: state.name, block: blockOf(event.target).name || undefined });
+        const block = blockOf(el);
+        track("form_start", { form_name: state.name, block: block.name || undefined, block_title: blockTitle(block.root), field: key || undefined,
+            field_label: state.lastLabel || undefined });
+    }
+    // A field counts as filled when its value is committed (change), not on every key.
+    const id = key || state.lastLabel;
+    if (event.type === "change" && id && hasValue(el) && !state.filled.has(id)) {
+        state.filled.add(id);
+        trackJourney("form_field", { form_name: state.name, field: key || undefined, field_label: state.lastLabel || undefined });
     }
 }
 
@@ -183,7 +282,11 @@ function onFormResult(event) {
 function abandonForms() {
     for (const state of forms.values()) {
         if (state.started && !state.submitted) {
-            track("form_abandon", { form_name: state.name, last_field: state.last || undefined });
+            const fields = state.form?.isConnected ? fieldsOf(state.form) : [];
+            const next = fields.find((f) => !hasValue(f));
+            track("form_abandon", { form_name: state.name, last_field: state.last || undefined, last_label: state.lastLabel || undefined,
+                next_field: next?.name, next_label: next ? fieldLabel(next) : undefined,
+                filled: fields.length ? fields.filter(hasValue).length : undefined, fields: fields.length || undefined });
             state.submitted = true; // once
         }
     }
@@ -206,8 +309,10 @@ function observeBlocks() {
                     timers.delete(el);
                     if (document.visibilityState !== "visible" || page.seen.has(name)) return;
                     page.seen.add(name);
+                    page.lastBlock = name;
+                    page.lastBlockTitle = blockTitle(el) || "";
                     const intent = blockIntent(name);
-                    track("section_view", { block: name, intent, block_intent: intent ? 1 : undefined });
+                    track("section_view", { block: name, intent, block_intent: intent ? 1 : undefined, block_title: blockTitle(el) });
                 }, 2000));
             } else if (!visible && timers.has(el)) {
                 clearTimeout(timers.get(el));
@@ -284,7 +389,7 @@ function leavePage() {
     if (!page) return;
     tick();
     notePageTime(page.visible);
-    journeyLeave(page.path, page.visible, page.maxScroll);
+    journeyLeave(page.path, page.visible, page.maxScroll, { lastBlock: page.lastBlock, lastBlockTitle: page.lastBlockTitle });
     abandonForms();
     for (const t of timers.values()) clearTimeout(t);
     timers.clear();
@@ -328,7 +433,7 @@ export function startCapture() {
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState !== "hidden" || !page) return;
         tick();
-        journeyLeave(page.path, page.visible, page.maxScroll);
+        journeyLeave(page.path, page.visible, page.maxScroll, { lastBlock: page.lastBlock, lastBlockTitle: page.lastBlockTitle });
         journeyFlush();
     });
     window.addEventListener("pageshow", (e) => e.persisted && startPage());

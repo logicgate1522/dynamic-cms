@@ -108,7 +108,7 @@ export function newEventId() {
 function clean(value) {
     if (value == null || typeof value === "number" || typeof value === "boolean") return value;
     if (Array.isArray(value)) return value.map(clean).join(", ").slice(0, 100);
-    return String(value).replace(EMAIL_RE, "[email]").replace(PHONE_RE, "[number]").replace(/\?[^\s#]*/g, "").trim().slice(0, 100);
+    return String(value).replace(EMAIL_RE, "[email]").replace(PHONE_RE, "[number]").replace(/\?[^\s#]*=[^\s#]*/g, "").trim().slice(0, 100);
 }
 
 function pagePath() {
@@ -201,6 +201,23 @@ export function trackEcommerce(name, { currency = "", items = [], value, transac
         event: name, ...(transactionId ? { order_id: String(transactionId) } : {}), value: total, ...(currency ? { currency } : {}),
         ecommerce: { ...ids, value: total, ...(currency ? { currency } : {}), items: list },
     });
+}
+
+/**
+ * trackJourney(name, params) — a step for the site's own journey record only (R36), never sent to the tags:
+ * clicks that are not a call to action or a link (tabs, switches, buttons), repeated clicks, each form field
+ * filled. Same rules as track(): nothing for signed-in staff or during a test fire.
+ */
+export function trackJourney(name, params = {}) {
+    if (typeof window === "undefined" || fireMode) return;
+    if (config.excludeAdmins && window.__cmsAdmin && !verifyToken && !tagPreview()) return;
+    const ctx = context(params);
+    const out = {};
+    for (const [k, v] of Object.entries({ ...params, ...Object.fromEntries(Object.entries(ctx).filter(([k]) => params[k] == null)) })) {
+        if (k.startsWith("_") || v == null || v === "" || !/^[a-z][a-z0-9_]{0,39}$/.test(k)) continue;
+        out[k] = clean(v);
+    }
+    journeyRecord(name, out, { verifyToken });
 }
 
 /**

@@ -141,7 +141,7 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
 | R33 | Contacts | Contacts are privacy-safe: unticked opt-in, retention, export/erase, admin-only | backend tests, `check:inline`, acceptance | P4, P7 |
 | R34 | SEO audit | The site is SEO-audited before and after, and every page is properly linked: no orphans, ≤3 clicks, contextual links with descriptive anchors | seo-baseline, site-audit, launch-check, report | P0, P5, P7 |
 | R35 | AI access | Staff can run the site from Claude or ChatGPT: signed in as themselves, drafts first, sensitive actions approved by a person; every part of the application has a tool or a stated reason | mcp-access | P7 |
-| R36 | Journeys | Every visit is recorded first-party, step by step, consent-aware; funnels come from the business; staff see the whole journey in Site tools → Journeys | tracking-edge, mcp-access | P1, P7 |
+| R36 | Journeys | Every visit is recorded first-party, step by step in plain words (what was clicked, the field they stopped at, where they left), with its town, consent-aware; funnels come from the business; staff see the whole journey in Site tools → Journeys | tracking-edge, mcp-access | P1, P7 |
 | R37 | Admin look | The CMS admin (sign-in, dashboard, Site tools, Journeys) is part of the site: its font, palette and logo through the theme block, the kit's panel system; every page fits the window on a laptop and uses its width, funnels keep their shape; never a generic or half-styled admin | acceptance | P1, P8 |
 
 ### §0.2 Rule cards
@@ -811,7 +811,15 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   real reading time and scroll depth, every click, FAQ, form step, lead and
   purchase that `track()` sees, where the visit came from (channel, source,
   campaign, referrer site, ad click id by name, AI assistants), device and
-  country. It is fed by `lib/track.js` and `lib/trackCapture.js` only, so a
+  town (the host's location headers or the server's IP-to-town file,
+  `manage.py geoip_update`; never the IP). Every step reads as the action the
+  person took (`api/journey_words.py`): the words of every button, tab, switch
+  or link they clicked and the section it was in (clicks that are not a call
+  to action go to Journeys only, `trackJourney`), each question they opened,
+  each form field they filled (its label, never its value) and the one they
+  stopped at, where they left (last section seen, how far down); each stage
+  says what it means and which step got the visit there. It is fed by
+  `lib/track.js` and `lib/trackCapture.js` only, so a
   site needs no code of its own: every block renders `{editButton}` and every
   form has `data-cms-form` (R31), and the steps carry them. Without analytics
   consent nothing is written on the device: the server joins a visit's pages
@@ -829,15 +837,18 @@ Every rule is a MUST. Rule numbers are referenced throughout this file.
   counted without cookies (LAUNCH_GUIDE.md).
 - **Never:** a second analytics collector, beacon or visitor id written by
   the site; a funnel or stage list in code; an IP address, user agent, name,
-  email or phone in a step; visitor storage without consent; signed-in staff
-  or bots counted as visitors; a contact's visits shown without their
-  analytics consent.
+  email or phone in a step; a field's value; visitor storage without consent;
+  signed-in staff or bots counted as visitors; a contact's visits shown without
+  their analytics consent; a step shown as an event name or a code key
+  ("cta_click", "home-hero", "questions.4") instead of what the person saw.
 - **Proven by:** `tracking-edge` section J (a test visit's pages, reading
-  time and clicks stored in order; counted without consent with nothing on
+  time and clicks stored in order; every step a plain action with the words
+  clicked and where the visit stopped; counted without consent with nothing on
   the device; an admin's browsing not recorded; a funnel for every lead form;
   every Journeys tab opens); `mcp-access` (the analytics tools answer through
   the gateway); backend tests (`api/tests_journeys.py`: channels, stages,
-  ordered funnels, visitor funnels, flow, pages, purge, forget, erase).
+  ordered funnels, visitor funnels, flow, pages, purge, forget, erase,
+  `PlainWordsTests`, `TownTests`).
 #### R37 — The admin is part of the site
 - **Must:** set the site's identity in the `cms.css` theme block and `lib/brand.js`, so the sign-in page,
   the dashboard, every Site tools page and Journeys read as part of the site: `--cms-font` (the site's
@@ -1621,7 +1632,7 @@ returns 403.
 | POST | `events/` · `events/forget/` | public (origin-checked, throttled) | Beacon for conversion-level events (text/plain JSON) · consent withdrawn: unlink a visitor id |
 | GET/PATCH · POST | `contacts/` · `contacts/<id>/` (`erase/`, `export/`, `merge/`) | admin | Contacts list/detail/status/notes · erase (confirm "ERASE"), access export, manual merge (R33); detail and export carry `journeys` (the person's visits, analytics consent only, R36) |
 | POST | `journeys/collect/` | public (origin-checked, throttled `journeys`, 32 KB) | The kit's journey beacon (`lib/journey.js`, text/plain JSON `{s, k?, consent, c?, e:[{n,p,t,d}], verify?, w?}`); bots, webdriver and signed-in staff are dropped; `k` (the profile's visitor id) only with analytics consent (R36) |
-| GET | `journeys/overview/` · `journeys/flow/` · `journeys/pages/` · `journeys/visits/` · `journeys/visits/<sid>/` · `journeys/live/` | admin, never cached | KPIs vs the period before, daily series, channels/sources/campaigns/landing/exit/devices/countries, stage ladder, insights · page-to-page flow (`mode=landing\|from\|converting`, `page`, `depth`) and top paths · per-page reading time, scroll, exits, conversion lift · visits (`stage`, `stopped`, `converted`, `offset`, `order=recent` for the most lately active) · one visit step by step · live. All take `days` or `from`/`to` and the filters `channel, source, campaign, medium, device, browser, os, country, landing, in_app, converted, returning, page` |
+| GET | `journeys/overview/` · `journeys/flow/` · `journeys/pages/` · `journeys/visits/` · `journeys/visits/<sid>/` · `journeys/live/` | admin, never cached | KPIs vs the period before, daily series, channels/sources/campaigns/landing/exit/devices/countries, stage ladder, insights · page-to-page flow (`mode=landing\|from\|converting`, `page`, `depth`) and top paths · per-page reading time, scroll, exits, conversion lift · visits (`stage`, `stopped`, `converted`, `offset`, `order=recent` for the most lately active; each row has `did`, one line of what the visit did, and `city`) · one visit step by step (each step has `text`, `detail`, `kind` in plain words; `stopped` {text, path, title, seconds, scroll, section, form}; `stages` [{key, label, means, at, why}]) · live (`feed[].text`). The overview adds `towns`, `regions` and `ladder[].means`. All take `days` or `from`/`to` and the filters `channel, source, campaign, medium, device, browser, os, country, region, city, landing, in_app, converted, returning, page` |
 | GET/POST · GET/PUT/DELETE · POST | `journeys/funnels/` · `journeys/funnels/<id>/` · `journeys/funnels/suggest/` | admin | Funnels (built from the business on first use; `{label, steps:[{label, any:[{event, path, pathPrefix, pageType, intentPage, form, block, conversion}]}], scope: session\|visitor, windowDays}`) · report (`breakdown=channel\|device\|…`) / edit (no longer automatic) / delete · rebuild the automatic ones |
 | GET/PUT | `journeys/settings/` | admin | `SiteSettings.data.journeys` (private): `enabled`, `cookieless`, `retentionDays` 30–1825 (395), `stepRetentionDays` 7–1825 (190), `sessionMinutes` 5–240 (30), `excludePaths`, `stageLabels`, `timezone`; plus `health` |
 | GET/POST/PATCH/DELETE | `contacts/groups/` · `contacts/settings/` · `contacts/export/` · `contacts/audit/` | admin | Groups (auto + custom rules, Meta sync) · retention/statuses/webhooks · CSV · audit log |
@@ -2228,8 +2239,9 @@ any of these, stop and undo it.
   exact action; routes nobody decided about; claiming a tool works without
   having run it.
 - **R36** A second analytics script or visitor id of the site's own; funnels
-  or stages written in code; an IP, user agent or personal detail in a
-  journey step; staff or bots counted; a lead form without a funnel.
+  or stages written in code; an IP, user agent, personal detail or field
+  value in a journey step; staff or bots counted; a lead form without a
+  funnel; steps shown as event names or code keys instead of what was done.
 - **R37** A generic admin on a branded site (kit default font, accent or
   sign-in page); hard-coded admin colours; admin pages styled one by one;
   an admin page that scrolls on a laptop instead of scrolling its list in its
@@ -2326,7 +2338,7 @@ Pass 2 fingerprint: <the fingerprint pass 2 printed>
 - [ ] **R33** Contacts are admin-only, opt-in is unticked, only opted-in people reach ad lists, retention + export + erase work. (backend tests, `check:inline`, acceptance "contacts: …")
 - [ ] **R34** The SEO baseline was taken in P0; every baseline failure is fixed; every page has its own primary keyword; no orphan, buried or menu-only page; offerings and articles link each other in context; anchors are descriptive; the report has before/after numbers. (seo-baseline, site-audit "links: …", launch-check, report)
 - [ ] **R35** Staff connect Claude or ChatGPT as themselves; drafts and approvals hold; `mcp coverage` shows 0 undecided. (`mcp-access`)
-- [ ] **R36** Journeys records a test visit's pages, reading time and clicks in order, with nothing on the device without consent; admins aren't counted; every lead form has a funnel; every Journeys tab opens. (`tracking-edge` "journeys: …", `mcp-access`)
+- [ ] **R36** Journeys records a test visit's pages, reading time and clicks in order, each step in plain words (what was clicked, where it stopped), with nothing on the device without consent; admins aren't counted; every lead form has a funnel; every Journeys tab opens. (`tracking-edge` "journeys: …", `mcp-access`)
 - [ ] **R37** The sign-in page, dashboard and Journeys use the site's font, accent and logo; every admin page fits a 1440×900 window and uses its width; the funnel keeps its shape; nothing scrolls sideways on a phone. (acceptance "admin look: …")
 
 **Also checked by the gates**

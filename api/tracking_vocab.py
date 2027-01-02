@@ -54,7 +54,8 @@ PAGE_TYPES = ("home", "service", "article", "entry", "index", "contact", "legal"
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE_RE = re.compile(r"\+?\d[\d\s().-]{6,}\d")
-QUERY_RE = re.compile(r"\?[^\s#]*")
+# A query string (it has "="): "?email=…" goes, the question mark of "Is it for me?" stays.
+QUERY_RE = re.compile(r"\?[^\s#]*=[^\s#]*")
 UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 

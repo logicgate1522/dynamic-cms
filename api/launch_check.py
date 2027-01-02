@@ -340,6 +340,13 @@ def journeys_items(add):
         add("journeys-funnels", "warning", "No funnels yet",
             "Funnels show how many visitors go from arriving to enquiring, step by step, and where they stop.",
             "Site tools → Journeys → Funnels → Build from the site. See LAUNCH_GUIDE.md, Journeys.")
+    from .geo import db_path
+    from .models import JourneySession
+    located = JourneySession.objects.exclude(city="").exists()
+    if not located and not db_path().exists():
+        add("journeys-towns", "warning", "Visits have no town",
+            "The server can't tell which town a visit comes from: there is no IP-location file and the host sends no location headers.",
+            "On the server: manage.py geoip_update (free DB-IP file, no account; refresh it monthly). See LAUNCH_GUIDE.md, Journeys.")
 
 
 def tracking_items(site, add):

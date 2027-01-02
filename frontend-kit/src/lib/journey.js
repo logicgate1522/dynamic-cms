@@ -23,7 +23,10 @@ import { visitorId } from "@/lib/intentProfile";
 
 const KEEP = ["page_type", "intent", "block", "item", "form_name", "cta_label", "cta_target", "nav_area", "nav_label",
     "link_domain", "method", "faq_topic", "last_field", "field", "file_ext", "search_term", "percent", "conversions",
-    "value", "currency", "item_id", "quantity", "transaction_id"];
+    "value", "currency", "item_id", "quantity", "transaction_id",
+    // Plain words for each step (Site tools → Journeys): what was clicked and where, the question, the form's progress.
+    "block_title", "click_text", "click_kind", "faq_question", "field_label", "last_label", "next_field", "next_label",
+    "filled", "fields", "count"];
 const NOW = new Set(["generate_lead", "purchase", "begin_checkout", "outbound_click"]);
 const CLICK_IDS = ["gclid", "gbraid", "wbraid", "msclkid", "fbclid", "ttclid", "li_fat_id"];
 const UTM = ["source", "medium", "campaign", "term", "content"];
@@ -81,10 +84,13 @@ export function journeyRecord(name, params = {}, { verifyToken = "" } = {}) {
     schedule(NOW.has(name));
 }
 
-/** The page is left (navigation, tab hidden or closed): its real reading time and deepest scroll. */
-export function journeyLeave(pagePath, seconds, scroll) {
+/** The page is left (navigation, tab hidden or closed): its real reading time, deepest scroll and the last section seen. */
+export function journeyLeave(pagePath, seconds, scroll, { lastBlock = "", lastBlockTitle = "" } = {}) {
     if (typeof window === "undefined" || !pagePath) return;
-    queue.push({ n: "page_leave", p: pagePath, t: Date.now(), d: { ms: Math.round(Math.max(0, seconds) * 1000), scroll: Math.round(scroll || 0) } });
+    const d = { ms: Math.round(Math.max(0, seconds) * 1000), scroll: Math.round(scroll || 0) };
+    if (lastBlock) d.last_block = String(lastBlock).slice(0, 80);
+    if (lastBlockTitle) d.last_block_title = String(lastBlockTitle).slice(0, 100);
+    queue.push({ n: "page_leave", p: pagePath, t: Date.now(), d });
     schedule(false);
 }
 

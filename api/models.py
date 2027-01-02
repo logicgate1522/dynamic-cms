@@ -769,6 +769,7 @@ class JourneySession(models.Model):
     in_app = models.CharField(max_length=20, blank=True)
     country = models.CharField(max_length=2, blank=True)
     region = models.CharField(max_length=100, blank=True)
+    city = models.CharField(max_length=100, blank=True)  # town or city from the host or a GeoIP file; never the IP
     language = models.CharField(max_length=10, blank=True)
     stage = models.SmallIntegerField(default=0)
     stage_at = models.JSONField(default=dict, blank=True)
